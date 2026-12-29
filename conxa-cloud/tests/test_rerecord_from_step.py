@@ -27,7 +27,7 @@ def _saved(wf):
 
 
 def test_the_runtime_numbers_steps_after_the_packager_dropped_some(env):
-    from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+    from conxa_compile.packaging.skill_package_builder_saved_skill import runtime_step_index
 
     _b, wf, _out = env
     doc, keys = _saved(wf)
@@ -157,7 +157,7 @@ def test_a_session_that_adopts_a_run_takes_that_runs_id():
 
 
 def test_the_handed_off_run_id_comes_from_meta_only():
-    from handlers.workflows import _extract_handed_off
+    from handlers.test_run import _extract_handed_off
 
     assert _extract_handed_off({"_meta": {"conxa/handed_off": {"run_id": "run-abc"}}}) == "run-abc"
     assert _extract_handed_off({"content": [{"type": "text", "text": "Handed ... run-abc"}]}) is None
@@ -179,7 +179,7 @@ def _branchable():
 
 
 def test_two_ways_from_a_step_become_one_branch_found_by_each_ways_first_element():
-    from conxa_compile.editor.workflow_mutations import wrap_variant_branch
+    from conxa_compile.editor.popup_mutations import wrap_variant_branch
 
     doc = _branchable()
     other = [_click("pay_by_invoice", "Pay by invoice", "h-inv"), _click("send_invoice", "Send", "h-send")]
@@ -195,7 +195,7 @@ def test_two_ways_from_a_step_become_one_branch_found_by_each_ways_first_element
 
 
 def test_a_branch_is_refused_when_the_page_could_not_tell_the_two_ways_apart():
-    from conxa_compile.editor.workflow_mutations import wrap_variant_branch
+    from conxa_compile.editor.popup_mutations import wrap_variant_branch
 
     doc = _branchable()
     with pytest.raises(ValueError, match="both_start_the_same_way"):
@@ -214,8 +214,8 @@ def test_a_branch_is_refused_when_the_page_could_not_tell_the_two_ways_apart():
 def test_the_packager_keeps_a_flow_branch_and_probes_each_way_by_its_identity_bundle():
     import json
 
-    from conxa_compile.editor.workflow_mutations import wrap_variant_branch
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.editor.popup_mutations import wrap_variant_branch
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc = _branchable()
     for s in doc["skills"][0]["steps"]:
@@ -256,7 +256,7 @@ def test_branch_mode_puts_the_new_part_in_as_a_second_way_not_a_replacement(env,
 
 
 def test_capabilities_name_the_variant_branch():
-    from handlers.workflows import capabilities_needed
+    from handlers.test_run import capabilities_needed
 
     step = {"action": {"action": "wait_for_one_of"}, "branch": {"flow": True, "options": []}}
     assert capabilities_needed([step]) == {"variant_branch"}
@@ -264,7 +264,7 @@ def test_capabilities_name_the_variant_branch():
 
 
 def test_a_pack_lists_the_engine_features_it_uses_in_its_manifest():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     steps = [
         {"type": "date_pick", "handler_hints": {"date_picker": {"date_offset_days": 2}}},

@@ -1,6 +1,6 @@
 """A search engine is only a way to reach a site, never part of a workflow.
 
-New workflows start on the Google page (``docs/Simple-Workflow-Creation.md``). The person searches, clicks a result and
+New workflows start on the Google page (``docs/archive/design/Simple-Workflow-Creation.md``). The person searches, clicks a result and
 carries on. Here the search (typing, the results page) is dropped and the click's landing address becomes the first
 step: an address the person reached, so it still comes from something they did. Found by what the page is (Google's
 search pages), never by the site the person was looking for."""

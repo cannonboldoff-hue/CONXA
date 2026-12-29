@@ -11,10 +11,10 @@ import pytest
 from conxa_compile.compiler.build import compile_skill_package
 from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.action_registry import action_spec, manual_action_kinds
-from conxa_compile.editor.workflow_mutations import _new_manual_step
+from conxa_compile.editor.mutation_common import _new_manual_step
 from conxa_compile.pipeline.run import run_pipeline
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
-from handlers.workflows import capabilities_needed
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from handlers.test_run import capabilities_needed
 from tests.test_second_opinion import _compile_fixture, _minimal_click_event
 
 POLICY: dict = {}
@@ -58,7 +58,7 @@ def test_a_recorded_capture_becomes_an_extract_step_with_a_unique_output_name():
 
 
 def test_an_extract_output_is_never_offered_as_a_run_input():
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 
     doc = {"skills": [{"steps": [{"action": "extract", "value": "order_total", "extract": {"source": "text"}}]}], "inputs": []}
     assert reconcile_inputs_with_step_values(doc)[0]["inputs"] == []      # a bare name is not a {{placeholder}}
@@ -219,7 +219,8 @@ class SimpleNamespaceCapture:
 
 
 def test_a_captured_value_is_confirmed_once_and_removal_deletes_just_that_step():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
     from conxa_compile.recorder.plain import describe_event
 
     doc = {"meta": {"version": 1}, "inputs": [], "skills": [{"steps": [
@@ -237,7 +238,7 @@ def test_a_captured_value_is_confirmed_once_and_removal_deletes_just_that_step()
 
 
 def test_a_tests_outputs_are_read_back_from_the_runtimes_success_text():
-    from handlers.workflows import outputs_from_message
+    from handlers.test_run import outputs_from_message
 
     text = "Done. URL: https://x.test/\n\nOutputs:\n  ticket_id: T-9\n  total: $42.10: incl. tax\n\nWarning:\n  something\n(run_id: r1)"
     assert outputs_from_message(text) == {"ticket_id": "T-9", "total": "$42.10: incl. tax"}
@@ -433,7 +434,7 @@ def test_a_name_repeats_a_value_only_when_it_holds_all_its_numbers(value, name, 
 
 def test_a_read_is_never_described_as_picking_or_opening_something():
     # BUG-05: reading the first result's name was worded "Pick one repository from the search results list".
-    from conxa_compile.compiler.build import _prose_contradicts_action
+    from conxa_compile.compiler.build_review import _prose_contradicts_action
 
     assert _prose_contradicts_action("Pick one repository from the search results list", "extract")
     assert _prose_contradicts_action("Open the first result", "extract")
@@ -473,7 +474,7 @@ def test_a_list_capture_keeps_the_link_button_classes_the_person_pressed():
 
 def test_a_list_named_by_a_count_heading_is_named_by_what_follows_the_count():
     # EZ-56: "370k results" was cut at its digits and became "K results".
-    from conxa_compile.compiler.build import _list_label
+    from conxa_compile.compiler.build_reads import _list_label
 
     assert _list_label({"label": "370k results"}) == "results"
     assert _list_label({"label": "1,204 Repositories"}) == "Repositories"
@@ -517,15 +518,16 @@ def test_the_gate_checks_a_rows_read():
 
 
 def test_a_table_comes_back_from_the_runtimes_text_as_rows():
-    from handlers.workflows import outputs_from_message
+    from handlers.test_run import outputs_from_message
 
     msg = 'Done.\n\nOutputs:\n  forecast: [{"Day":"Mon","High":"54"}]\n  note: hello'
     assert outputs_from_message(msg) == {"forecast": [{"Day": "Mon", "High": "54"}], "note": "hello"}
 
 
 def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answer():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import widen_read_to_rows
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
+    from conxa_compile.editor.proof_mutations import widen_read_to_rows
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "forecast_for", "extract": {"source": "text"},
             "signals": {"extract_hint": {"short": True}}, "semantic_description": "Extended Forecast for",
@@ -550,8 +552,9 @@ def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answ
 
 def test_keeping_a_short_heading_read_lets_a_page_with_only_that_heading_be_the_answer():
     # BUG-31: "New Window" has nothing under it; the read must not be called "only the title".
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import keep_heading_read
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
+    from conxa_compile.editor.proof_mutations import keep_heading_read
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "new_window", "extract": {"source": "text"},
             "signals": {"extract_hint": {"short": True}}, "semantic_description": "New Window",
@@ -571,7 +574,7 @@ def test_keeping_a_short_heading_read_lets_a_page_with_only_that_heading_be_the_
 def test_a_value_read_back_never_takes_the_name_of_an_input_on_the_same_page():
     # BUG-32: reading the Date field back as "date" made {{date}} look "produced by the run", so no input was declared.
     from types import SimpleNamespace
-    from conxa_compile.compiler.build import _finish_extract_steps
+    from conxa_compile.compiler.build_reads import _finish_extract_steps
 
     date_step = SimpleNamespace(action="date_pick", input_binding="date")
     read = SimpleNamespace(action="extract", input_binding=None, signals={}, entity_binding=None, value=None, extract={},
@@ -584,7 +587,7 @@ def test_a_value_read_back_never_takes_the_name_of_an_input_on_the_same_page():
 def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check(monkeypatch):
     # BUG-30: "Today High" read across two boxes was ticked for the person and could never be found on the real page.
     import conxa_core.storage.snapshots as snapshots
-    from conxa_compile.conversation.clarify import words_in_one_run
+    from conxa_compile.conversation.page_evidence import words_in_one_run
 
     monkeypatch.setattr(snapshots, "read_dom_snapshot", lambda session, h: "<div><p>Today</p><p>High: 51 F</p><b>Done</b>!</div>")
     doc = {"meta": {"source_session_id": "s"}}
@@ -596,7 +599,7 @@ def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check
 
 def test_a_search_result_read_on_a_new_build_is_not_tied_to_the_recorded_result():
     # BUG-43 / UX-37: the repository that was read is data, not the way to find it, and not the value's name.
-    from conxa_compile.compiler.build import _unpin_searched_reads
+    from conxa_compile.compiler.build_reads import _unpin_searched_reads
     from conxa_core.models.skill_spec import SkillStep
 
     step = SkillStep.model_validate({

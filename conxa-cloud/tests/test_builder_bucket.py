@@ -9,9 +9,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "python"))
 
-from conxa_compile import builder_bucket as bb  # noqa: E402
-from conxa_compile import shared_google as sg  # noqa: E402
-from conxa_compile.saved_session import read_state, write_state  # noqa: E402
+from conxa_compile.sign_in import builder_bucket as bb  # noqa: E402
+from conxa_compile.sign_in import shared_google as sg  # noqa: E402
+from conxa_compile.sign_in.saved_session import read_state, write_state  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage.group_store import (  # noqa: E402
     add_app, builder_bucket_path, create_group, get_group, set_group_app_auth,
@@ -38,7 +38,7 @@ def test_a_finished_sign_in_is_added_to_the_bucket_and_the_rest_stays():
 
 
 def test_a_bucket_that_cannot_be_opened_is_never_overwritten():
-    from conxa_compile import saved_session
+    from conxa_compile.sign_in import saved_session
 
     if not saved_session._can_lock():
         pytest.skip("only a computer that locks saved sign-ins reads one as unreadable")

@@ -1,6 +1,6 @@
 """Evidence bundle assembler (BUILD-26 stage a) — merges runtime failure evidence with the
 compiled skill document, keyed on step_key throughout. Covers the stale-compile-report
-degradation (the trap `editor/workflow_mutations.py::_invalidate_compile_report` sets up) and
+degradation (the trap `editor/mutation_common.py::_invalidate_compile_report` sets up) and
 the runtime evidence file's absence/presence.
 """
 

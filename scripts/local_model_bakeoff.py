@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "conxa-builder" / "python"), str(ROOT / "packages" / "conxa-core")]
 
-from conxa_compile import run_chat  # noqa: E402
+from conxa_compile.running import run_chat  # noqa: E402
 from services import company_ai  # noqa: E402
 
 CASES = json.loads((ROOT / "conxa-cloud" / "tests" / "fixtures" / "run_chat_cases.json").read_text(encoding="utf-8"))

@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from conxa_compile.compiler.selector_filters import drop_personal_target_text
-from conxa_compile.skill_package_builder import _assert_no_account_text
+from conxa_compile.packaging.skill_package_builder import _assert_no_account_text
 
 TITLE = "Inbox (274) - someone@example.com - Gmail"
 
@@ -51,7 +51,7 @@ def test_a_suggestion_list_with_contacts_is_not_kept_as_choices():
     assert "choice_context" not in out[0] and out[1]["choice_context"] == plain["choice_context"]
 
 def test_a_suggestion_clicked_after_typing_follows_that_input_even_with_the_address_blanked():
-    from conxa_compile.compiler.build import _looks_numeric
+    from conxa_compile.compiler.build_reads import _looks_numeric
 
     typed = {"action": {"action": "type", "value": "kiran"}, "extras": {"sequence": 1}, "target": {}}
     pick = {"action": {"action": "click"}, "extras": {"sequence": 2},

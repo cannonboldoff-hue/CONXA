@@ -247,7 +247,7 @@ def _publish_skill_pack_impl(
     is ``None`` for the legacy route (unversioned URLs are minted into pack.json,
     matching every runtime already deployed against them).
 
-    Publishing is a release transaction (docs/Implementation-Plan.md §3.4): the
+    Publishing is a release transaction (docs/archive/design/Implementation-Plan.md §3.4): the
     stable channel only ever moves after the immutable per-version snapshot and
     its version-history row are durably persisted, and never moves at all if
     anything before that fails — see the numbered steps below. A duplicate

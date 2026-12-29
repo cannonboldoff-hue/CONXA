@@ -10,9 +10,9 @@ from app.main import app
 from app.services import release_channel
 from conxa_core.config import settings
 from conxa_core.db import db_list_kv
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 from conxa_compile.compiler.outcome_fork import may_replay
-from conxa_compile.editor.workflow_mutations import add_popup_answer, remove_popup_answer
+from conxa_compile.editor.popup_mutations import add_popup_answer, remove_popup_answer
 
 client = TestClient(app)
 

@@ -2,7 +2,7 @@
 
 ``fixtures/clarify_gold/cases.json``: small compiled documents with the (kind, facet) pairs a person must be asked about.
 Precision is checked by the plain case (nothing to ask) and by exact equality; recall by every expected pair.
-Synthetic for now; replace or add real recordings as they are labelled (docs/reports/Clarifying-Questions-...md, 6).
+Synthetic for now; replace or add real recordings as they are labelled (docs/archive/research/Clarifying-Questions-...md, 6).
 ``fixtures/clarify_selection_cases.json``: one row per decision scoring must make.
 """
 

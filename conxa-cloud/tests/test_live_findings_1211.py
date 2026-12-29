@@ -1,14 +1,14 @@
-"""Fixes from the 2026-12-11 live test (docs/Easy-Level-Live-Test-Findings-2026-12-11.md)."""
+"""Fixes from the 2026-12-11 live test (docs/archive/testing-history/Easy-Level-Live-Test-Findings-2026-12-11.md)."""
 
 from __future__ import annotations
 
 from conxa_core.models.skill_spec import EntityBinding, SkillStep
 
-from conxa_compile.compiler import build
+from conxa_compile.compiler import build_follow, build_reads
 from conxa_compile.compiler.human_check import page_asks_if_human
-from conxa_compile.conversation import clarify, lifecycle
-from conxa_compile.editor.workflow_mutations import add_typed_proof
-from conxa_compile import release_state
+from conxa_compile.conversation import clarify, completion_checks, lifecycle, step_naming
+from conxa_compile.editor.proof_mutations import add_typed_proof
+from conxa_compile.packaging import release_state
 
 
 def _irreversible_doc():
@@ -22,18 +22,18 @@ def _irreversible_doc():
 # BUG-15: the words the person typed are the step's proof
 def test_typed_success_words_become_an_agreed_check_that_the_publish_rule_accepts():
     doc = _irreversible_doc()
-    assert clarify.irreversible_without_proof(doc) == clarify.step_keys(clarify._steps(doc))
+    assert completion_checks.irreversible_without_proof(doc) == clarify.step_keys(step_naming._steps(doc))
     doc = add_typed_proof(doc, 0, ["Created", "Task"])
     checks = doc["skills"][0]["steps"][0]["validation"]["effect"]["checks"]
     assert [c["id"] for c in checks] == ["c2", "c1"]   # the failure signal stays last
     assert checks[0]["probe"] == {"type": "new_text", "words": ["created", "task"]} and checks[0]["confirmed"] is True
-    assert clarify.irreversible_without_proof(doc) == []
+    assert completion_checks.irreversible_without_proof(doc) == []
     assert add_typed_proof(doc, 0, ["created", "task"]) == doc   # the same words are not added twice
 
 
 # BUG-16: a long step name is cut at a word, with an ellipsis
 def test_a_long_step_name_is_cut_at_a_word():
-    name = clarify.step_name({"action": {"action": "click"}, "semantic_description":
+    name = step_naming.step_name({"action": {"action": "click"}, "semantic_description":
                               'Click "Only necessary" in the "Atlassian cookies and tracking notice, (opens new window) banner at the bottom'})
     assert name.endswith("…") and len(name) <= 81 and not name.endswith("(…")
 
@@ -43,9 +43,9 @@ def test_banner_buttons_are_asked_about_as_dismiss_clicks():
     def click(label):
         return {"action": {"action": "click"}, "identity_bundle": {"fingerprint": {"inner_text": label, "tag": "button"}}}
     for label in ("Only necessary", "Dismiss", "Close notification", "Accept all cookies", "Got it"):
-        assert clarify.is_dismiss_click(click(label)), label
+        assert step_naming.is_dismiss_click(click(label)), label
     for label in ("Create", "Close account and refund everyone now please thanks", "Save"):
-        assert not clarify.is_dismiss_click(click(label)), label
+        assert not step_naming.is_dismiss_click(click(label)), label
 
 
 # BUG-14: a robot check is warned about, a normal page is not
@@ -85,14 +85,14 @@ def _row_step(consequence=""):
 
 def test_a_row_click_follows_the_input_typed_before_it():
     step = _row_step()
-    assert build._follow_searched_row(step, {("t1", "dune"): ("book", "Dune")}, "t1", [])
+    assert build_follow._follow_searched_row(step, {("t1", "dune"): ("book", "Dune")}, "t1", [])
     eb = step.entity_binding
     assert (eb.identifier, eb.match, eb.confirmed, eb.source) == ("{{book}}", "contains", True, "input")
 
 
 def test_a_row_click_that_cannot_be_undone_or_on_another_tab_is_left_alone():
-    assert not build._follow_searched_row(_row_step("irreversible"), {("t1", "dune"): ("book", "Dune")}, "t1", [])
-    assert not build._follow_searched_row(_row_step(), {("t1", "dune"): ("book", "Dune")}, "t2", [])
+    assert not build_follow._follow_searched_row(_row_step("irreversible"), {("t1", "dune"): ("book", "Dune")}, "t1", [])
+    assert not build_follow._follow_searched_row(_row_step(), {("t1", "dune"): ("book", "Dune")}, "t2", [])
 
 
 # BUG-12: an archived workflow is no longer "waiting for release"
@@ -111,5 +111,5 @@ def test_archived_workflows_are_read_from_the_cloud_reply(tmp_path, monkeypatch)
 def test_a_repeated_output_name_reads_once():
     steps = [SkillStep.model_validate({"step_id": "s1", "action": "extract", "intent": "read"})]
     events = [{"action": {"value": "markdown it markdown it"}, "target": {"inner_text": "x"}, "extras": {"extract": {}}}]
-    build._finish_extract_steps(steps, events)
+    build_reads._finish_extract_steps(steps, events)
     assert steps[0].value == "markdown_it"

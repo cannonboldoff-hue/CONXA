@@ -1,6 +1,6 @@
 """EXEC-10/W-2: a file downloaded in one tab can be uploaded in another inside a single
 compiled skill, with no LLM round-trip. See
-conxa_compile/skill_package_builder_saved_skill.py::_bind_downloads_to_uploads and
+conxa_compile/packaging/skill_package_builder_saved_skill.py::_bind_downloads_to_uploads and
 _merge_saved_inputs_with_execution_placeholders (the runtime-only-placeholder exclusion).
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ import json
 from types import SimpleNamespace
 
 from conxa_compile.compiler.upload_binding import apply_bindings_to_compiled_steps
-from conxa_compile.skill_package_builder_saved_skill import (
+from conxa_compile.packaging.skill_package_builder_saved_skill import (
     _bind_downloads_to_uploads,
     _merge_saved_inputs_with_execution_placeholders,
 )

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile import signin_names
+from conxa_compile.sign_in import signin_names
 from conxa_compile.compiler.selector_filters import drop_personal_target_text
 from tests.test_recorder_bridge_js import browser, page  # noqa: F401  (fixtures: a real Chromium)
 
@@ -79,7 +79,7 @@ def test_an_email_user_name_drops_its_name_pieces_not_its_mail_host(tmp_path):
 
 def test_nothing_raw_reaches_the_built_package(tmp_path, monkeypatch):
     from conxa_core.config import settings
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     data = tmp_path / "data"
     folder = data / "groups" / "g1" / "auth"

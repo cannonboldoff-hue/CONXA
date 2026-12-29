@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from conxa_compile.conversation import clarify, scoring, unknowns
+from conxa_compile.conversation import answering, clarify, completion_checks, scoring, unknowns
 from conxa_compile.editor.source_event import find_source_event
 from conxa_compile.editor.workflow_mutations import add_shown_value_steps
-from conxa_compile.skill_package_builder_output import execution_capabilities
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
 _DIALOG = {"container_signal": "[role=dialog]", "title": "Create"}
 _PICKER = {
@@ -72,7 +72,7 @@ def test_one_question_lists_the_untouched_dropdowns_and_skips_noise():
     assert q["multi"] and [c["label"] for c in q["choices"]] == ["Space: always “Demo Space”", "Space: different each time"]
     assert q["kind"] in unknowns.SAFETY_KINDS and scoring.decide(q, doc)["action"] == "ask"
     assert not unknowns.vacuous(q, doc)
-    ops, receipt = clarify.plan_answer(q, {"selected": []}, doc)          # none is an answer
+    ops, receipt = answering.plan_answer(q, {"selected": []}, doc)          # none is an answer
     assert ops == [] and receipt == "Left to the page"
     assert _ask(*_world(used, blank)) == []
 
@@ -80,7 +80,7 @@ def test_one_question_lists_the_untouched_dropdowns_and_skips_noise():
 def test_a_ticked_dropdown_is_set_before_typing_and_checked_again_before_the_send():
     doc, events = _world()
     [q] = _ask(doc, events)
-    [op], _ = clarify.plan_answer(q, {"selected": [q["choices"][0]["id"]]}, doc)
+    [op], _ = answering.plan_answer(q, {"selected": [q["choices"][0]["id"]]}, doc)
     with patch("conxa_core.storage.session_events.read_session_events", return_value=events):
         new = add_shown_value_steps(doc, op["at"])
     steps = new["skills"][0]["steps"]
@@ -93,14 +93,14 @@ def test_a_ticked_dropdown_is_set_before_typing_and_checked_again_before_the_sen
     assert built["type"] == "select_option" and built["value"] == "Demo Space" and not built.get("destructive")
     assert built["handler_hints"]["choice"]["kind"] == "shown"
     assert execution_capabilities([built]) == ["shown_value"]       # an older engine refuses the pack
-    assert clarify.irreversible_without_proof(new) == clarify.irreversible_without_proof(doc)
+    assert completion_checks.irreversible_without_proof(new) == completion_checks.irreversible_without_proof(doc)
     assert _ask(new, events) == []                                   # settled: not asked twice
 
 
 def test_a_dropdown_that_changes_each_run_becomes_an_input():
     doc, events = _world()
     [q] = _ask(doc, events)
-    [op], receipt = clarify.plan_answer(q, {"selected": ["ask:0"]}, doc)
+    [op], receipt = answering.plan_answer(q, {"selected": ["ask:0"]}, doc)
     assert receipt == "Asks for Space each time"
     with patch("conxa_core.storage.session_events.read_session_events", return_value=events):
         new = add_shown_value_steps(doc, op["at"])
@@ -111,14 +111,14 @@ def test_a_dropdown_that_changes_each_run_becomes_an_input():
 def test_the_answer_is_applied_by_the_app_and_each_new_step_gets_its_own_id(tmp_path, monkeypatch):
     from conxa_core.config import settings
     from conxa_core.storage.json_store import read_skill, write_skill
-    from handlers.compile_flow import CompileFlowMixin
+    from handlers.answer_flow import AnswerFlowMixin
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     doc, events = _world()
     [q] = _ask(doc, events)
-    [op], _ = clarify.plan_answer(q, {"selected": ["0"]}, doc)
+    [op], _ = answering.plan_answer(q, {"selected": ["0"]}, doc)
     write_skill("sk", doc)
-    app = CompileFlowMixin()
+    app = AnswerFlowMixin()
     monkeypatch.setattr(app, "_push_undo", lambda *a: None, raising=False)
     monkeypatch.setattr(app, "_log_edit", lambda *a, **k: None, raising=False)
     with patch("conxa_core.storage.session_events.read_session_events", return_value=events):
@@ -150,7 +150,7 @@ def test_dropdowns_that_differ_each_time_never_share_a_name():
              for n, (label, value, events) in enumerate([("Space", "A", [3, 5]), ("Space", "B", [3]), ("Priority", "P", [3])])]
     doc = _doc(_step(1, "fill", value="{{priority}}"))
     doc["inputs"] = [{"id": "space", "type": "text", "default": "", "options": []}]
-    [op], _ = clarify.plan_answer({"kind": "prefilled", "items": items}, {"selected": ["ask:0", "ask:1", "ask:2"]}, doc)
+    [op], _ = answering.plan_answer({"kind": "prefilled", "items": items}, {"selected": ["ask:0", "ask:1", "ask:2"]}, doc)
     by_event = {a["event"]: [p["input"] for p in a["pickers"]] for a in op["at"]}
     assert by_event == {3: ["space_2", "space_3", "priority_2"], 5: ["space_2"]}
 
@@ -161,7 +161,7 @@ def test_a_send_moved_into_a_repeated_list_is_still_asked_about_and_applied():
     doc["skills"][0]["steps"] = [opener, {"action": "for_each", "intent": "repeat", "step_id": "loop",
                                           "for_each": {"steps": [typed, create]}}]
     [q] = _ask(doc, events)
-    [op], _ = clarify.plan_answer(q, {"selected": ["0"]}, doc)
+    [op], _ = answering.plan_answer(q, {"selected": ["0"]}, doc)
     steps = _add(doc, events, op["at"])
     assert _shape(steps[1]["for_each"]["steps"]) == ["set Demo Space", "i2", "check Demo Space", "i3"]
     assert _ask(_doc(*steps), events) == []
@@ -201,7 +201,7 @@ def test_a_request_after_a_click_in_a_field_is_no_send():
 
 
 def test_a_twice_listed_choice_is_put_to_the_person_watching_a_test_and_their_answer_goes_back():
-    from handlers.workflows import _drive_runtime_pauses
+    from handlers.test_run import _drive_runtime_pauses
 
     rows = ['Demo, under "Recent"', 'Demo, under "All"']
     paused = {"_meta": {"conxa/fork": {"step_index": 3, "title": "Which one did you mean?", "reason": "pick_tied",

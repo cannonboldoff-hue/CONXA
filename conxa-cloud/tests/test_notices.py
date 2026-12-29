@@ -11,7 +11,7 @@ _PY_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "c
 sys.path.insert(0, _PY_DIR)
 
 from conxa_core.config import settings  # noqa: E402
-from conxa_compile import notices  # noqa: E402
+from conxa_compile.running import notices  # noqa: E402
 from services import event_outbox  # noqa: E402
 
 
@@ -36,7 +36,7 @@ def test_dedupe_until_read_route_check_and_cap():
 
 
 def test_a_runs_own_message_never_reaches_the_bell_or_the_outbox(monkeypatch):
-    from handlers import notifications, my_workflows
+    from handlers import notifications
     from handlers.my_workflows import MyWorkflowsMixin
     from handlers.cloud_sync import CloudSyncMixin
     from handlers.notifications import NotificationsMixin

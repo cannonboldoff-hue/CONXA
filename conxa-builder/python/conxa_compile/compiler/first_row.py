@@ -4,7 +4,7 @@ that no value names in advance (the latest mail from a sender), can be found by 
 Offered only when the recorded page proves it: the clicked element is found on the saved page, it sits in a row of one
 list, and that list's own first row holds the same kind of element at the same spot (``_like``), and is a row of data,
 not the list's headings (``_no_headings_on_top``). Code builds the address from the recorded page;
-only the person's answer applies it (editor/workflow_mutations.py::bind_first_row), never to a step that cannot be
+only the person's answer applies it (editor/parameterize.py::bind_first_row), never to a step that cannot be
 undone. At run time the row is taken from exactly one visible list, and no row, or a first row without that spot, stops
 the run (runtime/app/resolution.js::firstRowSpot, which checks the live first row by the same ``spot_like`` facts)."""
 

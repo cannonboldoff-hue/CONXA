@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.compiler.build import _box_opening_sequences
+from conxa_compile.compiler.build_review import _box_opening_sequences
 from conxa_compile.editor.copilot_proposals import gate_structural_proposals, proposal_summary
 from conxa_compile.editor.workflow_mutations import restore_archived_step
 

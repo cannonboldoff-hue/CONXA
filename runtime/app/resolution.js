@@ -551,7 +551,7 @@ function sameLinkOtherCount(step, fp, result, recorded, live) {
 
 function nameDoubt(step, recordedFp, result, inputs) {
   const node = result.node;
-  // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
+  // A row that follows an input (build_follow.py::_follow_searched_row) holds this run's words, never the recorded ones.
   if (rowFollowsInput(step)) return null;
   const recorded = recordedName(step, recordedFp);
   const live = String(liveName(recordedFp, node)).trim();

@@ -151,6 +151,10 @@ function _discardPark(key, reason) {
   const park = _getParkedRecovery(key);
   const leaseKey = park && park.leaseKey;
   const hostRelease = park && park.hostRelease;
+  if (park) {
+    if (park.armed) park.armed.disarm().catch(() => {}); // Done, or a finished sign-in, must not start a closed run again
+    runRegistry.endPaused(park.pauseRunId || park.runId, reason);
+  }
   return _discardParkImpl(key, reason, log).then(() => {
     if (leaseKey) releaseCachedBrowser(leaseKey);
     if (hostRelease) hostRelease();
@@ -1402,7 +1406,7 @@ async function _handleToolCall(name, args, extra) {
     // Diagnostic phase markers (test_phase log entries) — pinpoint where a slow "Run Test" click
     // actually spends its time: host-lock wait, the two sequential Chromium launches inside
     // getCachedBrowser (headless session-validate + visible exec context), and the settle/drift
-    // gate before step 0 fires. Read by conxa_compile/runtime_tool.py, which relays each one to
+    // gate before step 0 fires. Read by conxa_compile/packaging/runtime_tool.py, which relays each one to
     // Build Studio's test log in real time. Cheap (a handful of log() calls); remove only if this
     // stops being useful, not because it "looks unused" — its consumer is a text-matching regex,
     // not a caller in this file.
@@ -2691,7 +2695,7 @@ async function _handleToolCall(name, args, extra) {
         const timer = setTimeout(() => { armed.disarm().catch(() => {}); _discardPark(_parkKey, "ttl"); }, _parkMs);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
-          page: _siFailedPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch,
+          page: _siFailedPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, pauseRunId: _runId, watch,
           handoverStepIndex: _failedAt, returnTo: _returnTo, timer, producedInputs: _producedInputs(primary),
           pageFingerprint: await capturePageFingerprint(_siFailedPage),
           leaseKey: _leaseKey, hostRelease: null,
@@ -2705,6 +2709,7 @@ async function _handleToolCall(name, args, extra) {
             await saveReAuthState(primary.entry.workspace_id, primary.entry.manifest && primary.entry.manifest.group_id,
               runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log, args._bucket);
           } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
+          if (!args._sign_in_here && (_getParkedRecovery(_parkKey) || {}).armed !== armed) return; // stopped meanwhile
           return _handleTool("execute_skill", {
             skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt, _si_resumed: true, answer_popups: args.answer_popups,
             _run_id: _runId, _trigger: trigger, _bucket: args._bucket, inputs: args.inputs, watch: true, dry_run: args.dry_run,
@@ -2956,7 +2961,7 @@ async function _handleToolCall(name, args, extra) {
         }, HANDOVER_PARK_TTL_MS);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
-          page: _handoverPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch, handoverStepIndex: runErr.stepIndex, didStep: !!(runErr.step && runErr.step.byHand), timer, producedInputs: _producedInputs(primary),
+          page: _handoverPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, pauseRunId: _runId, watch, handoverStepIndex: runErr.stepIndex, didStep: !!(runErr.step && runErr.step.byHand), timer, producedInputs: _producedInputs(primary),
           pageFingerprint: await capturePageFingerprint(_handoverPage),
           leaseKey: _leaseKey, hostRelease: null,
           attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab,

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from conxa_core.config import settings
 
-from conxa_compile.compiler import build
+from conxa_compile.compiler import build, build_prepare
 from conxa_compile.policy.bundle import get_policy_bundle
 from tests.test_redirect_navigation import FORM, ORDER, _click, _nav
 
@@ -35,7 +35,7 @@ def test_a_pass_switch_wins_over_the_umbrella(name: str) -> None:
 
 
 def _prepare(events):
-    return build.prepare_compile_events(events, get_policy_bundle().data, [])
+    return build_prepare.prepare_compile_events(events, get_policy_bundle().data, [])
 
 
 def _folding_events():

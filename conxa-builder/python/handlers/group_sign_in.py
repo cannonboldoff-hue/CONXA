@@ -1,4 +1,4 @@
-"""Signing in to a group's apps on this computer, before the first run (docs/Simple-Workflow-Creation.md §6)."""
+"""Signing in to a group's apps on this computer, before the first run (docs/archive/design/Simple-Workflow-Creation.md §6)."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ _PREPARE = threading.Lock()
 
 class GroupSignInMixin:
     def _group_of_skill(self, payload: dict[str, Any]):
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import group_sign_ins
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.sign_in import group_sign_ins
 
         ws, skill = _safe_id(payload.get("workspace_id"), "workspace_id"), _safe_id(payload.get("skill"), "skill")
         conxa_dir = cr.home() / ".conxa"
@@ -28,8 +28,8 @@ class GroupSignInMixin:
 
     def _note_arrivals(self, flows: list[dict[str, Any]]) -> None:
         # Next to the bell lines for new workflows: one for a group's apps the person has not signed in to yet.
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import group_sign_ins
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.sign_in import group_sign_ins
 
         super()._note_arrivals(flows)  # type: ignore[misc]
         try:
@@ -45,9 +45,9 @@ class GroupSignInMixin:
         """Per group of the installed workflows: each app and whether this computer holds a sign-in for it. Opens no
         window. ``skill`` is any workflow of the group, for the page that signs in. Only ``check`` asks the engine; the
         plain list says "unknown" and never starts it."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import group_sign_ins
-        from conxa_compile.runtime_tool import RuntimeToolError
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.sign_in import group_sign_ins
+        from conxa_compile.packaging.runtime_tool import RuntimeToolError
 
         conxa_dir = cr.home() / ".conxa"
         seen: set[tuple[str, str]] = set()
@@ -101,8 +101,8 @@ class GroupSignInMixin:
     def cmd_group_sign_in(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Opens every app's sign-in page, one tab each, and waits while the person signs in (the engine closes each
         tab when its check passes). ``signed_in`` is true only when every app is done."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import group_sign_ins
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.sign_in import group_sign_ins
         from handlers.my_workflows import _LOCK, _SIGN_IN_OPEN, _busy
 
         group, ws, skill = self._group_of_skill(payload)

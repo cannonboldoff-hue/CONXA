@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from conxa_compile.compiler.build import prepare_compile_events
+from conxa_compile.compiler.build_prepare import prepare_compile_events
 from conxa_compile.compiler.input_binding import parse_keyboard_event_value
 from conxa_compile.conversation.clarify import generate_questions
 from conxa_compile.policy.bundle import get_policy_bundle

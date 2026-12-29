@@ -20,7 +20,7 @@ from typing import Any
 
 from handlers.protocol import _CommandError, _emit_event, _event_sink, _safe_id
 from handlers.session import _action_count, _recorder_registry, by_person
-from handlers.test_flow import last_test_inputs
+from handlers.autofix_flow import last_test_inputs
 
 _WATCH_INTERVAL_S = 1.0
 _SIGN_IN_WATCH_INTERVAL_S = 1.5
@@ -81,7 +81,7 @@ class WorkflowFlowMixin:
 
     def _flow_add_recorded_sign_ins(self, workflow: Any, sess: Any) -> list[dict[str, Any]]:
         from conxa_compile.before_task import signed_in_sites
-        from conxa_compile.recorded_sign_ins import add_and_learn
+        from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
 
         if not workflow.group_id:
             return []
@@ -114,7 +114,7 @@ class WorkflowFlowMixin:
     def _flow_save_recorded_sign_ins(self, workflow: Any, learned: list[dict[str, Any]], sink: Any) -> None:
         from pathlib import Path
 
-        from conxa_compile.recorded_sign_ins import by_site, save_sign_ins
+        from conxa_compile.sign_in.recorded_sign_ins import by_site, save_sign_ins
         from conxa_core.config import settings
 
         if not learned:
@@ -412,7 +412,7 @@ class WorkflowFlowMixin:
                 return
             counter["last_text"] = same
             # The compiled workflow gets a "switch tab" step when an action lands on another tab than the one before
-            # it (build.py::_insert_tab_markers); show that here too, so the list matches what was saved.
+            # it (start_and_tabs.py::_insert_tab_markers); show that here too, so the list matches what was saved.
             tab_id = str((data.get("tab") or {}).get("id") or "")
             if tab_id and counter.get("tab") and tab_id != counter["tab"] and tab_id in counter["seen_tabs"]:
                 _emit_event(None, phase="recording_event", workflow_id=workflow_id, session_id=session_id,
@@ -603,7 +603,7 @@ class WorkflowFlowMixin:
         from conxa_compile.compiler.step_key import step_keys
         from conxa_compile.compiler.upload_binding import recorded_file_values
         from conxa_compile.conversation import runtime_state
-        from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+        from conxa_compile.packaging.skill_package_builder_saved_skill import runtime_step_index
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow, list_workflows
@@ -756,7 +756,7 @@ class WorkflowFlowMixin:
         import copy
         from conxa_compile.compiler.variant_align import compare_variant, normalize_events
         from conxa_compile.editor.copilot_proposals import ProposalError, resolve_step_index
-        from conxa_compile.editor.workflow_mutations import apply_variant_observation
+        from conxa_compile.editor.popup_mutations import apply_variant_observation
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.session_events import read_session_events
         from conxa_core.storage.workflow_store import remove_variant

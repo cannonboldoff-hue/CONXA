@@ -28,7 +28,7 @@ indistinguishable from one the fixed rules produced, by design.
 `suggest_optional` is NOT applied here: a branch step compiles only from an
 observed state plus the person's own answer (EZ-76). The model's suggestion is
 dropped, the recorder's hint stays, and the build asks "does it appear every
-time, or only sometimes?"; editor/workflow_mutations.py::confirm_optional_interstitial
+time, or only sometimes?"; editor/popup_mutations.py::confirm_optional_interstitial
 then builds the branch through build_try_dismiss_from_hint below.
 """
 
@@ -143,7 +143,7 @@ def _apply_one(step: SkillStep, kind: str, current: str, proposed: str) -> bool:
 
     # `suggest_optional` is deliberately not applied (owner, 2026-12-17, EZ-76): the model only suggests, and only the
     # person's answer to "how often should this happen?" makes a step optional
-    # (editor/workflow_mutations.py::confirm_optional_interstitial). The recorder's hint, or this mark on a step the
+    # (editor/popup_mutations.py::confirm_optional_interstitial). The recorder's hint, or this mark on a step the
     # recorder saw nothing special about, stays on the step so that question is asked (conversation/clarify.py, "popup").
     if kind == "suggest_optional":
         if not step.optional_hint and str((step.action or {}).get("action") or "") in ("click", "dblclick"):
@@ -305,7 +305,7 @@ def _step_causes_observed_effect(steps: list[SkillStep], i: int) -> bool:
     """True when the step at index i is immediately followed (past pure
     navigation markers) by a download or a file-chooser upload — the two
     shapes where a click's job is to trigger something invisible on the page
-    itself. This mirrors build.py::_next_effect_cause exactly, but is
+    itself. This mirrors build_review.py::_next_effect_cause exactly, but is
     recomputed here from the real `steps` list rather than trusted from the
     review payload's "causes" field: this is the pass's one destructive kind,
     so the invariant belongs where it cannot be bypassed by a stale/absent
@@ -376,7 +376,7 @@ def archive_flagged_steps(
         # takes), which is exactly what flag_noise reads as "did nothing". Never archive one.
         is_fork = (step.action.get("action") if isinstance(step.action, dict) else step.action) == "outcome_fork"
         is_fork = is_fork or step.handler_hints.new_tab  # its effect is on the tab it opens, which this page never shows
-        # A step that changed the element a later step acts on (build.py::_element_changing_sequences) is what
+        # A step that changed the element a later step acts on (build_review.py::_element_changing_sequences) is what
         # makes that later step findable on a replay: never noise.
         changes_later = step.source_event is not None and step.source_event in (keep_sequences or set())
         if finding is None or is_fork or changes_later or _step_causes_observed_effect(steps, i) \

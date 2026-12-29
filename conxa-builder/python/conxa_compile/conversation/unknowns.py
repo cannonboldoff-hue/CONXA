@@ -1,6 +1,6 @@
 """The slot ledger: every clarifying question, from either generator, names the thing it settles.
 
-A question is an *unknown* about one slot of the finished workflow (docs/reports/Clarifying-Questions-
+A question is an *unknown* about one slot of the finished workflow (docs/archive/research/Clarifying-Questions-
 Architecture-Investigation.md, section 5). This module only labels and checks; it never asks and never edits.
 
 - ``annotate`` gives a question its ``facet`` (what kind of knowledge it fills) and ``slot`` (which part of
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import answering, clarify
 
 # What each question kind fills. The first six Q1 effects and every Q2 kind are here; `other` is for a
 # free-text `note`, which must name its own slot.
@@ -90,9 +90,9 @@ def vacuous(q: dict[str, Any], doc: dict[str, Any]) -> bool:
         return False        # a single-answer question with one choice has nothing to compare
     try:
         if q.get("multi"):
-            outcomes = [clarify.plan_answer(q, {"selected": picked}, doc)[0] for picked in ([], ids)]
+            outcomes = [answering.plan_answer(q, {"selected": picked}, doc)[0] for picked in ([], ids)]
         else:
-            outcomes = [clarify.plan_answer(q, {"choice": c}, doc)[0] for c in ids]
+            outcomes = [answering.plan_answer(q, {"choice": c}, doc)[0] for c in ids]
     except Exception:  # noqa: BLE001 -- a question the planner cannot judge is kept
         return False
     return all(o == outcomes[0] for o in outcomes)

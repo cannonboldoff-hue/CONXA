@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile.compiler.build import _is_failed_navigation, prepare_compile_events
+from conxa_compile.compiler.build_prepare import _is_failed_navigation, prepare_compile_events
 from conxa_compile.policy.bundle import get_policy_bundle
 
 

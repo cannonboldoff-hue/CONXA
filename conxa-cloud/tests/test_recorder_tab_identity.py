@@ -1,6 +1,6 @@
 """Multi-tab recording: RecordingSession assigns a stable tab id + opened_by classification to
 every page discovered via the pump loop, and stamps that context onto recorded events. See
-conxa_compile/recorder/session.py::_register_new_pages_sync / _tab_context_for_page.
+conxa_compile/recorder/session_pages.py::_register_new_pages_sync / _tab_context_for_page.
 """
 from __future__ import annotations
 

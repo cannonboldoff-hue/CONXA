@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.conversation.clarify import generate_questions, is_dismiss_click, plan_answer
-from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+from conxa_compile.conversation.clarify import generate_questions
+from conxa_compile.conversation.step_naming import is_dismiss_click
+from conxa_compile.conversation.answering import plan_answer
+from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 from conxa_compile.llm.workflow_semantics import _validate_effects
 
 
@@ -99,7 +101,7 @@ def test_a_recorder_flagged_got_it_is_asked_every_time_or_sometimes_and_never_ma
 
 def test_a_recorded_close_carries_which_popup_it_may_close_for_sometimes_and_every_time():
     """Another popup can have the same button ("Close"): the run compares before it presses (owner, 2026-12-26)."""
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step as packed
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step as packed
 
     mark = "a" * 64
     def step(label, **extra):

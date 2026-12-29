@@ -72,12 +72,6 @@ def _minimal_click_event() -> dict:
     }
 
 
-_VISION_ANCHOR_OK = {
-    "chosen_frame": "before_near",
-    "anchor_sentence": "The submit control inside the login form",
-}
-
-
 class _FakeRouter:
     pool = (object(),)
 
@@ -101,7 +95,6 @@ def _compile_fixture(session_id: str, events: list[dict]):
     return data_dir, (
         patch.object(settings, "data_dir", data_dir),
         patch("conxa_core.llm._router", _FakeRouter()),
-        patch("conxa_compile.llm.anchor_vision_llm.call_llm", return_value=_VISION_ANCHOR_OK),
     )
 
 
@@ -572,7 +565,7 @@ class ArchiveFlaggedStepsTests(unittest.TestCase):
 
     def test_refuses_to_archive_a_press_that_changed_the_element_a_later_step_uses(self) -> None:
         """Wikipedia's search box becomes a combobox when pressed: the press is what makes the typing step findable."""
-        from conxa_compile.compiler.build import _element_changing_sequences
+        from conxa_compile.compiler.build_review import _element_changing_sequences
 
         events = [
             {"action": {"action": "click"}, "extras": {"sequence": 1, "element_ref": "b:1"},
@@ -643,7 +636,7 @@ class ArchiveFlaggedStepsTests(unittest.TestCase):
 
 
 class RewritePlaceholderTests(unittest.TestCase):
-    """Shared by the applier and build.py::_deduplicate_input_bindings — a
+    """Shared by the applier and build_follow.py::_deduplicate_input_bindings — a
     mixed value must not keep the old token while its binding moves on."""
 
     def test_mixed_value_rewritten(self) -> None:
@@ -669,7 +662,7 @@ class BuildTryDismissFromHintTests(unittest.TestCase):
         self.assertEqual(build_try_dismiss_from_hint("  ")["branch"]["candidates"], [])
 
     def test_editor_confirmation_produces_the_same_branch(self) -> None:
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -688,7 +681,7 @@ class BuildTryDismissFromHintTests(unittest.TestCase):
         self.assertIsNone(step["optional_hint"])
 
     def test_confirming_an_already_converted_step_fails_cleanly(self) -> None:
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -869,7 +862,7 @@ class ValidateFindingsTests(unittest.TestCase):
         )
 
     def test_flag_noise_causes_download_dropped(self) -> None:
-        """build.py::_next_effect_cause marks a click whose only job is to start a
+        """build_review.py::_next_effect_cause marks a click whose only job is to start a
         download — the model must never get to flag it as a no-op even if it tries."""
         self.assertEqual(
             self._validate_custom(

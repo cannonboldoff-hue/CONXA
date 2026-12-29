@@ -3,7 +3,7 @@ on a click, inside a window the person did not open themselves."""
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import _drop_hints_no_popup_explains
+from conxa_compile.compiler.build_review import _drop_hints_no_popup_explains
 from conxa_core.models.skill_spec import Assertion, SkillStep, ValidationBlock
 
 DIALOG = '[role="dialog"]'

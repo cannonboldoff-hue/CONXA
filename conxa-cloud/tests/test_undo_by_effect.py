@@ -59,7 +59,7 @@ def test_the_chat_never_claims_a_change_or_a_question_that_is_not_there():
 
 
 def test_finishing_a_panel_the_person_opened_is_not_a_popup():
-    from conxa_compile.conversation.clarify import is_own_panel
+    from conxa_compile.conversation.step_naming import is_own_panel
 
     opener = {"action": "click", "signals": {"post_condition_effect": "dialog_opened"}, "intent": "open_date_picker"}
 
@@ -74,7 +74,7 @@ def test_finishing_a_panel_the_person_opened_is_not_a_popup():
 def test_the_newest_one_each_time_follows_the_shape_of_the_name():
     import re
 
-    from conxa_compile.compiler.build import follow_newest_version
+    from conxa_compile.compiler.build_follow import follow_newest_version
     from conxa_core.models.skill_spec import SkillStep
 
     nav = SkillStep(action="navigate", intent="open", url="https://github.com/cli/cli/releases/tag/v2.75.0")
@@ -87,7 +87,7 @@ def test_the_newest_one_each_time_follows_the_shape_of_the_name():
 
 
 def test_a_read_value_is_not_named_after_the_page():
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     ev = {"extras": {"section_heading": "New York NY"}, "page": {"title": "7-Day Forecast for New York NY"}}
     assert _extract_label(ev, {"inner_text": "Sunny, high 40" }) == "result"
@@ -103,7 +103,7 @@ def test_a_spinner_or_two_labels_run_together_name_nothing_odd():
 
 
 def test_a_name_without_its_dash_note_and_run_this_are_understood():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     flows = [{"name": "QA-20261213-M3-1 - safe to delete"}, {"name": "Pay bill"}]
     assert run_chat.match_name("Run QA-20261213-M3-1 for each row of that file", flows) == 0
@@ -113,7 +113,7 @@ def test_a_name_without_its_dash_note_and_run_this_are_understood():
 def test_today_at_eleven_is_one_run_on_today():
     import time
 
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     now = time.mktime((2026, 12, 13, 9, 0, 0, 0, 0, -1))
     reply = {"tool": "schedule", "cron": "0 11 * * *", "when": "every day at 11:00"}

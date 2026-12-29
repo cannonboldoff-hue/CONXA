@@ -430,7 +430,7 @@ export type TrackingWorkflowDetail = {
   failure_codes: TrackingFailureCode[]
   assertion_health: TrackingAssertionRow[]
   recent_runs: TrackingActivityRow[]
-  /** C-7: the honest numbers (docs/Cloud-Dashboard-UIUX-Plan.md section 3). */
+  /** C-7: the honest numbers (docs/archive/MDs/Cloud-Dashboard-UIUX-Plan.md section 3). */
   honest?: import('@/api/adminApi').HonestNumbers
 }
 

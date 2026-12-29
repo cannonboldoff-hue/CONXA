@@ -10,7 +10,7 @@ import pytest
 from conxa_core.models.skill_spec import SkillStep
 
 from conxa_compile.compiler.loop_suggestion import detect_download_upload_loop_candidates
-from conxa_compile.editor.workflow_mutations import apply_for_each_loop_suggestion
+from conxa_compile.editor.loop_mutations import apply_for_each_loop_suggestion
 
 
 def _step(**kw) -> SkillStep:
@@ -202,7 +202,7 @@ def test_redundant_click_is_dropped_from_steps_and_archived():
         "navigate", "for_each", "navigate", "upload_intent",
     ]
     # EXEC-44: NOT compile_report["archived_steps"] — that field is rebuilt from scratch on
-    # every recompile (compiler/build.py::_apply_second_opinion) and would silently discard this.
+    # every recompile (compiler/build_review.py::_apply_second_opinion) and would silently discard this.
     # editor_archived_steps is a document-level field the compile pipeline never touches.
     assert "archived_steps" not in out.get("compile_report", {}) or not out["compile_report"]["archived_steps"]
     archived = out["editor_archived_steps"]
@@ -384,7 +384,7 @@ def test_archived_step_survives_a_simulated_recompile():
     out = apply_for_each_loop_suggestion(doc, suggestion)
     assert len(out["editor_archived_steps"]) == 1
 
-    # A recompile rebuilds compile_report from scratch — compiler/build.py::_apply_second_opinion
+    # A recompile rebuilds compile_report from scratch — compiler/build_review.py::_apply_second_opinion
     # sets archived_steps only from THAT compile's own flag_noise findings (fresh["archived_steps"]
     # = archived), never reading the document's prior value. Simulate that overwrite here without
     # invoking the full compile pipeline.
@@ -393,7 +393,7 @@ def test_archived_step_survives_a_simulated_recompile():
 
 
 def test_exports_to_a_valid_execution_json(tmp_path):
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc, suggestion = _document()
     out = apply_for_each_loop_suggestion(doc, suggestion)

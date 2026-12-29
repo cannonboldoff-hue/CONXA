@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.compiler.build import _build_assertions, _build_validation
+from conxa_compile.compiler.build_checks import _build_assertions, _build_validation
 from conxa_compile.compiler.state_validation import capture_state_snapshot, compare_state, merge_dom_diff_evidence
-from conxa_compile.conversation.clarify import _done_when_choices
+from conxa_compile.conversation.completion_checks import _done_when_choices
 
 
 def _ev(**state_change):
@@ -56,7 +56,7 @@ def test_a_control_label_check_is_offered_unticked_and_a_result_is_ticked():
 # ── E2E16-5: which page a step's evidence is from ─────────────────────────────────────────────────────────────────────
 from conxa_compile.compiler.state_validation import document_after, mark_document_changes  # noqa: E402
 from conxa_compile.compiler.step_key import step_keys  # noqa: E402
-from conxa_compile.conversation.clarify import ALREADY_SHOWN, step_where_words_appear  # noqa: E402
+from conxa_compile.conversation.page_evidence import ALREADY_SHOWN, step_where_words_appear  # noqa: E402
 
 _EMPTY = {"text_change": [], "new_elements": [], "removed_elements": []}
 _FINISH = {"before": "https://shop.test/checkout-step-two", "after": "https://shop.test/checkout-complete"}

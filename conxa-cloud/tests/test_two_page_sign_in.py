@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from conxa_compile import before_task
-from conxa_compile.new_sign_ins import new_sign_ins
+from conxa_compile.sign_in.new_sign_ins import new_sign_ins
 from conxa_core.config import settings
 from conxa_core.storage.group_store import add_app, create_group, get_group
 from handlers.workflow_flow import WorkflowFlowMixin
@@ -138,7 +138,7 @@ class _Sess:
 
 
 def _finish(tmp_path, monkeypatch, *apps):
-    from conxa_compile.saved_session import read_state, write_state
+    from conxa_compile.sign_in.saved_session import read_state, write_state
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     group = create_group("Operations", workspace_id="wrk_local")
@@ -159,7 +159,7 @@ def _finish(tmp_path, monkeypatch, *apps):
         kept["names"] = [c["name"] for c in read_state(Path(pending))["cookies"]]
         return tmp_path / "bucket.json"
 
-    monkeypatch.setattr("conxa_compile.builder_bucket.merge_into_bucket", bucket)
+    monkeypatch.setattr("conxa_compile.sign_in.builder_bucket.merge_into_bucket", bucket)
     backend._flow_save_recorded_sign_ins(workflow, learned, None)
     return get_group(group.id), sess, kept["names"], said
 

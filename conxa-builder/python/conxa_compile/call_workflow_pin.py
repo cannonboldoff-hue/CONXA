@@ -67,7 +67,7 @@ def pin_called_workflows(
     already holds execution.json / input.json). A called workflow found only in ``skill_packs`` was built
     earlier; its version is read from its manifest.
     """
-    from conxa_compile.skill_package_builder_output import _compute_inputs_required
+    from conxa_compile.packaging.skill_package_builder_output import _compute_inputs_required
 
     exec_path = dest_dir / "execution.json"
     steps = _read_json(exec_path)

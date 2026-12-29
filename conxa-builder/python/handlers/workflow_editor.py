@@ -118,7 +118,7 @@ def _titled_pick_doc(doc: dict[str, Any], literal: str) -> dict[str, Any] | None
     import re
 
     from conxa_compile.compiler.first_row import titled_pick
-    from conxa_compile.editor.workflow_mutations import bind_titled_pick, cannot_be_undone, click_text_label
+    from conxa_compile.editor.parameterize import bind_titled_pick, cannot_be_undone, click_text_label
 
     steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
     want = " ".join(literal.split()).lower()
@@ -184,7 +184,7 @@ class WorkflowEditorMixin:
             compute_merged_display_target,
             rebuild_identity_signals_from_target,
         )
-        from conxa_compile.compiler.build import _confidence_from_identity_bundle
+        from conxa_compile.compiler.build_identity import _confidence_from_identity_bundle
         from conxa_compile.compiler.patch import sync_derived_step_fields
         from conxa_compile.editor.patch_gate import validate_editor_patch
         from conxa_compile.policy.bundle import get_policy_bundle
@@ -246,7 +246,7 @@ class WorkflowEditorMixin:
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_compile.compiler.patch import revalidate_step
-        from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+        from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         step_index = int(payload.get("step_index") or 0)
@@ -411,7 +411,7 @@ class WorkflowEditorMixin:
         step's action/branch are rewritten wholesale by workflow_mutations.py."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         step_index = int(payload.get("step_index") or 0)
@@ -435,7 +435,7 @@ class WorkflowEditorMixin:
         they know it worked. Structural, code-only mutation: nothing here writes a check."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import confirm_effect
+        from conxa_compile.editor.proof_mutations import confirm_effect
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         step_index = int(payload.get("step_index") or 0)
@@ -457,7 +457,7 @@ class WorkflowEditorMixin:
         fork's policy is not patchable) and the only place a policy gains ``author_approved``."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import set_fork_policy
+        from conxa_compile.editor.popup_mutations import set_fork_policy
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         step_index = int(payload.get("step_index") or 0)
@@ -479,7 +479,7 @@ class WorkflowEditorMixin:
         """Forget one popup answer kept in the workflow: that popup is asked about again."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import remove_popup_answer
+        from conxa_compile.editor.popup_mutations import remove_popup_answer
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         doc = read_skill(skill_id)
@@ -497,10 +497,10 @@ class WorkflowEditorMixin:
 
     def cmd_flatten_fork(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The popup shows up every time and the recorded choice is the answer: replace the fork with the
-        ordinary recorded steps (see workflow_mutations.flatten_fork_to_recorded_option)."""
+        ordinary recorded steps (see popup_mutations.flatten_fork_to_recorded_option)."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import flatten_fork_to_recorded_option
+        from conxa_compile.editor.popup_mutations import flatten_fork_to_recorded_option
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         step_index = int(payload.get("step_index") or 0)
@@ -521,7 +521,7 @@ class WorkflowEditorMixin:
         """Add a fork for a popup the app map knows from other workflows (asks a person by default)."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import add_known_popup_fork
+        from conxa_compile.editor.popup_mutations import add_known_popup_fork
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         step_index = int(payload.get("step_index") or 0)
@@ -538,16 +538,6 @@ class WorkflowEditorMixin:
         result = _skill_response(skill_id, doc)
         result.update(self._history_flags(skill_id))
         return result
-
-    def cmd_validate_workflow(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_core.storage.json_store import read_skill
-        from conxa_compile.editor.workflow_mutations import validate_skill_document
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        doc = read_skill(skill_id)
-        if doc is None:
-            raise _CommandError("skill_not_found", f"No skill {skill_id}")
-        return validate_skill_document(doc)
 
     def cmd_reorder_steps(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         import copy
@@ -616,7 +606,7 @@ class WorkflowEditorMixin:
     def cmd_left_out_steps(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The actions the build left out that Human Edit can put back (EZ-16), named in plain words."""
         from conxa_core.storage.json_store import read_skill
-        from conxa_compile.conversation.clarify import step_name
+        from conxa_compile.conversation.step_naming import step_name
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         doc = read_skill(skill_id)
@@ -654,7 +644,7 @@ class WorkflowEditorMixin:
     def cmd_update_workflow_inputs(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import merge_skill_inputs
+        from conxa_compile.editor.input_mutations import merge_skill_inputs
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         inputs = list(payload.get("inputs") or [])
@@ -716,7 +706,7 @@ class WorkflowEditorMixin:
         from conxa_compile.conversation import clarify_store
         from conxa_compile.compiler.step_key import step_keys
         from conxa_compile.editor.copilot_proposals import ProposalError, resolve_step_index
-        from conxa_compile.editor.workflow_mutations import wrap_variant_branch
+        from conxa_compile.editor.popup_mutations import wrap_variant_branch
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.workflow_store import list_workflows
 
@@ -747,10 +737,10 @@ class WorkflowEditorMixin:
 
     def cmd_parameterize_literal(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Make one recorded value (a page address, a row identifier) a run input. See
-        workflow_mutations.parameterize_literal for exactly what it rewrites."""
+        parameterize.parameterize_literal for exactly what it rewrites."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import parameterize_click_text, parameterize_literal
+        from conxa_compile.editor.parameterize import parameterize_click_text, parameterize_literal
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         doc = read_skill(skill_id)
@@ -776,10 +766,10 @@ class WorkflowEditorMixin:
         return result
 
     def cmd_set_date_offset(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Make a date step "today plus N days". See workflow_mutations.set_date_offset."""
+        """Make a date step "today plus N days". See parameterize.set_date_offset."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import set_date_offset
+        from conxa_compile.editor.parameterize import set_date_offset
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         doc = read_skill(skill_id)
@@ -799,10 +789,8 @@ class WorkflowEditorMixin:
     def cmd_replace_literals(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import (
-            reconcile_inputs_with_step_values,
-            replace_string_literals_in_skill_document,
-        )
+        from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
+        from conxa_compile.editor.parameterize import replace_string_literals_in_skill_document
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         find = str(payload.get("find") or "")
@@ -906,7 +894,7 @@ class WorkflowEditorMixin:
         # is the enforcement point); auto-build fires the moment THIS workflow satisfies
         # that gate — scoped to only_workflow_id, so a sibling workflow that isn't
         # compiled/edited yet never blocks or gets swept into this workflow's build.
-        from conxa_compile.skill_package_builder import build_skill_package
+        from conxa_compile.packaging.skill_package_builder import build_skill_package
 
         sink = _event_sink(rid)
         try:

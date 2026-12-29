@@ -8,7 +8,7 @@ import sys
 _PY_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "conxa-builder", "python"))
 sys.path.insert(0, _PY_DIR)
 
-from conxa_compile.editor.input_suspects import find_input_suspects, preflight_problems  # noqa: E402
+from conxa_compile.editor.input_suspects import find_input_suspects  # noqa: E402
 
 DEFS = [
     {"id": "gitignore_file", "type": "text", "default": "Ada.gitignore"},
@@ -69,8 +69,3 @@ def test_a_broken_pattern_in_the_definition_is_ignored():
 
 def test_unknown_input_ids_are_skipped():
     assert find_input_suspects(_ev("not_found", "ghost"), {"ghost": "x"}, DEFS) == []
-
-
-def test_preflight_flags_definition_violations_but_not_a_different_value():
-    out = preflight_problems(DEFS, {"gitignore_file": "anything", "region": "asia", "ticket": "T-9"})
-    assert out == [{"id": "region", "reason": "not_an_option"}]

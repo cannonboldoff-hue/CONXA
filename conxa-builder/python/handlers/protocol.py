@@ -14,7 +14,6 @@ import sys
 import threading
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import urlparse
 
 
 class _CommandError(Exception):
@@ -109,17 +108,6 @@ def _validate_release_notes(value: Any) -> str:
     return notes
 
 
-def _is_rejected_protected_url(url: str) -> bool:
-    value = str(url or "").strip()
-    if not value:
-        return True
-    parsed = urlparse(value)
-    if parsed.scheme in {"", "about", "data", "blob", "file"}:
-        return True
-    haystack = " ".join([parsed.path, parsed.query, parsed.fragment]).lower()
-    return any(token in haystack for token in ("login", "signin", "sign-in", "auth", "callback", "oauth"))
-
-
 def _runtime_result_text(result: dict[str, Any]) -> str:
     parts: list[str] = []
     for item in result.get("content") or []:
@@ -184,7 +172,7 @@ def _stage_runtime_auth(workflow: Any, company: str, data_dir: Path, bucketed: b
     import json
     import os
 
-    from conxa_compile.saved_session import read_state
+    from conxa_compile.sign_in.saved_session import read_state
 
     sessions_dir = data_dir / "cache" / "sessions"
     sessions_dir.mkdir(parents=True, exist_ok=True)

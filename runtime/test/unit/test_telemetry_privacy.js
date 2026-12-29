@@ -1,6 +1,6 @@
 "use strict";
 // Running stays on the computer: a usage report says who, what, when, and how it went — never
-// anything the run typed, read or saw (docs/Positioning-Local-First.md section 6).
+// anything the run typed, read or saw (docs/archive/design/Positioning-Local-First.md section 6).
 const test = require("node:test");
 const assert = require("node:assert");
 const http = require("http");

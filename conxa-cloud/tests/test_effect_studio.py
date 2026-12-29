@@ -7,9 +7,11 @@ import pytest
 
 from conxa_compile.compiler.effects import build_effect, has_real_proof, person_sentence
 from conxa_compile.compiler.step_key import step_keys
-from conxa_compile.conversation import clarify, scoring
+from conxa_compile.conversation import (
+    answering, clarify, completion_checks, page_evidence, scoring, step_naming,
+)
 from conxa_compile.editor.patch_gate import validate_editor_patch
-from conxa_compile.editor.workflow_mutations import calibrate_effects, confirm_effect
+from conxa_compile.editor.proof_mutations import calibrate_effects, confirm_effect
 from conxa_compile.policy.bundle import get_policy_bundle
 from handlers.protocol import _CommandError
 from handlers.test_flow import TestFlowMixin  # noqa: F401  (the calibrate helper lives on the mixin)
@@ -47,10 +49,10 @@ DELETE = lambda: build_effect({"action": {"action": "click"}, "target": {"inner_
 
 def test_a_step_that_starts_work_is_offered_as_a_tickable_way_to_tell_it_worked():
     doc = _doc(_step("upload", "Upload the file", UPLOAD()))
-    choices, keys = clarify._done_when_choices(doc)
+    choices, keys = completion_checks._done_when_choices(doc)
     assert [c["id"].split(":")[0] for c in choices] == ["effect"]
     assert choices[0]["label"].startswith("After ") and "upload complete" in choices[0]["label"]
-    assert choices[0]["selected"] is True and keys == [step_keys(clarify._steps(doc))[0]]
+    assert choices[0]["selected"] is True and keys == [step_keys(step_naming._steps(doc))[0]]
     # plain words: no probe names, no selectors
     for tech in ("request_chain", "probe", "selector", "witness"):
         assert tech not in choices[0]["label"]
@@ -58,19 +60,19 @@ def test_a_step_that_starts_work_is_offered_as_a_tickable_way_to_tell_it_worked(
 
 def test_a_step_whose_checks_were_all_agreed_to_is_not_asked_again():
     doc = confirm_effect(_doc(_step("upload", "Upload the file", UPLOAD())), 0)
-    assert clarify._done_when_choices(doc)[0] == []
+    assert completion_checks._done_when_choices(doc)[0] == []
 
 
 def test_ticking_it_agrees_to_the_checks_and_unticking_it_retires_them():
     # BUILD-103 (2): an unticked option used to stay listed and counted as a completion check.
     doc = _doc(_step("upload", "Upload the file", UPLOAD()))
-    key = step_keys(clarify._steps(doc))[0]
+    key = step_keys(step_naming._steps(doc))[0]
     q = [q for q in clarify.generate_questions(doc) if q["kind"] == "done_when"][0]
-    ticked, _ = clarify.plan_answer(q, {"selected": [f"effect:{key}"]}, doc)
+    ticked, _ = answering.plan_answer(q, {"selected": [f"effect:{key}"]}, doc)
     assert ticked == [{"op": "confirm_effect", "step_key": key}]
-    unticked, _ = clarify.plan_answer(q, {"selected": []}, doc)
+    unticked, _ = answering.plan_answer(q, {"selected": []}, doc)
     assert unticked == [{"op": "retire_effect", "step_key": key}]
-    assert clarify.plan_answer(q, {"selected": [], "assume": True}, doc)[0] == []   # only the person's untick
+    assert answering.plan_answer(q, {"selected": [], "assume": True}, doc)[0] == []   # only the person's untick
 
 
 def test_a_step_that_cannot_be_undone_without_proof_makes_the_question_unskippable():
@@ -85,7 +87,7 @@ def test_a_step_that_cannot_be_undone_without_proof_makes_the_question_unskippab
 
 def test_an_older_compile_with_no_checklists_is_not_held_to_the_rule():
     old = _doc(_step("click", "Delete project", None, irreversible=True))
-    assert clarify.irreversible_without_proof(old) == []
+    assert completion_checks.irreversible_without_proof(old) == []
 
 
 # ── confirming and calibrating ──────────────────────────────────────────────────────────────────
@@ -255,13 +257,15 @@ def _form_doc():
     return doc
 
 
-@pytest.mark.parametrize("seen_after, ticked", [("", False), (clarify.ALREADY_SHOWN, False), ("some-step", True), (None, True)])
+@pytest.mark.parametrize("seen_after, ticked", [("", False), (page_evidence.ALREADY_SHOWN, False), ("some-step", True), (None, True)])
 def test_the_entered_words_claim_is_ticked_only_if_the_recording_showed_them(monkeypatch, seen_after, ticked):
-    monkeypatch.setattr(clarify, "step_where_words_appear", lambda doc, words, memo=None: seen_after)
-    choice = clarify._done_when_choices(_form_doc(), {"notes": "QA-EZ Notes"})[0][0]
+    monkeypatch.setattr(page_evidence, "step_where_words_appear", lambda doc, words, memo=None: seen_after)
+    monkeypatch.setattr(completion_checks, "step_where_words_appear", lambda doc, words, memo=None: seen_after)
+    monkeypatch.setattr(answering, "step_where_words_appear", lambda doc, words, memo=None: seen_after)
+    choice = completion_checks._done_when_choices(_form_doc(), {"notes": "QA-EZ Notes"})[0][0]
     assert choice["id"].startswith("effect:") and choice["selected"] is ticked
     assert ("never showed what you entered" in choice["detail"]) is (not ticked)
 
 
 def test_without_a_recording_to_read_the_claim_keeps_its_old_default():
-    assert clarify._done_when_choices(_form_doc())[0][0]["selected"] is True
+    assert completion_checks._done_when_choices(_form_doc())[0][0]["selected"] is True

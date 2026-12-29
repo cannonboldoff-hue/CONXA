@@ -51,7 +51,7 @@ def test_never_leaks_target_or_identity_bundle():
 
 
 def test_a_step_that_only_types_or_drags_is_never_described_as_opening_a_page():
-    from conxa_compile.compiler.build import _prose_contradicts_action
+    from conxa_compile.compiler.build_review import _prose_contradicts_action
 
     assert _prose_contradicts_action("Open the shopping cart page", "drag_drop") is True
     assert _prose_contradicts_action("Navigate to the hover page", "type") is True

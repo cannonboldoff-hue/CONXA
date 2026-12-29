@@ -37,7 +37,7 @@ def tmp_data_dir(tmp_path: Path):
 
 
 def test_extract_visited_hosts_collects_page_and_tab_hosts():
-    from conxa_compile.recorder.session import extract_visited_hosts
+    from conxa_compile.recorder.session_common import extract_visited_hosts
 
     events = [
         {"page": {"url": "https://dashboard.render.com/web/srv-1"}, "tab": None},
@@ -53,7 +53,7 @@ def test_extract_visited_hosts_collects_page_and_tab_hosts():
 
 
 def test_extract_visited_handles_bad_urls_and_empty_events():
-    from conxa_compile.recorder.session import extract_visited_hosts
+    from conxa_compile.recorder.session_common import extract_visited_hosts
 
     assert extract_visited_hosts([]) == []
     events = [{"page": {"url": "not a url"}, "tab": {"url": ""}}, {"page": None}]

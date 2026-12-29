@@ -8,7 +8,7 @@ from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation.harness import wants_proposals
 from conxa_compile.editor.capability_manifest import editable_fields
 from conxa_compile.editor.copilot_proposals import gate_proposals, gate_structural_proposals, proposal_summary
-from conxa_compile.editor.workflow_mutations import _new_manual_step
+from conxa_compile.editor.mutation_common import _new_manual_step
 
 
 def _doc(steps):

@@ -10,17 +10,6 @@ from conxa_core.progress import job_event_scope
 from handlers.protocol import _CommandError, _event_sink, _safe_id
 
 class CompileMixin:
-    def cmd_run_pipeline(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile.pipeline.run import run_pipeline
-        from conxa_core.storage.session_events import read_session_events
-        registry = _recorder_registry
-
-        session_id = _safe_id(payload.get("session_id"), "session_id")
-        sess = registry.get(session_id)
-        raw = sess.snapshot_events() if sess else read_session_events(session_id)
-        normalized = run_pipeline(raw)
-        return {"session_id": session_id, "event_count": len(normalized)}
-
     @staticmethod
     def _setup_notes(session_id: str) -> list[str]:
         """Free-form answers the person gave before the build (a ``note`` decision). They only ever reach
@@ -32,7 +21,8 @@ class CompileMixin:
 
     def cmd_compile(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         import time as _time
-        from conxa_compile.compiler.build import SecretStartAddress, compile_skill_package
+        from conxa_compile.compiler.start_and_tabs import SecretStartAddress
+        from conxa_compile.compiler.build import compile_skill_package
         from conxa_compile.pipeline.run import pipeline_drops, run_pipeline
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.workflow_store import get_workflow, save_workflow
@@ -198,13 +188,13 @@ class CompileMixin:
             raise
 
         write_skill(skill_id, package.model_dump(mode="json"))
-        from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+        from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
         from conxa_compile.compiler.upload_binding import filter_runtime_only_inputs
 
         doc = read_skill(skill_id) or package.model_dump(mode="json")
         doc, _ = reconcile_inputs_with_step_values(doc)
         doc["inputs"] = filter_runtime_only_inputs(list(doc.get("inputs") or []))
-        from conxa_compile.compiler.build import record_unbuildable
+        from conxa_compile.compiler.build_prepare import record_unbuildable
 
         record_unbuildable(doc)
         write_skill(skill_id, doc)

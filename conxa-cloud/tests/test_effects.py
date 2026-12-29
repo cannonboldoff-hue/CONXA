@@ -8,9 +8,8 @@ from conxa_compile.compiler.effects import (
     calibrate_effect,
     classify_kind,
     has_real_proof,
-    plain_sentence,
 )
-from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 from conxa_core.models.events import RecordedEvent
 from conxa_core.models.skill_spec import Effect, ValidationBlock
 
@@ -88,11 +87,6 @@ def test_no_check_carries_a_selector_or_a_value():
     dumped = eff.model_dump_json()
     for forbidden in ("selector", "css", "xpath", "#", "http"):
         assert forbidden not in dumped, forbidden
-
-
-def test_plain_sentence_reads_in_everyday_words():
-    eff = build_effect({"action": {"action": "upload_intent"}, "post_watch": _watch("upload", "complete")})
-    assert plain_sentence(eff) == "the app accepted the request; the app says “upload complete”; the file shows up when the page is opened again"
 
 
 # ── the model ───────────────────────────────────────────────────────────────────────────────────
@@ -262,7 +256,7 @@ def test_a_press_that_sends_a_picked_file_looks_for_that_file_when_the_page_is_o
 
 
 def test_the_pick_event_becomes_the_picks_step_id():
-    from conxa_compile.compiler.build import link_upload_picks
+    from conxa_compile.compiler.build_prepare import link_upload_picks
     from conxa_core.models.skill_spec import SkillStep
 
     pick = SkillStep(action={"action": "upload"}, source_event=7, step_id="rec7")

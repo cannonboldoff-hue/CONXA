@@ -51,15 +51,10 @@ _autofix_stop: dict[str, threading.Event] = {}
 _secret_test_inputs: dict[str, dict[str, Any]] = {}
 
 
-def last_test_inputs(workflow: Any) -> dict[str, Any]:
-    """The inputs of the workflow's last test, with any secret ones this session still holds."""
-    return {**(getattr(workflow, "last_test_inputs", None) or {}), **_secret_test_inputs.get(getattr(workflow, "id", ""), {})}
-
-
 def _secret_not_held(workflow_id: str, inputs: dict[str, Any]) -> bool:
     """True when the run needs a secret test input (the inputs card's own rule) that `inputs` lacks: it was typed before
     Studio restarted, and secrets are kept only in memory."""
-    from conxa_compile.editor.workflow_mutations import inputs_a_run_needs, run_produced_names
+    from conxa_compile.editor.input_mutations import inputs_a_run_needs, run_produced_names
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 
@@ -127,10 +122,10 @@ def _only_looks_keys(skill_id: str) -> set[str]:
     card does not ask the person to check it (PG-19). The person's own "can't be undone" beats it."""
     try:
         from conxa_compile.compiler.action_semantics import judged_irreversible
-        from conxa_compile.conversation import clarify
+        from conxa_compile.conversation import clarify, step_naming
         from conxa_core.storage.json_store import read_skill
 
-        steps = clarify._steps(read_skill(skill_id) or {})
+        steps = step_naming._steps(read_skill(skill_id) or {})
         out = set()
         for key, step in zip(clarify.step_keys(steps), steps):
             signals = step.get("signals") or {}
@@ -172,12 +167,6 @@ def _sign_in_changed_since_build(workflow: Any) -> bool:
     return bool(_sign_in_setup_drift(workflow, pack_json))
 
 
-
-
-_DELIBERATE_KINDS = frozenset({"decision_needed", "left_open_unclassified", "couldnt_confirm", "bad_input", "tab_not_found",
-                               "dropdown_not_set", "dropdown_needs_choice"})
-
-
 def rows_to_text(value: Any, columns: list[str]) -> str:
     """A table value as the lines the test card shows: one row per line, columns separated by " | ".
     Text that is already lines is kept; a saved default (the rows as JSON text) is shown as lines too (WF-11)."""
@@ -208,31 +197,13 @@ def rows_from_text(text: Any, columns: list[str], label: str) -> list[dict[str, 
     return out
 
 
-# When this backend loaded its code (the handlers are imported as it starts).
-_STARTED_AT = time.time()
 STALE_CODE_NOTICE = "Studio is running older code than this folder. Restart Studio to use your changes."
-
-
-def stale_studio_code(repo: Path | None = None) -> bool:
-    """Developer checkout only: a Python file Studio runs was changed after Studio started, so Studio still compiles and
-    tests with the old one until restarted (BUILD-116 (6)). An installed Studio never changes under itself."""
-    if getattr(sys, "frozen", False):
-        return False
-    repo = repo or Path(__file__).resolve().parents[3]
-    python = repo / "conxa-builder" / "python"
-    try:
-        files = [python / "backend.py"]
-        for folder in (python / "conxa_compile", python / "handlers", python / "services", repo / "packages" / "conxa-core" / "conxa_core"):
-            files.extend(folder.rglob("*.py"))
-        return any(f.is_file() and f.stat().st_mtime > _STARTED_AT for f in files)
-    except OSError:  # a file saved while being listed: advisory only
-        return False
 
 
 def _file_inputs(steps: Any) -> set[str]:
     """Names of the inputs an upload step reads, so the test card can offer a file picker (RT-19 (3)). The value rule is
     the package builder's own: a recorded file name is not a path, so such a step reads {{file_path}}."""
-    from conxa_compile import skill_package_builder_saved_skill as saved
+    from conxa_compile.packaging import skill_package_builder_saved_skill as saved
 
     if isinstance(steps, list):
         return set().union(*(_file_inputs(s) for s in steps))
@@ -250,14 +221,14 @@ def _file_inputs(steps: Any) -> set[str]:
 def _result_notice(steps: list[Any], irreversible: list[str]) -> str:
     """UX-29: a step that cannot be undone (create a ticket) with no read step after it leaves the finished line without the
     result (the ticket number). Says so once, never blocks. Empty when something is read afterwards or nothing is irreversible."""
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import step_naming
 
     if not irreversible:
         return ""
     last = max((i for i, s in enumerate(steps) if isinstance(s, dict) and (
         s.get("consequence") == "irreversible"
         or (isinstance(s.get("identity_bundle"), dict) and s["identity_bundle"].get("destructive")))), default=-1)
-    if any(isinstance(s, dict) and clarify._action_name(s) == "extract" for s in steps[last + 1:]):
+    if any(isinstance(s, dict) and step_naming._action_name(s) == "extract" for s in steps[last + 1:]):
         return ""
     return ("This workflow does something that cannot be undone, but it does not read the result afterwards "
             "(for example a ticket number), so the finished message will not show it. To show it, record again and "
@@ -268,7 +239,7 @@ def _agent_span_notice(steps: list[Any]) -> str:
     """What the person must know before a test about the parts the AI agent does (WF-13): an unfinished one is left
     out (the build only logged it), and a run stops before the free one over the limit. Empty when nothing to say."""
     from conxa_compile.editor.patch_gate import MAX_AGENT_SPANS_PER_RUN
-    from conxa_compile.skill_package_builder_saved_skill import agent_span_counts
+    from conxa_compile.packaging.skill_package_builder_saved_skill import agent_span_counts
 
     dropped, kept = agent_span_counts(steps)
     parts = []
@@ -283,32 +254,6 @@ def _agent_span_notice(steps: list[Any]) -> str:
                      f"{MAX_AGENT_SPANS_PER_RUN + 1}th time so it can’t run away. "
                      "Remove or merge some of those parts so the whole workflow can run.")
     return " ".join(parts)
-
-
-def _is_deliberate_stop(kind: str | None) -> bool:
-    return bool(kind) and (kind in _DELIBERATE_KINDS or str(kind).startswith("fault:"))
-
-
-def _deliberate_stop_message(facts: dict[str, Any]) -> str:
-    """One plain message for a stop the runtime chose on purpose, from the recorded kind, surface and the runtime's
-    own sentence. Only a popup the workflow has no answer for ends by asking the person what should happen."""
-    from conxa_compile.conversation.failure_summary import summarize
-
-    kind = str(facts.get("kind") or "")
-    surface = facts.get("surface") or {}
-    title = str(surface.get("title") or "").strip()
-    buttons = [str(b) for b in (surface.get("buttons") or []) if b][:4]
-    if kind == "decision_needed" and title:
-        shown = f"“{title}”" + (f", with the buttons {', '.join(buttons)}," if buttons else ",")
-        text = (f"The test stopped on purpose. A popup {shown} was open, and this workflow has no recorded answer for it, "
-                "so it did not guess.")
-    else:
-        text = summarize(str(facts.get("message") or ""), kind)
-    if facts.get("took_effect"):
-        text += " The step before it had already run, so nothing was repeated."
-    if kind in ("decision_needed", "left_open_unclassified"):
-        text += " Tell me here what should happen when this shows up, or fix it yourself in Human Edit."
-    return text
 
 
 def _understood_names(workflow: Any) -> dict[str, str]:
@@ -361,9 +306,9 @@ class TestFlowMixin:
 
     def cmd_flow_test_prepare(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.compiler.upload_binding import recorded_file_values
-        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
+        from conxa_compile.conversation import clarify, clarify_store, harness, step_naming, thread_store as ts
         from conxa_compile.editor.source_event import recorded_input_values
-        from conxa_compile.editor.workflow_mutations import inputs_a_run_needs, run_produced_names
+        from conxa_compile.editor.input_mutations import inputs_a_run_needs, run_produced_names
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
@@ -425,13 +370,13 @@ class TestFlowMixin:
                 "value": value if isinstance(value, (str, int, float, bool)) else "",
                 **({"suspect": True} if rid_ in suspects else {}),
             })
-        irreversible = [clarify.step_name(s) for s in steps if isinstance(s, dict) and s.get("consequence") == "irreversible"]
+        irreversible = [step_naming.step_name(s) for s in steps if isinstance(s, dict) and s.get("consequence") == "irreversible"]
         if not irreversible:
             # A step can also be destructive without a consequence label (older compiles).
-            irreversible = [clarify.step_name(s) for s in steps if isinstance(s, dict)
+            irreversible = [step_naming.step_name(s) for s in steps if isinstance(s, dict)
                             and isinstance(s.get("identity_bundle"), dict) and s["identity_bundle"].get("destructive")]
         go_keys = self._flow_go_ahead_keys(workflow_id)
-        go_ahead = [clarify.step_name(s) for k, s in zip(clarify.step_keys(steps), steps) if k in go_keys]
+        go_ahead = [step_naming.step_name(s) for k, s in zip(clarify.step_keys(steps), steps) if k in go_keys]
         harness.emit_item(sink, _thread(workflow_id), ts.append(
             _thread(workflow_id), "assistant_message",
             text="Let’s test it. I’ve filled in different values from the ones you recorded, so you see it do a new case."
@@ -452,7 +397,7 @@ class TestFlowMixin:
             _thread(workflow_id), "test_inputs", "open", sink=sink, inputs=inputs, irreversible=irreversible[-3:],
             irreversible_count=len(irreversible), guard=True, show_browser=True, use_ai=False,
             go_ahead=go_ahead,
-            agent_step_count=sum(1 for s in steps if isinstance(s, dict) and clarify._action_name(s) == "agent_span"
+            agent_step_count=sum(1 for s in steps if isinstance(s, dict) and step_naming._action_name(s) == "agent_span"
                                  and not _is_confirm_only_span(s)),
             version=int((doc.get("meta") or {}).get("version") or 1), step_count=len(steps),
             actions=["run"],
@@ -563,13 +508,13 @@ class TestFlowMixin:
         # not by the bare action kind the runtime reports. A step with no recorded key keeps the old name.
         names: dict[str, tuple[str, bool]] = {}
         try:
-            from conxa_compile.conversation import clarify
+            from conxa_compile.conversation import clarify, step_naming, workflow_summary
             from conxa_core.storage.json_store import read_skill
 
             name_doc = (read_skill(workflow.skill_id) or {}) if workflow and workflow.skill_id else {}
-            steps = clarify._steps(name_doc)
-            for key, step, parent in zip(clarify.step_keys(steps), steps, clarify.effect_parents(steps)):
-                names[key] = (clarify.step_name(step), parent is not None)
+            steps = step_naming._steps(name_doc)
+            for key, step, parent in zip(clarify.step_keys(steps), steps, workflow_summary.effect_parents(steps)):
+                names[key] = (step_naming.step_name(step), parent is not None)
         except Exception:  # noqa: BLE001 -- names are cosmetic; a test must still run without them
             name_doc = {}
 
@@ -577,7 +522,7 @@ class TestFlowMixin:
             """The step the runtime stopped before, by the workflow's own name for it ("Click Submit to send the
             form"), not its bare kind ("Click", WF-5). Falls back to the runtime's words."""
             try:
-                from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+                from conxa_compile.packaging.skill_package_builder_saved_skill import runtime_step_index
 
                 hit = next((n for key, (n, _) in names.items() if runtime_step_index(name_doc, key) == index), None)
                 if hit:
@@ -770,7 +715,7 @@ class TestFlowMixin:
             outputs = {k.replace("_", " "): v for k, v in (result.get("outputs") or {}).items() if k != "confirmed_to_continue"}
             proof_steps = [{**s, "intent": (names.get(str(s.get("source_step_key") or "")) or (_humanize(str(s.get("intent") or "")),))[0]}
                            for s in result.get("proof_steps") or []]
-            from handlers.workflows import unproven_steps
+            from handlers.test_run import unproven_steps
 
             # The run's own "Warning:" lines (EZ-74b: a box left empty so a list pick did nothing) stay on the card.
             warnings = _run_warnings(str(result.get("message") or ""))
@@ -923,10 +868,10 @@ class TestFlowMixin:
     def _tf_ask_for_proof(self, workflow: Any, sink: Any) -> None:
         """Put the proof question in the chat. Never raises: the refusal already says what is wrong."""
         try:
-            from conxa_compile.conversation import clarify, clarify_store
+            from conxa_compile.conversation import clarify_store, completion_checks
             from conxa_core.storage.json_store import read_skill
 
-            q = clarify.proof_question(read_skill(workflow.skill_id) or {})
+            q = completion_checks.proof_question(read_skill(workflow.skill_id) or {})
             if q is None:
                 return
             data = clarify_store.load(workflow.id) or {"skill_id": workflow.skill_id, "questions": []}
@@ -1012,7 +957,7 @@ class TestFlowMixin:
     def _tf_keep_popup_answers(self, workflow: Any, taught: list[dict[str, Any]], rid: str) -> int:
         """Put the popup answers a person gave during a test into the workflow. One that changes or sends something is
         left out, so that popup is asked about every time. Returns how many were kept."""
-        from conxa_compile.editor.workflow_mutations import add_popup_answer
+        from conxa_compile.editor.popup_mutations import add_popup_answer
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.workflow_store import invalidate_workflow_test_by_skill
 
@@ -1041,7 +986,7 @@ class TestFlowMixin:
         needed rises to the ones that did answer. Only a fully clean pass calibrates; best effort and silent, because a
         test that passed must never turn into an error over bookkeeping. Returns how many steps changed."""
         try:
-            from conxa_compile.editor.workflow_mutations import calibrate_effects
+            from conxa_compile.editor.proof_mutations import calibrate_effects
             from conxa_core.storage.json_store import read_skill, write_skill
 
             observed: dict[str, dict[str, str]] = {}
@@ -1168,433 +1113,6 @@ class TestFlowMixin:
         self.cmd_cancel_test_workflow({"workflow_id": workflow_id}, rid)
         return {"ok": True}
 
-    def cmd_flow_approve(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        """Approve: sign it off, then send it to the admin (a submitted version). A separate human action after a
-        pass. The admin still decides what goes live; a failed send never undoes the approval."""
-        from conxa_compile.conversation import harness
-        from conxa_core.storage.workflow_store import get_workflow
-
-        workflow = self._flow_workflow(payload)
-        sink = _event_sink(rid)
-        card_id = str(payload.get("card_id") or "")
-        card = self._flow_card(workflow.id, card_id)
-        if card.get("state") != "passed":
-            raise _CommandError("not_passed", "Only a passing test can be approved.")
-        from conxa_compile.practice import replay
-
-        if replay.is_demo(workflow):
-            # A practice demo is never signed off, released or counted. Approving only installs it on this computer, so
-            # Chat can run it like any workflow.
-            try:
-                self._tf_keep_practice_copy(workflow)
-            except Exception as exc:  # noqa: BLE001
-                import traceback
-
-                traceback.print_exc()
-                raise _CommandError("approve_failed", "Couldn’t get this practice workflow ready to run. Test it again, then approve.") from exc
-            harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=None,
-                                actions=["test_again"], build_error=None, practice=True)
-            from conxa_compile.conversation import thread_store as ts
-
-            harness.emit_item(sink, _thread(workflow.id), ts.append(
-                _thread(workflow.id), "assistant_message",
-                text="Approved. You can run it from Chat now. This is practice, so nothing was sent to your admin."))
-            return {"ok": True, "approved": True, "built": False, "practice": True}
-        stored = (workflow.last_test_outcome or {}).get("outcome")
-        unconfirmed = card.get("outcome") in ("submitted", "done_please_check") and stored == card.get("outcome")
-        if unconfirmed and payload.get("checked") is not True:
-            raise _CommandError("check_required", "Look at the result in the app first, then press “It worked — approve and send to admin”.")
-        if unconfirmed and workflow.last_test_status == "never":
-            # The run ended without proving every step (the app took the work, or a step's result could not be confirmed).
-            # The person looked and says it is right: their word is the proof, and only this button gives it (never a
-            # chat message).
-            from conxa_core.storage.workflow_store import set_workflow_test_result
-
-            set_workflow_test_result(workflow.id, status="passed", inputs=workflow.last_test_inputs or {}, run_id=workflow.last_test_run_id)
-            workflow = get_workflow(workflow.id) or workflow
-            from services import studio_sync
-
-            audit_wf(self, "test_finished", workflow, outcome="passed", skill_sha=studio_sync.skill_sha(workflow))
-        if workflow.last_test_status != "passed":
-            raise _CommandError("test_required", "The workflow changed since that test. Test it again, then approve.")
-        from conxa_compile.conversation import thread_store as ts
-
-        waiting = [c for c in ts.fold(ts.read_raw(_thread(workflow.id)))
-                   if c.get("card_type") == "pending_change" and c.get("state") == "open"]
-        if waiting:   # Approve used to do nothing while an old proposed change sat above it (T-BUG-36)
-            if payload.get("dismiss_changes") is not True:
-                raise _CommandError("change_waiting", "Not approved yet. A proposed change is waiting above: apply it, or dismiss it and approve.")
-            for c in waiting:
-                self._card_pending_change(_thread(workflow.id), c, "dismiss", {}, rid, sink)
-        self._require_allowed(workflow.id, "approve")   # an unanswered question blocks approval
-        try:   # the admin could never receive it otherwise: say so now, not after "Approved" (BUG-15)
-            self._require_proof_for_irreversible(workflow.skill_id, workflow.slug)
-        except _CommandError as exc:
-            if exc.code != "irreversible_step_requires_proof":
-                raise
-            self._tf_ask_for_proof(workflow, sink)
-            raise _CommandError(exc.code, "Not approved yet. A step that can’t be undone has no way to tell it worked. "
-                                "Answer “How can we tell it worked?” below with words you see on the screen when it works, then test again.") from exc
-        result = self.cmd_sign_off_workflow({"skill_id": workflow.skill_id}, rid)
-        if not result.get("signed_off"):
-            raise _CommandError("approve_failed", "Couldn’t approve this workflow.")
-        version = None
-        try:
-            from conxa_core.storage.json_store import read_skill
-
-            version = int(((read_skill(workflow.skill_id) or {}).get("meta") or {}).get("version") or 0) or None
-        except Exception:  # noqa: BLE001
-            pass
-        # From here to the answer from the admin's side the status says "sending", never "not with your admin yet" (UX-27).
-        from conxa_compile import submit_pending as _sending
-
-        _sending.mark(workflow.id, True)
-        harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=version,
-                            actions=["test_again"], build_error=result.get("build_error"))
-        from conxa_compile.conversation import thread_store as ts
-
-        try:  # the cloud checks the approval against the test result, so it goes first
-            from services import event_outbox
-
-            event_outbox.flush(self._cloud_json)
-        except Exception:  # noqa: BLE001 — offline: the approval is kept and sent after the next sync
-            pass
-        mine = not result.get("build_error") and self._tf_keep_own_copy(workflow)
-        sent = self._submit_approved(workflow, rid)
-        audit_wf(self, "approved", workflow, version=str(sent.get("version") or ""), result="sent" if sent["submitted"] else "pending")
-        text = ("Approved and sent to your admin. It goes live for others when they release it." if sent["submitted"]
-                else "Approved here, but not sent to your admin yet. Test it once more, then approve again." if sent.get("needs_test")
-                else f"Approved here, but not sent to your admin yet: {sent['submit_error']}." if sent.get("needs_proof")
-                else f"Approved. It couldn’t be sent to your admin just now ({sent.get('submit_error') or 'unknown reason'}), so it will be sent the next time Conxa syncs.")
-        if mine:
-            text += " You can run it from your own chat now."
-        if unconfirmed:   # the earlier "I couldn't confirm" message is still above: say it is settled (UX-15)
-            text = "You checked it and it worked. " + text
-        harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))
-        return {"ok": True, "approved": True, "built": bool(result.get("built")), **sent}
-
-    def _tf_keep_practice_copy(self, workflow: Any) -> None:
-        from conxa_compile.practice import installed, replay
-        from conxa_core.config import settings
-        from conxa_core.workspace import LOCAL_WORKSPACE_ID, workspace_dir_slug
-
-        installed.save(settings.data_dir / "skill-packs" / workspace_dir_slug(LOCAL_WORKSPACE_ID), {workflow.slug: {
-            "demo": replay.demo_for(workflow.protected_url or workflow.target_url),
-            "values": {k: str(v) for k, v in (workflow.last_test_inputs or {}).items()},   # what the passing test used
-        }})
-
-    def _tf_keep_own_copy(self, workflow: Any) -> bool:
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import own_copies
-        from conxa_core.config import settings
-        from conxa_core.workspace import LOCAL_WORKSPACE_ID, workspace_dir_slug
-
-        try:
-            if not own_copies.workspace():  # this computer has not signed in to run anything yet
-                cr.sign_in(self._cloud_json, cr.home() / ".conxa", cr.home() / "data")
-            built = settings.data_dir / "skill-packs" / workspace_dir_slug(LOCAL_WORKSPACE_ID)
-            # No sign-ins go with it: a run has its own, and asks for one the first time (builder and chat stay apart).
-            return bool(own_copies.save(workflow, built))
-        except Exception:  # noqa: BLE001 — the approval stands; only the early run from chat is missing
-            import traceback
-
-            traceback.print_exc()
-            return False
-
-    def _submit_approved(self, workflow: Any, rid: str) -> dict[str, Any]:
-        """Send an approved workflow to the admin as the next version. Every check in publish still runs. A failure
-        is remembered on disk (``submit_pending``) and tried again after the next sync; it never undoes the approval."""
-        from conxa_compile import submit_pending
-
-        def bump(v: str) -> str:
-            m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v or "")
-            return f"{m[1]}.{m[2]}.{int(m[3]) + 1}" if m else "1.0.0"
-
-        try:
-            listed = self.cmd_list_skill_pack_versions({"skill_slug": workflow.slug}, rid).get("versions") or []
-            latest = max((str(v.get("version") or "") for v in listed),
-                         key=lambda v: tuple(int(x) for x in (re.findall(r"\d+", v) + ["0", "0", "0"])[:3]), default="")
-            version = bump(latest)
-            for attempt in (0, 1):
-                try:
-                    self.cmd_publish_skill_pack(
-                        {"skill_slug": workflow.slug, "version": version, "release_notes": "Approved in Conxa"}, rid)
-                    break
-                except _CommandError as exc:
-                    if exc.code == "skill_pack_artifact_unchanged":
-                        break  # this exact package is already with the admin
-                    if exc.code == "skill_pack_version_exists" and attempt == 0:
-                        version = bump(version)
-                        continue
-                    raise
-        except _CommandError as exc:
-            if exc.code == "test_required":
-                # Retrying cannot help: the cloud needs a fresh passing test of this exact version first.
-                submit_pending.mark(workflow.id, False)
-                return {"submitted": False, "submit_error": exc.message, "needs_test": True}
-            if exc.code == "irreversible_step_requires_proof":
-                # Also deterministic: retrying on every sync can never work. The person is told what to answer (BUG-15).
-                submit_pending.mark(workflow.id, False)
-                return {"submitted": False, "needs_proof": True,
-                        "submit_error": "a step that can’t be undone has no way to tell it worked. "
-                                        "Answer “How can we tell it worked?” and approve again"}
-            submit_pending.mark(workflow.id, True)
-            return {"submitted": False, "submit_error": exc.message}
-        submit_pending.mark(workflow.id, False)
-        from conxa_compile import release_state
-
-        release_state.discard(workflow.id)  # a new version is with the admin; it is "waiting" again until released
-        release_state.note_sent(workflow.id)
-        return {"submitted": True, "version": version}
-
     # ── settings ────────────────────────────────────────────────────────────────────────────
 
-    def cmd_get_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        from conxa_compile.conxa_runtime import _bootstrap_app_dir
-        from conxa_compile.saved_session import unsealed_sessions
-        from conxa_core.config import settings
-
-        # The engine that runs the steps, shown in About so support can be told (T-UX-11).
-        app_dir = _bootstrap_app_dir()
-        engine = re.search(r"\d+\.\d+\.\d+", app_dir.name) if app_dir else None
-        return {"stale_code": stale_studio_code(),
-                "engine_version": engine.group(0) if engine else "",
-                "unlocked_sign_ins": len(unsealed_sessions(settings.data_dir))}
-
     # ── auto-fix ────────────────────────────────────────────────────────────────────────────
-
-    def cmd_flow_autofix_stop(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        return self.cmd_flow_test_stop(payload, rid)
-
-    def cmd_flow_investigate(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        workflow = self._flow_workflow(payload)
-        threading.Thread(target=self._tf_investigate, args=(workflow.id,), daemon=True).start()
-        return {"ok": True}
-
-    def _tf_offer_address(self, workflow_id: str, facts: dict[str, Any], sink: Any) -> bool:
-        """A failed click that picks the run's item out of a page list is answered by code, with no model: the list
-        may simply not show that item, and its address was recorded. True when that card was posted."""
-        try:
-            from conxa_compile.conversation import harness, thread_store as ts
-            from conxa_compile.editor.placeholder_grammar import PLACEHOLDER_RE
-            from conxa_compile.compiler.step_key import step_keys
-            from conxa_core.storage.json_store import read_skill
-
-            workflow = self._flow_workflow({"workflow_id": workflow_id})
-            doc = read_skill(workflow.skill_id) or {}
-            steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
-            key = facts.get("failed_step_key")
-            step = next((s for k, s in zip(step_keys(steps), steps) if k == key), None)
-            if step is None:
-                return False
-            names = [m.strip("{}") for m in PLACEHOLDER_RE.findall(str(step.get("identity_bundle")))]
-            if not names:
-                return False
-            gate = self._thread_context("wf", workflow_id, None)["gate_proposals"]
-            found = gate([{"op": "click_to_address", "step_key": key, "name": names[0], "evidence_refs": ["last_test"],
-                           "why": "The list on that page only shows some items, so this one may not be in it."}])
-            if not found:
-                return False
-        except Exception:  # noqa: BLE001 -- the ordinary investigation still runs
-            return False
-        proposal = found[0]
-        thread = _thread(workflow_id)
-        what = names[0].replace("_", " ")
-        value = "" if is_secret_input(names[0]) else str(last_test_inputs(workflow).get(names[0]) or "")
-        harness.emit_item(sink, thread, ts.append(thread, "assistant_message", text=(
-            f"I looked for “{value}” in the list on that page and it wasn’t there. That list only shows some items. "
-            f"I can open the {what} by its address instead.")))
-        harness.post_card(
-            thread, "pending_change", "open", sink=sink,
-            refs={"skill_id": workflow.skill_id, "proposal_id": proposal.get("id"), "step_key": key},
-            title=_change_title(proposal), why=proposal.get("why") or "", proposal=proposal,
-            preview=proposal.get("preview"), actions=["apply", "dismiss"])
-        return True
-
-    def _tf_propose_fix(self, workflow_id: str, sink: Any = None) -> tuple[str, list[dict[str, Any]], Any]:
-        """The copilot's plain-words reading of the latest failure, and at most one gated fix proposal —
-        its own call and gates. A change only a person can draw (a new element) becomes the same "Open Human Edit"
-        link card the chat turn makes; the third item posts it when called (None when none is needed). ("", [], None) when there is
-        nothing to read."""
-        from conxa_compile.conversation.context_pack import build_context_pack
-        from conxa_compile.editor.evidence import EvidenceError, build_evidence_bundle
-        from conxa_compile.llm.copilot import _capability_manifest_text, copilot_turn
-        from conxa_core.storage.workflow_store import get_workflow
-
-        workflow = get_workflow(workflow_id)
-        if workflow is None or not workflow.skill_id:
-            return "", [], None
-        try:
-            digest = build_evidence_bundle(workflow.skill_id, run_id=workflow.last_test_run_id, detail="digest")
-        except EvidenceError:
-            return "", [], None
-        facts = self._tf_run_facts(workflow_id)
-        known = (f" The runtime recorded the kind of failure as \"{facts['kind']}\"." if facts["kind"] else "") + (
-            " The failing step's action may already have taken effect, so it must not be repeated." if facts["took_effect"] else "")
-        message = ("The last test failed. In plain, everyday words for a non-technical person, say what went wrong "
-                   "(the root cause, from the evidence) and what you would change to fix it. At most three short "
-                   "sentences, cause first. Which page the run was on comes from the screenshot and the last address in "
-                   "the evidence, not from what the step expected. Then propose at most ONE "
-                   "change that is within the allowed change types and that you are confident fixes it. If you are "
-                   "unsure, propose nothing: say what you saw and ask how the person would like it fixed. "
-                   "State only causes the evidence shows; do not guess at causes it does not. Never write element addresses, "
-                   "attribute names, ids or step keys, and never describe your own limits; if a step needs pointing at the "
-                   "right thing, say the person can do that in Human Edit. Read the screenshot first. If the app refused "
-                   "what was typed, quote its words, say to change that value and test again, propose nothing, and do "
-                   "not mention Human Edit." + known)
-        pack = build_context_pack(message=message, budget_tokens=12_000, digest=digest,
-                                  failure={"last_test": digest.get("last_test"), "runtime_evidence": digest.get("runtime_evidence")})
-        user_text = ("Capability manifest — what you may propose and what the runtime does with each step kind:\n"
-                     f"{_capability_manifest_text()}\n\n{pack.text}")
-        # The page as it was when the step failed: a vision model reads "the button moved" off the screenshot
-        # that a text description of the failure can only hint at. None when no failure image was kept.
-        shot = (digest.get("runtime_evidence") or {}).get("failure_screenshot_path")
-        result = copilot_turn(skill_id=workflow.skill_id, evidence=digest, transcript=[], message=message,
-                              on_delta=None, user_text=user_text, screenshot_path=shot)
-        ctx = self._thread_context("wf", workflow_id, None)
-        proposals = ctx["gate_proposals"]([p for p in result.get("proposals") or [] if isinstance(p, dict)])
-        hints = [n for n in result.get("needs_editor") or [] if isinstance(n, dict)]
-        post_hint = None
-        if hints and sink is not None:
-            def post_hint() -> None:  # called by the caller after its Stop check, so Stop leaves nothing behind
-                from conxa_compile.conversation import harness
-
-                harness.post_editor_hint_card(_thread(workflow_id), sink, hints[0], digest)
-        from conxa_compile.conversation.harness import honest_reply, plain_reply
-
-        # No open question here: a test only ran once every one was answered.
-        reply = honest_reply(plain_reply(result.get("reply")), has_change=bool(proposals or hints), has_question=False)
-        return reply, proposals[:1], post_hint
-
-    def _tf_investigate(self, workflow_id: str) -> None:
-        """Find why the latest test failed and put a fix to the person. Changes nothing itself: the fix is an
-        ordinary change card, and pressing Apply on it (or on one made from the person's own words) re-tests."""
-        from conxa_compile.conversation import harness, runtime_state, thread_store as ts
-
-        thread = _thread(workflow_id)
-        rid = f"investigate_{uuid.uuid4().hex[:10]}"
-        sink = _event_sink(rid)
-        stop = _autofix_stop.setdefault(workflow_id, threading.Event())
-        stop.clear()
-
-        def say(text: str) -> None:
-            harness.emit_item(sink, thread, ts.append(thread, "assistant_message", text=text))
-
-        # A deliberate stop (a popup with no recorded answer, a refusal the app showed, a bad input...) is already
-        # fully explained by the runtime's own record. There is nothing for a model to guess at, so none is asked:
-        # one plain message, and the route comes from the kind, not from model text.
-        facts = self._tf_run_facts(workflow_id)
-        if _is_deliberate_stop(facts["kind"]):
-            reason = _deliberate_stop_message(facts)
-            # The same answer is already the last thing on the thread: say nothing twice (BUG-31, BUG-32).
-            last = ts.fold(ts.read_raw(thread))[-1:]
-            if last and last[0].get("card_type") == "autofix" and last[0].get("state") == "needs_answer" and last[0].get("reason") == reason:
-                # Pressing again must never look like nothing happened (T-BUG-31).
-                say("That is still the answer just above: " + reason)
-                return
-            # The app refused the value itself: the card offers another test, never Human Edit.
-            refused = {"by_hand": False} if facts["kind"] in ("fault:duplicate", "fault:validation") else {}
-            harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=reason, actions=[], **refused)
-            return
-
-        if self._tf_offer_address(workflow_id, facts, sink):
-            return
-
-        runtime_state.set_flags(workflow_id, investigating=True)
-        card = harness.post_card(thread, "autofix", "running", sink=sink, phase="Finding the cause", actions=["stop"])
-        card_id = card["card_id"]
-
-        def end(state: str, **extra: Any) -> None:
-            harness.update_card(thread, card_id, sink=sink, state=state, actions=extra.pop("actions", []), **extra)
-
-        try:
-            self._install_proxy_router(sink=sink, usage_class="ai_credits", workflow=workflow_id)
-            try:
-                reply, proposals, post_hint = self._tf_propose_fix(workflow_id, sink)
-            except Exception as exc:  # noqa: BLE001 — entitlement/quota/cloud errors end the round cleanly
-                return end("failed", reason=str(exc)[:160] or "I couldn’t reach the AI service.", actions=["investigate", "human_edit"])
-            if stop.is_set():  # pressed while it was thinking: nothing may be posted after Stop
-                return end("stopped", actions=["investigate", "human_edit"])
-            # Exactly one thing is said: the model's own reading, or (when it gave none) the plain fallback. Never both.
-            if post_hint:
-                post_hint()
-            if reply:
-                say(reply)
-            elif not proposals and not post_hint:
-                say("I’m not sure how to fix this. Tell me how you’d like it fixed here in the chat, or open Human Edit.")
-            if not proposals:
-                from conxa_compile.conversation.failure_summary import summarize
-
-                # Lead with the cause in one sentence, so the card is not only "no fix" (UX-14).
-                cause = summarize(facts["message"], facts["kind"], facts["candidates"]) if facts["message"] else ""
-                return end("no_fix", cause=cause, actions=["investigate", "human_edit"])
-            proposal = proposals[0]
-            harness.post_card(
-                thread, "pending_change", "open", sink=sink,
-                refs={"skill_id": self._flow_workflow({"workflow_id": workflow_id}).skill_id, "proposal_id": proposal.get("id"),
-                      "step_key": proposal.get("step_key")},
-                title=_change_title(proposal), why=proposal.get("why") or "", proposal=proposal, preview=proposal.get("preview"),
-                actions=["apply", "dismiss"],
-            )
-            self._tf_warn_same_weakness(workflow_id, say)
-            end("done")
-        finally:
-            runtime_state.set_flags(workflow_id, investigating=False)
-
-    def _tf_warn_same_weakness(self, workflow_id: str, say: Callable[[str], None]) -> None:
-        """A fix for one pop-up that was not there on the second visit says which other steps close a pop-up or banner:
-        a test that passes now only because the pop-up was already seen can still fail the same way in a real run."""
-        from conxa_compile.conversation.clarify import is_dismiss_click, step_name
-        from conxa_core.storage.json_store import read_skill
-
-        skill_id = self._flow_workflow({"workflow_id": workflow_id}).skill_id
-        steps = (((read_skill(skill_id) or {}).get("skills") or [{}])[0].get("steps")) or []
-        names = [step_name(s) for s in steps if isinstance(s, dict) and is_dismiss_click(s)]
-        if names:
-            say("These steps close a pop-up or banner, so they can fail the same way when it does not show up: "
-                + ", ".join(names[:5]) + ". Make each one “skip it when it’s not there” in Human Edit.")
-
-    def _tf_retest_after_fix(self, workflow_id: str, sink: Any) -> bool:
-        """After a change card is applied: re-test at once, with the guard on, when the workflow's latest test
-        failed. Any edit resets ``last_test_status``, so "failed" is read from the newest test card in the thread.
-        Returns True when a re-test started; False (and nothing happens) when it did not apply or may not start now."""
-        from conxa_compile.conversation import harness, runtime_state, thread_store as ts
-        from conxa_core.storage.workflow_store import get_workflow
-
-        workflow = get_workflow(workflow_id)
-        if workflow is None or not workflow.skill_id or not last_test_inputs(workflow):
-            return False
-        newest = next((c for c in reversed(ts.fold(ts.read_raw(_thread(workflow_id))))
-                       if c.get("kind") == "card" and c.get("card_type") == "test_run"), None)
-        if newest is None or newest.get("state") != "failed" or runtime_state.get_flags(workflow_id).get("testing"):
-            return False
-        from conxa_compile.conversation.lifecycle import lifecycle_for_workflow
-
-        if lifecycle_for_workflow(workflow).get("substate") == "change_pending":
-            return False  # the person may press Test themselves, but an automatic re-test waits for the other change
-        try:
-            self._require_allowed(workflow_id, "test")  # an open question holds it back
-        except _CommandError:
-            return False
-        from conxa_core.storage.json_store import read_skill
-
-        doc = read_skill(workflow.skill_id) or {}
-        steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
-        if any(isinstance(s, dict) and s.get("consequence") == "irreversible" for s in steps):
-            # A new test would save or send again with the same values (T-BUG-22): the person presses Test, not us.
-            harness.log_event(_thread(workflow_id), "Your change is saved. Testing again will save or send again, so "
-                              "change the test values first if you need to, then press Test.", glyph="warn", sink=sink)
-            return False
-        harness.log_event(_thread(workflow_id), "Testing again with your change", glyph="none", sink=sink)
-        threading.Thread(target=self._tf_background, args=(workflow_id, last_test_inputs(workflow), True, True), daemon=True).start()
-        return True
-
-
-def _change_title(proposal: dict[str, Any]) -> str:
-    if proposal.get("command") == "insert_overlay_branch":
-        return "Add a step to dismiss a pop-up"
-    if proposal.get("command") == "structural_op":
-        return "Change the steps"
-    from conxa_compile.editor.copilot_proposals import field_words
-
-    return f"Change {field_words(proposal.get('field'))}"

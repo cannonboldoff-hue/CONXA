@@ -14,7 +14,6 @@ from conxa_compile.compiler.recovery_policy import (
 from conxa_compile.confidence.layered import layered_decision
 from conxa_compile.confidence.uncertainty import audit_reference
 from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE
-from conxa_compile.llm.semantic_llm import SemanticLLMInput, enrich_semantic
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_compile.policy.intent_ontology import sanitize_intent_token
 
@@ -36,75 +35,6 @@ def _build_reference_from_signals(step: dict[str, Any]) -> dict[str, Any]:
         "page_url": context.get("page_url") or "",
         "page_title": context.get("page_title") or "",
     }
-
-
-def _enhance_step_with_llm(step: dict[str, Any], *, user_edited_recovery: bool = False) -> dict[str, Any]:
-    """1-click fix enhancement: improve intent + anchors + strategies (assist-only).
-
-    When user_edited_recovery=True, skips vision anchor enrichment to preserve user edits.
-    """
-    from conxa_compile.llm.anchor_vision_llm import generate_anchors_from_image_bytes
-
-    out = dict(step)
-    signals = out.get("signals") or {}
-    dom = signals.get("dom") or {}
-    semantic = signals.get("semantic") or {}
-    context = signals.get("context") or {}
-    pol = get_policy_bundle().data
-    unc = pol.get("uncertainty") if isinstance(pol.get("uncertainty"), dict) else {}
-    patch_min = float(unc.get("patch_llm_min_confidence", 0.8))
-    llm = enrich_semantic(
-        SemanticLLMInput(
-            raw_text=str(dom.get("inner_text") or semantic.get("normalized_text") or ""),
-            element_type=str(dom.get("tag") or semantic.get("role") or ""),
-            context=str(context.get("page_title") or ""),
-        )
-    )
-    if llm.confidence >= patch_min:
-        resolved = str(out.get("intent") or llm.intent or "").strip()
-        out["intent"] = resolved
-        signals = dict(out.get("signals") or {})
-        sem = dict(signals.get("semantic") or {})
-        if resolved:
-            sem["final_intent"] = resolved
-            sem["llm_intent"] = resolved
-        signals["semantic"] = sem
-        out["signals"] = signals
-        if not recovery_enabled_for_action(out.get("action")):
-            out["recovery"] = no_recovery_block(resolved)
-            return out
-        recovery = dict(out.get("recovery") or {})
-        recovery["intent"] = resolved or llm.intent
-        recovery["final_intent"] = str(recovery.get("intent") or "").strip()
-        anchors = list(recovery.get("anchors") or [])
-
-        if not user_edited_recovery:
-            visual = signals.get("visual") or {}
-            full_screenshot = str(visual.get("full_screenshot") or "").strip()
-            if full_screenshot:
-                try:
-                    from conxa_compile.editor.assets import resolve_skill_asset
-
-                    asset_path = resolve_skill_asset(full_screenshot)
-                    if asset_path.is_file():
-                        image_bytes = asset_path.read_bytes()
-                        intent_hint = resolved or llm.intent or ""
-                        vision_anchors = generate_anchors_from_image_bytes(
-                            image_bytes, intent_hint, 0, policy=pol
-                        )
-                        if vision_anchors:
-                            anchors = vision_anchors + anchors
-                except Exception:
-                    pass
-
-        recovery["anchors"] = anchors
-        intent_for_recovery = str(recovery.get("intent") or resolved or llm.intent or "").strip()
-        strategies = list(recovery_strategies_for_intent(intent_for_recovery, pol))
-        if "llm_reasoned_match" not in strategies:
-            strategies.append("llm_reasoned_match")
-        recovery["strategies"] = strategies
-        out["recovery"] = recovery
-    return out
 
 
 def _apply_top_level_step_fields(
@@ -318,56 +248,6 @@ def deep_merge(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
         else:
             out[k] = v
     return out
-
-
-def apply_step_patch(
-    document: dict[str, Any],
-    step_index: int,
-    patch: dict[str, Any],
-    *,
-    assist_llm: bool = True,
-) -> dict[str, Any]:
-    """Returns a new document dict with step merged and meta.version incremented.
-
-    When ``assist_llm`` is False (editor saves), semantic enrichment LLM is skipped and
-    recovery strategies are recomputed deterministically from intent + wait_for.
-    """
-    doc = dict(document)
-    skills = list(doc.get("skills") or [])
-    if not skills:
-        raise ValueError("no_skills_block")
-    block = dict(skills[0])
-    steps = list(block.get("steps") or [])
-    if step_index < 0 or step_index >= len(steps):
-        raise ValueError("step_index_out_of_range")
-    step = dict(steps[step_index])
-    for key in (
-        "target",
-        "signals",
-        "frame",
-        "validation",
-        "recovery",
-        "confidence_protocol",
-        "decision_policy",
-    ):
-        if key in patch and isinstance(patch[key], dict):
-            base = step.get(key) or {}
-            step[key] = deep_merge(dict(base), dict(patch[key]))
-    _apply_top_level_step_fields(step, patch)
-    step = _normalize_step_anchor_blocks(step)
-    user_edited_recovery = "recovery" in patch and isinstance(patch.get("recovery"), dict)
-    if assist_llm:
-        step = _enhance_step_with_llm(step, user_edited_recovery=user_edited_recovery)
-    else:
-        step = _sync_recovery_deterministic(step)
-    steps[step_index] = step
-    block["steps"] = steps
-    skills[0] = block
-    doc["skills"] = skills
-    meta = dict(doc.get("meta") or {})
-    meta["version"] = int(meta.get("version", 1)) + 1
-    doc["meta"] = meta
-    return doc
 
 
 def revalidate_step(step: dict[str, Any]) -> dict[str, Any]:

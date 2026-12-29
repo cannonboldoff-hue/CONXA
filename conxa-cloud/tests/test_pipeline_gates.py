@@ -69,12 +69,12 @@ class TestBuildSkillPackageGates:
     """build_skill_package must refuse to run when workflows are uncompiled or unedited."""
 
     def _run_build(self, workflows: list[Workflow], tmp_path: Path) -> None:
-        from conxa_compile.skill_package_builder import build_skill_package
+        from conxa_compile.packaging.skill_package_builder import build_skill_package
         pack = _make_pack()
-        with patch("conxa_compile.skill_package_builder.get_or_create_skill_pack", return_value=pack), \
-             patch("conxa_compile.skill_package_builder.list_workflows", return_value=workflows), \
-             patch("conxa_compile.skill_package_builder.set_build", return_value=pack), \
-             patch("conxa_compile.skill_package_builder._build_workflow_from_saved_skill"):
+        with patch("conxa_compile.packaging.skill_package_builder.get_or_create_skill_pack", return_value=pack), \
+             patch("conxa_compile.packaging.skill_package_builder.list_workflows", return_value=workflows), \
+             patch("conxa_compile.packaging.skill_package_builder.set_build", return_value=pack), \
+             patch("conxa_compile.packaging.skill_package_builder._build_workflow_from_saved_skill"):
             build_skill_package("ws-1", company_name="Test Company")
 
     def test_raises_when_no_workflows(self, tmp_path: Path) -> None:
@@ -99,10 +99,10 @@ class TestBuildSkillPackageGates:
 
     def test_test_build_does_not_need_approval(self, tmp_path: Path) -> None:
         """A workflow has to be testable before it can be approved."""
-        from conxa_compile.skill_package_builder import build_skill_package
+        from conxa_compile.packaging.skill_package_builder import build_skill_package
         wf = _make_workflow(skill_id="skill-abc", edited_at=5.0, signed_off=False)
         pack = _make_pack()
-        with patch("conxa_compile.skill_package_builder.get_or_create_skill_pack", return_value=pack),              patch("conxa_compile.skill_package_builder.list_workflows", return_value=[wf]),              patch("conxa_compile.skill_package_builder.set_build", return_value=pack),              patch("conxa_compile.skill_package_builder._clean_stale_artifacts", side_effect=RuntimeError("past the gate")):
+        with patch("conxa_compile.packaging.skill_package_builder.get_or_create_skill_pack", return_value=pack),              patch("conxa_compile.packaging.skill_package_builder.list_workflows", return_value=[wf]),              patch("conxa_compile.packaging.skill_package_builder.set_build", return_value=pack),              patch("conxa_compile.packaging.skill_package_builder._clean_stale_artifacts", side_effect=RuntimeError("past the gate")):
             # Getting as far as the first build step proves the approval gate let it through.
             with pytest.raises(RuntimeError, match="past the gate"):
                 build_skill_package("ws-1", company_name="Test Company", require_signed_off=False)
@@ -323,8 +323,13 @@ class TestBackendStaleGateEnforcement:
     independent of the UI's isStaleTest check (which a race or non-UI caller can bypass)."""
 
     def _handler(self) -> Any:
+        from handlers.test_run import TestRunMixin
         from handlers.workflows import WorkflowsMixin
-        return WorkflowsMixin()
+
+        class Handler(TestRunMixin, WorkflowsMixin):
+            pass
+
+        return Handler()
 
     def test_raises_when_edited_after_build(self) -> None:
         wf = _make_workflow(skill_id="sk-1", edited_at=2000.0)
@@ -414,7 +419,7 @@ class TestSignInSetupDrift:
 
 class TestRedactSensitiveTestInputs:
     def test_masks_values_declared_sensitive(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from handlers.workflows import _redact_sensitive_test_inputs
+        from handlers.test_run import _redact_sensitive_test_inputs
 
         doc = {"inputs": [
             {"id": "password", "type": "text", "sensitive": True},
@@ -426,7 +431,7 @@ class TestRedactSensitiveTestInputs:
         assert out == {"password": "", "username": "bob"}
 
     def test_noop_when_nothing_declared_sensitive(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from handlers.workflows import _redact_sensitive_test_inputs
+        from handlers.test_run import _redact_sensitive_test_inputs
 
         doc = {"inputs": [{"id": "username", "type": "text"}]}
         monkeypatch.setattr("conxa_core.storage.json_store.read_skill", lambda skill_id: doc)

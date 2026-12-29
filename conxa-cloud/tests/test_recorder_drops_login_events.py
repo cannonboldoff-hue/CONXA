@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile.auth_learning import looks_like_session_login
+from conxa_compile.sign_in.auth_learning import looks_like_session_login
 from conxa_compile.compiler.build import _read_login_drops_sidecar
 from conxa_compile.recorder.frame_utils import LoginFlowTracker, looks_like_login_page
 from conxa_compile.recorder.session import RecordingSession

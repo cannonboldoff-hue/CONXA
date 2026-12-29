@@ -3,7 +3,7 @@
  * scheduler_store.js — local schedule records for the PROD-5 standalone runner
  * (runtime/app/scheduler_daemon.js). One JSON file per schedule under
  * <CONXA_DATA_DIR>/scheduler/schedules/ — deliberately LOCAL ONLY: the Horizon-2
- * doctrine (docs/PRD.md §14.5, decided 2026-08-21) is that Conxa's cloud holds
+ * doctrine (docs/TRD.md §4.8, decided 2026-08-21) is that Conxa's cloud holds
  * neither work items nor schedules.
  *
  * `inputs` may carry sensitive values (the same fields a user would type into the

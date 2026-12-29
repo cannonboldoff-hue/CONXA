@@ -205,7 +205,7 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "\"name\": \"short_snake_case_input_name (varies/unsure only)\", \"literal\": \"for url "
         "candidates only: the exact part of the recorded address that changes\"}]}."
     ),
-    # JSON: chat for someone running workflows. A small fixed menu; conxa_compile/run_chat.py checks every field.
+    # JSON: chat for someone running workflows. A small fixed menu; conxa_compile/running/run_chat.py checks every field.
     "run_chat": (
         "You turn a message from a person who runs saved workflows into ONE tool choice. You get their workflows "
         "(each with a number and its input names), how recent runs went, and their message. Reply with one JSON "
@@ -230,7 +230,7 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "Write a 3 to 6 word title for a chat, from the person's first message (user_text). Plain words that say "
         'what they want. No quotes, no full stop. Reply with ONLY a JSON object: {"title": "<the title>"}.'
     ),
-    # JSON: which spreadsheet column fills which field. conxa_compile/run_list.py drops anything not real.
+    # JSON: which spreadsheet column fills which field. conxa_compile/running/run_list.py drops anything not real.
     "run_list_match": (
         "You match spreadsheet columns to a form's fields, so each row of the sheet can fill the form once. You get "
         "the fields, the column names and a few rows.\n"
@@ -240,7 +240,7 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "- Use field and column names exactly as given. Never invent a column.\n"
         "Reply with ONLY a JSON object of {field name: column name}."
     ),
-    # JSON: how a spreadsheet writes dates and numbers. conxa_compile/run_list.py keeps only the readings it knows.
+    # JSON: how a spreadsheet writes dates and numbers. conxa_compile/running/run_list.py keeps only the readings it knows.
     "run_list_readings": (
         "You tell how a spreadsheet column writes dates or numbers, so every value is read the way the sheet meant "
         "it. You get fields, each with a few example values.\n"
@@ -252,7 +252,7 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "a wrong reading swaps day and month, or changes an amount, without anyone noticing.\n"
         "Reply with ONLY a JSON object of {field name: reading}."
     ),
-    # JSON: form values found in a file the person attached. conxa_compile/run_files.py keeps only known fields.
+    # JSON: form values found in a file the person attached. conxa_compile/running/run_files.py keeps only known fields.
     "run_files_read": (
         "You copy values from a document into a form's fields. You get the fields, and the document as text "
         "(file_text) or as a picture.\n"
@@ -933,7 +933,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
         ]
     if task == "agent_span":
         # Engine v2 C4: the Build Studio sandbox's stand-in for an MCP agent carrying out an agent_span, one
-        # action per call (handlers/workflows.py::_answer_agent_span). user_text already carries the goal, the
+        # action per call (handlers/test_run.py::_answer_agent_span). user_text already carries the goal, the
         # workflow context, the allowed actions, the numbered elements and (for a question span) the answer schema.
         image_b64 = str(payload.get("image_base64") or "")
         mime = str(payload.get("image_mime") or "image/jpeg")
@@ -981,7 +981,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
         # VISION_TASKS above — the text-model route is tried first (multimodal providers accept
         # the image on either route; only the *model selected* differs), with a caller-side
         # fallback to route_vision on a provider rejection (see
-        # handlers/workflows.py::_answer_popup_choice). user_text already carries the prompt, the
+        # handlers/test_run.py::_answer_popup_choice). user_text already carries the prompt, the
         # runtime's live-DOM inventory text, and the output_schema — assembled once, not
         # duplicated in the system prompt.
         image_b64 = str(payload.get("image_base64") or "")

@@ -1,7 +1,7 @@
 import { apiFetch, json } from '@/lib/apiBase'
 import type { EntitlementMeter } from '@/api/productApi'
 
-// Contracts C-1..C-22 of docs/Cloud-Dashboard-UIUX-Plan.md section 3. Field names are the contract.
+// Contracts C-1..C-22 of docs/archive/MDs/Cloud-Dashboard-UIUX-Plan.md section 3. Field names are the contract.
 
 export type Range = '7d' | '30d' | '90d'
 export type HealthWord = 'healthy' | 'slipping' | 'failing' | 'no_runs'

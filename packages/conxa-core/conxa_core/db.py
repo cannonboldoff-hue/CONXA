@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from pathlib import Path as _Path
 from typing import Any
 
@@ -16,6 +17,14 @@ from conxa_core.config import settings
 
 _engine = None
 _WINDOWS_RESERVED_FILENAME_CHARS = frozenset('<>:"\\|?*')
+# One reader or writer at a time: write_text empties the file first, and another thread reading then finds nothing in it.
+# shortcut: this process only; two processes sharing one data folder would need an atomic replace.
+_FS_LOCK = threading.RLock()
+
+
+def _read_doc(path: _Path) -> Any:
+    with _FS_LOCK:
+        return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _get_engine():
@@ -111,9 +120,9 @@ def db_get(namespace: str, key: str) -> Any | None:
     if engine is None:
         p = _fs_path(namespace, key)
         if p.exists():
-            return json.loads(p.read_text(encoding="utf-8"))
+            return _read_doc(p)
         legacy = _legacy_fs_path(namespace, key)
-        return json.loads(legacy.read_text(encoding="utf-8")) if legacy and legacy.exists() else None
+        return _read_doc(legacy) if legacy and legacy.exists() else None
     with engine.connect() as conn:
         row = conn.execute(
             text("SELECT data FROM kv_store WHERE namespace = :ns AND key = :key"),
@@ -127,7 +136,9 @@ def db_set(namespace: str, key: str, data: Any) -> None:
     if engine is None:
         p = _fs_path(namespace, key)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data), encoding="utf-8")
+        body = json.dumps(data)
+        with _FS_LOCK:
+            p.write_text(body, encoding="utf-8")
         legacy = _legacy_fs_path(namespace, key)
         if legacy and legacy != p:
             legacy.unlink(missing_ok=True)
@@ -149,10 +160,11 @@ def db_delete(namespace: str, key: str) -> None:
     engine = _get_engine()
     if engine is None:
         p = _fs_path(namespace, key)
-        p.unlink(missing_ok=True)
-        legacy = _legacy_fs_path(namespace, key)
-        if legacy and legacy != p:
-            legacy.unlink(missing_ok=True)
+        with _FS_LOCK:   # Windows refuses to delete a file that is being read
+            p.unlink(missing_ok=True)
+            legacy = _legacy_fs_path(namespace, key)
+            if legacy and legacy != p:
+                legacy.unlink(missing_ok=True)
         return
     with engine.connect() as conn:
         conn.execute(
@@ -170,7 +182,7 @@ def db_list(namespace: str) -> list[Any]:
         if not d.exists():
             return []
         return [
-            json.loads(f.read_text(encoding="utf-8"))
+            _read_doc(f)
             for f in sorted(d.glob("*.json"), key=lambda f: f.stat().st_mtime)
         ]
     with engine.connect() as conn:
@@ -208,7 +220,7 @@ def db_list_mapped(namespace: str, fn: Any) -> list[Any]:
         if hit is not None and hit[0] == stamp:
             out.append(hit[1])
             continue
-        value = fn(json.loads(f.read_text(encoding="utf-8")))
+        value = fn(_read_doc(f))
         _MAPPED_CACHE[key] = (stamp, value)
         out.append(value)
     return [dict(v) if isinstance(v, dict) else v for v in out]
@@ -222,7 +234,7 @@ def db_list_kv(namespace: str) -> list[tuple[str, Any]]:
         if not d.exists():
             return []
         return [
-            (f.stem, json.loads(f.read_text(encoding="utf-8")))
+            (f.stem, _read_doc(f))
             for f in sorted(d.glob("*.json"), key=lambda f: f.stat().st_mtime)
         ]
     with engine.connect() as conn:
@@ -243,11 +255,12 @@ def db_append(namespace: str, key: str, new_items: list) -> None:
     if engine is None:
         p = _fs_path(namespace, key)
         p.parent.mkdir(parents=True, exist_ok=True)
-        existing = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
-        if not isinstance(existing, list):
-            existing = [existing]
-        existing.extend(new_items)
-        p.write_text(json.dumps(existing), encoding="utf-8")
+        with _FS_LOCK:
+            existing = _read_doc(p) if p.exists() else []
+            if not isinstance(existing, list):
+                existing = [existing]
+            existing.extend(new_items)
+            p.write_text(json.dumps(existing), encoding="utf-8")
         return
     with engine.connect() as conn:
         conn.execute(

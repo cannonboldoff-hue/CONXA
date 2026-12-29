@@ -1,5 +1,5 @@
 "use strict";
-// The safety pattern for near matches (docs/Positioning-Local-First.md §7): trusted order, one clear
+// The safety pattern for near matches (docs/archive/design/Positioning-Local-First.md §7): trusted order, one clear
 // winner, codes and numbers exact, nothing near before a step that cannot be undone, and the pick said out loud.
 const test = require("node:test");
 const assert = require("node:assert");

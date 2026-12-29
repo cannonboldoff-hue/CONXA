@@ -81,7 +81,7 @@ def _infer_missing_input_type(ev: dict[str, Any], policy: dict[str, Any]) -> dic
     """Fill semantic.input_type from policy regex when the recorder left it blank.
 
     No LLM: compile intent comes from the workflow-intent graph (or per-step
-    intent fallback). Human Edit 1-click fix still uses enrich_semantic.
+    intent fallback).
     """
     sem = ev.get("semantic")
     if not isinstance(sem, dict) or sem.get("input_type"):

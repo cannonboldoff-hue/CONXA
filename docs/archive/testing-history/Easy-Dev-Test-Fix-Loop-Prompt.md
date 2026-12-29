@@ -1,15 +1,15 @@
 # Easy level: test and fix loop on dev Conxa and dev cloud
 
 This file is the whole prompt. Paste it into a fresh Opus session as one message, or say
-"follow docs/Easy-Dev-Test-Fix-Loop-Prompt.md".
+"follow docs/archive/testing-history/Easy-Dev-Test-Fix-Loop-Prompt.md".
 
 ---
 
 ## Goal
 
 All 18 Easy cases pass on the dev stack: the 9 Easy workflows (E1, E2, E3) in
-`docs/Workflow-Complexity-Map.md` and the 9 Easy breaks (E1, E2, E3) in
-`docs/Recovery-Complexity-Map.md`. Test, fix what fails, retest it, and when nothing fails run all 18 again.
+`docs/testing/Workflow-Complexity-Map.md` and the 9 Easy breaks (E1, E2, E3) in
+`docs/testing/Recovery-Complexity-Map.md`. Test, fix what fails, retest it, and when nothing fails run all 18 again.
 Keep going without asking me, except for the stop reasons at the end.
 
 ## You are the orchestrator
@@ -32,7 +32,7 @@ Use subagents so your own context stays small. Always pass `model: "sonnet"`.
 - Start: `powershell -NoProfile -File scripts\e2e-up.ps1 > <scratch>\up.out 2>&1` (redirect, never pipe).
   The last line must be `CDP=<port> backend=200 fixtures=200`.
 - Dashboard, when a case needs the admin: `.\scripts\conxa.ps1 dev frontend` (http://localhost:3000).
-- Drive the app with `docs/testing/tools/studio_driver.mjs <port> <cmd>`. Check the screen text after every action.
+- Drive the app with `docs/archive/testing-history/tools/studio_driver.mjs <port> <cmd>`. Check the screen text after every action.
 - Restart after a fix: runtime or app change → run `e2e-up.ps1` again. Cloud or `conxa_core` change → the backend
   has no auto-reload, so also restart it (`e2e-up.ps1 -SkipRuntimeBuild` is enough if the runtime did not change).
 - Before testing anything, prove one tiny workflow can be recorded, built, tested and approved in dev. If building
@@ -66,7 +66,7 @@ UI bug and fix it if the fix is small; list it for me if it is a design choice.
 
 ## The loop
 
-Keep everything in `docs/testing/16-EASY-DEV-LOOP-LOG.md`: a table of the 18 cases (latest result and round), one
+Keep everything in `docs/archive/testing-history/16-EASY-DEV-LOOP-LOG.md`: a table of the 18 cases (latest result and round), one
 entry per bug (id, case, what happened, expected, evidence, cause, fix, status), and the created-data list. Read it
 first: if it already exists, continue from it. Evidence goes in `docs/testing/evidence/EZ-DEV/`.
 

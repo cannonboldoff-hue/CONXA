@@ -6,7 +6,8 @@
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import _deduplicate_input_bindings, _derive_input_binding
+from conxa_compile.compiler.build_follow import _deduplicate_input_bindings
+from conxa_compile.compiler.build import _derive_input_binding
 from conxa_compile.llm.workflow_review import _zero_based
 from conxa_core.models.skill_spec import Assertion, SkillStep, ValidationBlock
 

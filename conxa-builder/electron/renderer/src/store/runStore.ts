@@ -33,8 +33,6 @@ export type ActiveRun = {
   popupSent?: boolean
 }
 
-export const workflowKey = (w: { workspace_id: string; skill: string }) => `${w.workspace_id}\u0000${w.skill}`
-
 type Store = {
   active: ActiveRun | null
   /** `chat`: the card that shows this run, and what to do when it works (fires once, even after an answered question). */

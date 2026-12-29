@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import _build_structural_fingerprint
+from conxa_compile.compiler.build_identity import _build_structural_fingerprint
 from conxa_core.models.skill_spec import ElementFingerprint, IdentityBundle, SkillStep
 
 

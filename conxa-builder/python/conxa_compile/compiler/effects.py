@@ -241,7 +241,7 @@ def _mine_checks(ev: dict[str, Any], kind: str) -> list[EffectCheck]:
     pick_seq = (ev.get("extras") or {}).get("completes_upload")
     if kind == "upload" and not picked and isinstance(pick_seq, int) and not isinstance(pick_seq, bool):
         # A press that sends the files an earlier step chose: the same look, for the file that step picked. The pick is
-        # named by its event here; build.py::link_upload_picks turns that into its step key once steps have ids.
+        # named by its event here; build_prepare.py::link_upload_picks turns that into its step key once steps have ids.
         add(rung="result_exists", witness="fresh_look",
             probe={"type": "fresh_look", "expect": "file_name", "file_from_event": pick_seq},
             plain="the file shows up when the page is opened again")
@@ -413,14 +413,6 @@ def choose_file_presses(events: list[dict[str, Any]], requests: dict[str, Any] |
 
 def desired_witnesses(kind: str) -> int:
     return _DESIRED.get(kind, ("completed", 1))[1]
-
-
-def plain_sentence(effect: dict[str, Any] | Effect) -> str:
-    """The checklist in everyday words, for the "How can we tell it worked?" question and the test card."""
-    data = effect.model_dump() if isinstance(effect, Effect) else effect
-    parts = [str(c.get("plain") or "") for c in (data.get("checks") or []) if c.get("role") != "veto" and c.get("plain")]
-    parts = [p for p in parts if p not in {"the file was chosen"}] or parts
-    return "; ".join(parts[:3])
 
 
 def _from_recording(check: dict[str, Any]) -> bool:

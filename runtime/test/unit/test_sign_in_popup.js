@@ -65,7 +65,7 @@ async function run(t, opts, steps, args = {}) {
   }
   const child = spawn(process.execPath, ["--require", path.join(RUNTIME, "test", "fixtures", "person_at_sign_in.js"), "app/server.js"], { cwd: RUNTIME, stdio: ["pipe", "pipe", "pipe"],
     env: { ...process.env, CONXA_DIR, CONXA_DATA_DIR, CONXA_SKIP_SELF_UPDATE: "1", CONXA_ACTION_TIMEOUT_MS: "800", CONXA_SECONDARY_ACTION_TIMEOUT_MS: "400",
-      CONXA_SIGN_IN_HERE_MAX_WAIT_MS: "20000", CONXA_TEST_PERSON: opts.nobody ? "" : "signs_in", CONXA_TEST_PANEL: opts.panel ? "1" : "" } });
+      CONXA_SIGN_IN_HERE_MAX_WAIT_MS: "20000", CONXA_TEST_PERSON: opts.nobody ? "" : "signs_in", CONXA_TEST_PANEL: opts.panel ? "1" : "", CONXA_TEST_SLOW_SAVE: opts.slowSave || "" } });
   let errors = "";
   child.stderr.on("data", (d) => { errors += d; });
   t.after(async () => {
@@ -87,7 +87,7 @@ async function run(t, opts, steps, args = {}) {
   const r = await send("tools/call", { name: "execute_skill", arguments: { skill: "pay", workspace_id: "ws1", watch: true, _trigger: "manual", _sign_in_here: true, answer_popups: true, ...args } });
   const waiting = r.result._meta && r.result._meta["conxa/awaiting_auth"];
   const later = waiting && await send("tools/call", { name: "get_execution_status", arguments: { run_id: waiting.run_id, wait_seconds: 40 } });
-  return { seen, later: later && later.result.content[0].text, text: r.result.content.map((c) => c.text || "").join("\n"), meta: r.result._meta || {}, errors: () => errors.slice(-3000) };
+  return { seen, send, later: later && later.result.content[0].text, text: r.result.content.map((c) => c.text || "").join("\n"), meta: r.result._meta || {}, errors: () => errors.slice(-3000) };
 }
 
 const once = press("Send", { destructive: true, validation: { assertions: [{ type: "text_present", target: "Send is done", value: "Send is done", required: true, timeout_ms: 2000 }] } });
@@ -201,4 +201,19 @@ test("something done from memory that cannot be undone: the run is never started
   const r = await run(t, { popupOn: "Look", panel: true, learned }, [press("Gone", { source_step_key: "gone" }), press("Look"), press("Send")]);
   assert.strictEqual(r.seen.did.filter((w) => w === "Approve").length, 1, JSON.stringify(r.seen.did) + r.text + r.errors());
   assert.ok(!r.seen.did.includes("signed in") && !r.seen.did.includes("Send"), r.text);
+});
+
+test("Stop while the new sign-in is being saved: the run never carries on", async (t) => {
+  const r = await run(t, { popupOn: "open", slowSave: "3000" }, [once], { _sign_in_here: false });
+  const runId = r.meta["conxa/handover"].run_id;
+  const until = Date.now() + 30000;
+  while (!r.errors().includes("TEST_SAVE_STARTED")) {
+    assert.ok(Date.now() < until, r.text + r.errors());
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  await r.send("tools/call", { name: "cancel_execution", arguments: { run_id: runId } });
+  await new Promise((done) => setTimeout(done, 10000)); // the save ends: a resume would press Send now
+  assert.deepStrictEqual(r.seen.did, ["signed in"], r.errors());
+  const status = await r.send("tools/call", { name: "get_execution_status", arguments: { run_id: runId } });
+  assert.match(status.result.content[0].text, /"state":"cancelled"/);
 });

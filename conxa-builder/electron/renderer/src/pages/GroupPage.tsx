@@ -17,7 +17,6 @@ import { DeleteWorkflowButton } from '@/components/DeleteWorkflowButton'
 import { UsageCards } from '@/components/EntitlementMeters'
 import { WorkflowTestRow } from '@/components/WorkflowTests'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { CompilePanel } from '@/components/CompilePanel'
 import { WorkflowStageBadge } from '@/components/StagePath'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { Badge } from '@/components/ui/badge'
@@ -37,7 +36,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { useCompileStore } from '@/store/compileStore'
 import { useShellStore } from '@/store/shellStore'
 import { checkGroupApps, groupAppKey, useApplicationsStore } from '@/store/applicationsStore'
 import { toast } from 'sonner'
@@ -182,41 +180,29 @@ function RenameWorkflowButton({ workflow, onRenamed }: { workflow: Workflow; onR
  * used to own now lives here. */
 function WorkflowRow({
   wf,
-  groupId,
   apps,
   skillPackBuild,
   onChanged,
 }: {
   wf: Workflow
-  groupId: string
   apps: GroupApp[]
   skillPackBuild: SkillPackBuild | null
   onChanged: () => void
 }) {
   const navigate = useNavigate()
-  const compileRun = useCompileStore((s) => s.run)
   // The same words as the sidebar and chat; the stage badge is only the fallback until this answers.
   const lifecycle = useQuery({ queryKey: ['lifecycles'], queryFn: listLifecycles, retry: false }).data?.lifecycles[wf.id]
   const [recordOpen, setRecordOpen] = useState(false)
   const [rerecordConfirmOpen, setRerecordConfirmOpen] = useState(false)
-  const [recompileConfirmOpen, setRecompileConfirmOpen] = useState(false)
-  // One inline panel per row, never two: opening compile closes test and vice versa.
-  // `collapsed` hides the active panel without unmounting it, so a running test or
-  // compile keeps its logs while folded away.
-  const [panel, setPanel] = useState<'compile' | 'test' | null>(null)
+  // `collapsed` hides the test panel without unmounting it, so a running test
+  // keeps its logs while folded away.
+  const [panel, setPanel] = useState<'test' | null>(null)
   const [collapsed, setCollapsed] = useState(false)
-  const [compileMode, setCompileMode] = useState<'compile' | 'recompile'>('compile')
 
   const hasSkill = !!wf.skill_id
   const packBuilt = !!skillPackBuild
   const usedApps = appsUsedBy(wf, apps)
   const unclaimed = wf.unclaimed_hosts ?? []
-
-  function openCompile(mode: 'compile' | 'recompile') {
-    setCompileMode(mode)
-    setPanel('compile')
-    setCollapsed(false)
-  }
 
   function toggleTest() {
     if (panel === 'test') setCollapsed((c) => !c)
@@ -226,13 +212,11 @@ function WorkflowRow({
     }
   }
 
-  // Clicking the card itself shows/hides whichever panel it has: compile if one
-  // ran this session, else test when a test can run.
+  // Clicking the card itself shows/hides the test panel, when a test can run.
   function handleCardClick(e: React.MouseEvent) {
     if ((e.target as HTMLElement).closest('button')) return
     if (panel) return setCollapsed((c) => !c)
-    if (compileRun?.workflowId === wf.id) openCompile(compileRun.mode) // same mode = same key, so it re-attaches instead of starting a second compile
-    else if (hasSkill && packBuilt) toggleTest()
+    if (hasSkill && packBuilt) toggleTest()
   }
 
   return (
@@ -293,11 +277,6 @@ function WorkflowRow({
 
       </div>
 
-      {panel === 'compile' && (
-        <div className={cn('border-t border-white/8 bg-black/10 px-5 py-3', collapsed && 'hidden')}>
-          <CompilePanel workflowId={wf.id} sessionId={wf.session_id!} mode={compileMode} groupId={groupId} />
-        </div>
-      )}
       {panel === 'test' && (
         <div className={cn('border-t border-white/8 bg-black/10 px-5 py-3', collapsed && 'hidden')}>
           <WorkflowTestRow wf={wf} skillPackBuild={skillPackBuild} onComplete={onChanged} />
@@ -337,26 +316,6 @@ function WorkflowRow({
           onChanged()
         }}
       />
-
-      <AlertDialog open={recompileConfirmOpen} onOpenChange={setRecompileConfirmOpen}>
-        <AlertDialogContent className="border-white/10 bg-[#0d0f12] text-zinc-100">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">Recompile &ldquo;{wf.name}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription className="text-zinc-400">
-              This rebuilds the skill from the original raw recording and uses your AI Usage Credits. Saved editor changes will be replaced.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="border-white/10 bg-white/5 text-zinc-200">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-amber-600 text-white hover:bg-amber-700"
-              onClick={() => openCompile('recompile')}
-            >
-              Recompile
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }
@@ -558,7 +517,6 @@ export function GroupPage() {
                   <WorkflowRow
                     key={wf.id}
                     wf={wf}
-                    groupId={group.id}
                     apps={group.apps}
                     skillPackBuild={packQ.data?.skill_pack?.build ?? null}
                     onChanged={refresh}

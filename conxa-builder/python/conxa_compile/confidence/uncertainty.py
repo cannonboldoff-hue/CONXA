@@ -16,28 +16,11 @@ def default_destructive_tokens() -> tuple[str, ...]:
     return tuple(dict.fromkeys(str(x).strip().lower() for x in raw if str(x).strip()))
 
 
-def is_score_below(value: float, threshold: float) -> bool:
-    return value < threshold
-
-
-def is_top_two_ambiguous(scores: list[float], *, margin: float = 0.03) -> bool:
-    if len(scores) < 2:
-        return False
-    a, b = sorted(scores, reverse=True)[:2]
-    return (a - b) < margin
-
-
 def anchors_missing(reference: dict[str, Any], *, min_count: int = 1) -> bool:
     anchors = reference.get("anchors")
     if min_count <= 0:
         return False
     return not anchors or len(anchors) < min_count
-
-
-def state_mismatch(expected_after: str | None, observed_after: str | None) -> bool:
-    if expected_after is None or observed_after is None:
-        return False
-    return expected_after != observed_after
 
 
 def _selector_strength(reference: dict[str, Any]) -> float:

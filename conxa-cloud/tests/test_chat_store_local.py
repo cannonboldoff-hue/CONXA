@@ -75,13 +75,14 @@ FLOWS = [{"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "descripti
 
 
 def _app(monkeypatch, asked):
-    from conxa_compile import computer_runtime as cr
-    from handlers import my_workflows
-    from handlers.my_workflows import MyWorkflowsMixin
+    from conxa_compile.running import computer_runtime as cr
+    from handlers import my_workflows, run_chat_flow
+    from handler_parts import MyWorkflows as MyWorkflowsMixin
 
     monkeypatch.setattr(cr, "home", lambda: settings.data_dir)
     monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
     monkeypatch.setattr(my_workflows, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
+    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
 
     class App(MyWorkflowsMixin):
         def _ask_running_ai(self, payload, task="run_chat"):
@@ -184,7 +185,7 @@ def test_an_archived_workflows_name_can_be_used_again(monkeypatch):
 def test_run_chat_open_makes_a_chat_with_the_input_card_and_asks_no_model(monkeypatch):
     asked: dict = {}
     app = _app(monkeypatch, asked)
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     monkeypatch.setattr(cr, "installed_workflows", lambda _d: [
         {"workspace_id": "w", "skill": "s", "name": "Raise issue", "inputs": [{"name": "title"}], "ask_first": False}])
@@ -219,7 +220,7 @@ def test_run_chat_note_is_kept_in_the_chat(monkeypatch):
 
 def test_run_again_from_a_failed_line_stays_in_that_chat_with_the_values_used(monkeypatch):
     app = _app(monkeypatch, {})
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     flow = {"workspace_id": "w", "skill": "s", "name": "Wiki", "inputs": [{"name": "q"}, {"name": "p", "sensitive": True}]}
     monkeypatch.setattr(cr, "installed_workflows", lambda _dir: [flow])
     chat = ts.create_chat("Running the wiki check", "run")
@@ -253,7 +254,7 @@ GUIDED = [{"workspace_id": "w", "skill": "s", "name": "Raise issue",
 def test_a_guided_schedule_is_one_card_that_is_revised_and_keeps_no_secret(monkeypatch):
     asked: dict = {}
     app = _app(monkeypatch, asked)
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     monkeypatch.setattr(cr, "installed_workflows", lambda _d: GUIDED)
     who = {"workspace_id": "w", "skill": "s"}
@@ -283,7 +284,7 @@ def test_a_guided_schedule_is_one_card_that_is_revised_and_keeps_no_secret(monke
 
 def test_a_schedule_with_no_workflow_picks_one_later_and_a_list_needs_one(monkeypatch):
     app = _app(monkeypatch, {})
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     monkeypatch.setattr(cr, "installed_workflows", lambda _d: GUIDED)
     first = app.cmd_run_chat_open({"kind": "schedule"}, "1")

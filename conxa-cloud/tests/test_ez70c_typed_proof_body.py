@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-from conxa_compile.conversation.clarify import irreversible_without_proof
+from conxa_compile.conversation.completion_checks import irreversible_without_proof
 from conxa_compile.editor.step_path import split_body_address
-from conxa_compile.editor.workflow_mutations import add_typed_proof
+from conxa_compile.editor.proof_mutations import add_typed_proof
 
 
 def _fork_doc() -> dict:

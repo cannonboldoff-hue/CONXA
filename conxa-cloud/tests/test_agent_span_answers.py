@@ -11,8 +11,9 @@ import pytest
 from conxa_compile.editor.action_registry import default_action_value
 from conxa_compile.editor.patch_gate import CONFIRM_ONLY_SPAN_SCHEMA, validate_editor_patch
 from conxa_compile.editor.workflow_dto import step_to_dto
-from conxa_compile.editor.workflow_mutations import _new_manual_step, insert_step_after
-from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+from conxa_compile.editor.mutation_common import _new_manual_step
+from conxa_compile.editor.workflow_mutations import insert_step_after
+from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
 POLICY: dict = {}
 

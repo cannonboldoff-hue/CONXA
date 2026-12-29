@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
 
 def test_login_click_selector_is_not_overwritten_by_the_preceding_password_type(tmp_path):
@@ -95,7 +95,7 @@ def test_a_recorded_password_then_login_compiles_to_a_login_click_that_matches_i
     from contextlib import ExitStack
 
     from conxa_compile.compiler.build import compile_skill_package
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
     from conxa_compile.pipeline.run import run_pipeline
     from tests.test_phases import _compile_with_vision_mocks
 

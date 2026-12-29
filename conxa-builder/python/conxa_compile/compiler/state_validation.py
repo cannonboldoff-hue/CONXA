@@ -8,13 +8,10 @@ state to infer validation blocks and wait conditions.
 from __future__ import annotations
 
 import hashlib
-import time
 from typing import Any
 
 from conxa_compile.compiler.action_semantics import action_name
 from conxa_compile.compiler.decision_layer import infer_compiled_validation
-from conxa_compile.compiler.validation_planner import infer_wait_for_shape
-from conxa_compile.compiler.wait_for_shape import is_wait_group, leaf_wait_type
 from conxa_compile.policy.bundle import get_policy_bundle
 
 Step = dict[str, Any]
@@ -260,49 +257,4 @@ def validation_from_diff(
     }
     return infer_compiled_validation(validation_step, state_diff, page_url, pol)
 
-
-def fix_validation(
-    step: dict[str, Any],
-    state_diff: dict[str, Any] | None = None,
-    policy: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Infer wait shape from action + observed diff (event-driven)."""
-    pol = policy or get_policy_bundle().data
-    sd = state_diff if isinstance(state_diff, dict) else {}
-    return infer_wait_for_shape(step, sd, pol)
-
-
-def _placeholder_leaf_ok(node: dict[str, Any]) -> bool:
-    t = leaf_wait_type(node)
-    if t in {"", "none"}:
-        return True
-    return t in {"url_change", "element_appear", "element_disappear", "intent_outcome", "dom_change"}
-
-
-def _placeholder_tree_ok(node: dict[str, Any]) -> bool:
-    """Recursive AND/OR placeholder (real executors should replace with browser checks)."""
-    if is_wait_group(node):
-        op = str(node.get("op") or "").strip().lower()
-        kids = [c for c in (node.get("conditions") or []) if isinstance(c, dict)]
-        if not kids:
-            return False
-        if op == "and":
-            return all(_placeholder_tree_ok(c) for c in kids)
-        if op == "or":
-            return any(_placeholder_tree_ok(c) for c in kids)
-        return False
-    return _placeholder_leaf_ok(node)
-
-
-def wait_for_condition(step: dict[str, Any], timeout: int = 8000) -> bool:
-    """Deterministic polling helper for execution-layer validators."""
-    raw = ((step.get("validation") or {}).get("wait_for") or {})
-    wf = dict(raw) if isinstance(raw, dict) else {}
-    if not wf:
-        return True
-    deadline = time.monotonic() + max(100, int(timeout)) / 1000.0
-    while time.monotonic() < deadline:
-        time.sleep(0.05)
-        if _placeholder_tree_ok(wf):
-            return True
-    return False
+

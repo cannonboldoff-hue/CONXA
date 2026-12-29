@@ -1,4 +1,4 @@
-"""conxa_compile.auth_learning — evaluate() twin-parity with login_signals.js, plus learn()/
+"""conxa_compile.sign_in.auth_learning — evaluate() twin-parity with login_signals.js, plus learn()/
 self_test() (Studio-only, no JS equivalent). See auth_learning.py's module docstring."""
 
 import json
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile.auth_learning import evaluate, learn, self_test, status_matches_spec, template_path
+from conxa_compile.sign_in.auth_learning import evaluate, learn, self_test, status_matches_spec, template_path
 
 FIXTURE_PATH = Path(__file__).resolve().parents[2] / "runtime" / "test" / "fixtures" / "auth_definition_cases.json"
 

@@ -1,8 +1,9 @@
-"""Round-5 retest findings (docs/Easy-and-Medium-Retest-Findings-2026-12-12-round5.md)."""
+"""Round-5 retest findings (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-12-round5.md)."""
 
 from __future__ import annotations
 
-from conxa_compile.editor.workflow_mutations import parameterize_click_text, reconcile_inputs_with_step_values
+from conxa_compile.editor.parameterize import parameterize_click_text
+from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 
 
 def _sig(engine: str, selector: str) -> dict:
@@ -103,7 +104,7 @@ def test_a_captured_value_leaves_no_address_that_names_its_words():
 def test_a_read_named_like_the_date_that_was_picked_is_renamed_after_the_date_is_bound():
     """BUG-32 (still alive in round 5): the date picker is bound after the reads are named, so the read took "date"."""
     from types import SimpleNamespace
-    from conxa_compile.compiler.build import _keep_read_names_off_inputs
+    from conxa_compile.compiler.build_reads import _keep_read_names_off_inputs
 
     picked = SimpleNamespace(action="date_pick", input_binding="date", value="{{date}}")
     read = SimpleNamespace(action="extract", input_binding=None, value="date")
@@ -115,7 +116,7 @@ def test_a_read_named_like_the_date_that_was_picked_is_renamed_after_the_date_is
 def test_a_run_the_scheduler_made_by_itself_is_in_the_runs_a_person_sees(tmp_path):
     """BUG-36: the 03:22 scheduled run was in neither Recent runs nor the chat's answer."""
     import json
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     (tmp_path / "data" / "scheduler").mkdir(parents=True)
     (tmp_path / "data" / "scheduler" / "history.json").write_text(json.dumps([
@@ -136,7 +137,7 @@ _FLOWS = [
 
 
 def test_the_chat_menu_takes_a_line_of_runs_and_checks_each_one_like_a_single_run():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     got = run_chat.read({"tool": "run_many", "runs": [
         {"workflow": 1}, {"workflow": 2, "inputs": {"name": "Bach", "password": "x"}}, {"workflow": 2, "inputs": {"name": "Conway"}}]}, _FLOWS)
@@ -149,7 +150,7 @@ def test_the_chat_menu_takes_a_line_of_runs_and_checks_each_one_like_a_single_ru
 
 
 def test_code_finds_every_named_step_of_a_line_even_the_same_workflow_twice():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     said = "Run QA r5 Forecast table, then run QA r4 Row lookup for Bach, then run QA r4 Row lookup for Conway"
     assert run_chat.sequence(said, _FLOWS) == [0, 1, 1]
@@ -161,7 +162,7 @@ def test_code_finds_every_named_step_of_a_line_even_the_same_workflow_twice():
 def test_a_run_cut_short_by_closing_the_app_is_in_the_history_not_invisible(tmp_path):
     """UX-40: a run begun by an earlier Conxa process that never ended shows once as one that did not finish."""
     import json
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     (tmp_path / "active-run.json").write_text(json.dumps({"pid": -1, "entry": {"at": 5, "workspace_id": "w", "skill": "forecast", "name": "Forecast"}}))
     runs = cr.waiting_history(tmp_path)
@@ -174,7 +175,7 @@ def test_a_run_cut_short_by_closing_the_app_is_in_the_history_not_invisible(tmp_
 
 def test_a_long_read_is_not_named_after_the_heading_above_it():
     """UX-37: a whole 7-day forecast read under "Washington DC" was named "Washington dc"."""
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     forecast = {"extras": {"section_heading": "Washington DC"}}
     assert _extract_label(forecast, {"inner_text": "This Afternoon High: 52 F Slight Chance Rain Tonight Low: 32 F Clear Saturday High: 50 F"}) == "text"
@@ -197,7 +198,7 @@ def test_a_summary_that_says_an_input_with_underscores_is_still_shown(monkeypatc
 
 def test_a_value_the_message_goes_on_after_is_flagged_for_a_look():
     """BUG-48: 'name QA-5, "x" safe to delete' was filled as only 'QA-5' and Auto approve could send it."""
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     message = 'Send feedback form with name QA-20261212-r5-form-5, "x" safe to delete'
     assert run_chat.cut_values(message, {"name": "QA-20261212-r5-form-5"}) == ["name"]

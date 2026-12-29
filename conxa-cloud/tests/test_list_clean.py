@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile import list_clean, run_list
+from conxa_compile.running import list_clean, run_list
 
 PAN = {"name": "pan", "label": "PAN"}
 GSTIN = {"name": "client_gstin"}
@@ -134,7 +134,7 @@ def test_reopening_puts_a_row_back_unless_it_already_started(tmp_path):
 
 
 def test_a_choice_for_a_row_that_does_not_exist_or_a_secret_is_dropped():
-    from handlers.my_workflows import MyWorkflowsMixin
+    from handler_parts import MyWorkflows as MyWorkflowsMixin
 
     rows = [{}, {}]
     skip, overrides = MyWorkflowsMixin._list_choices(

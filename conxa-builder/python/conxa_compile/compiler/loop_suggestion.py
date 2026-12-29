@@ -10,12 +10,12 @@ conservatively than) BUILD-26's own rule that a Human Review suggestion may neve
 selector for something never observed (see docs/TRD.md).
 
 Findings are advisory only, stored under compile_report["for_each_suggestions"] — nothing here
-mutates a step. Applying one is `editor/workflow_mutations.py::apply_for_each_loop_suggestion`,
+mutates a step. Applying one is `editor/loop_mutations.py::apply_for_each_loop_suggestion`,
 gated behind an explicit Human Edit "Accept" click (`handlers/copilot.py`), same governance model
 as BUILD-25's second-opinion findings and BUILD-26's Copilot proposals.
 
 The `why` string built below is later, optionally, replaced by a friendlier sentence from
-the compile's review call (`build.py::_rewrite_loop_suggestions_for_review`, BUILD-55) before
+the compile's review call (`build_review.py::_rewrite_loop_suggestions_for_review`, BUILD-55) before
 it reaches the Human Edit review popup — copy-only, runs after this module returns, and never
 changes anything this module decided. This module's own "no LLM" claim above still holds.
 """
@@ -29,7 +29,7 @@ from urllib.parse import unquote
 
 from conxa_compile.compiler.step_key import step_keys
 from conxa_core.models.step_identity import legacy_base
-from conxa_compile.compiler.upload_binding import parse_download_suggested_filename
+from conxa_compile.compiler.upload_binding import _step_action_str as _action_name, parse_download_suggested_filename
 
 Step = Any  # SkillStep model instance, as build.py holds it before model_dump()
 
@@ -46,7 +46,7 @@ def url_contains_literal(url: str, literal: str) -> bool:
     filename that had one. Decoding the URL, rather than re-encoding the filename, is the
     correct direction: percent-encoding is ambiguous going the other way (a space can become
     "%20" or "+" depending on context/site) but %XX decoding is not. Shared by both the
-    detector below and `editor/workflow_mutations.py::apply_for_each_loop_suggestion`, which
+    detector below and `editor/loop_mutations.py::apply_for_each_loop_suggestion`, which
     must find and replace the same literal inside the same URL — a second hand-rolled substring
     check there would silently reintroduce this exact bug.
     """
@@ -67,11 +67,6 @@ def replace_url_literal(url: str, literal: str, replacement: str) -> str | None:
     if literal not in decoded:
         return None
     return decoded.replace(literal, replacement)
-
-
-def _action_name(step: Step) -> str:
-    action = getattr(step, "action", None)
-    return action if isinstance(action, str) else str((action or {}).get("action") or "")
 
 
 def _fingerprint_contains(step: Step, literal: str) -> bool:
@@ -204,7 +199,7 @@ def filter_rejected(suggestions: list[dict[str, Any]], edits: list[dict[str, Any
 
 # ── Repeated entries: the same form filled in several times with different details ─────────────────────────────────
 # Code finds the repeat; the person decides (conversation/clarify.py "repeat_rows"); code rewrites
-# (editor/workflow_mutations.py::wrap_repeated_entries). No model decides structure here. Only blocks whose typed
+# (editor/loop_mutations.py::wrap_repeated_entries). No model decides structure here. Only blocks whose typed
 # values differ count: an identical block repeated is a different shape (a counted repeat), not a list of entries.
 
 _REPEAT_VALUE_ACTIONS = frozenset({"type", "fill"})

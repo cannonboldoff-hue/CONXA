@@ -169,7 +169,7 @@ test("PG-29: a press the page was slow to answer is proven by the file it gave, 
 });
 
 test("PG-32: the top row's own file is saved whatever it is called; none or several stop, and nothing else is pressed", async () => {
-  // As built by workflow_mutations.py::_follow_row_file. The test id and place now belong to another button.
+  // As built by parameterize.py::_follow_row_file. The test id and place now belong to another button.
   const save = { type: "click", validation: { assertions: [] }, name_pattern: "^\\s*Download\\ attachment\\ .+\\.\\w+\\s*$", identity_bundle: {
     signals: [{ engine: "testid", selector: "internal:testid=[data-test-id=\"tt\"]", durability: 0.96 }, { engine: "xpath", selector: "//button[1]", durability: 0.01 }],
     fingerprint: { role: "button", tag: "button", inner_text: "", aria_label: "Download attachment A.txt", data_testid: "tt" }, frame_chain: [], shadow_path: [] } };

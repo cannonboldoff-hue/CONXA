@@ -3,7 +3,7 @@
 Rebuilds Playwright's page video (playwright-core/lib/server/videoRecorder.js) on a raw CDP
 connection to one page target: Page.startScreencast JPEG frames -> constant-25fps image pipe ->
 ffmpeg VP8 webm, repeating the last frame to fill gaps. Second 0 of the file is `start_wall_ms`,
-so the videos.json contract frame_extractor reads is unchanged: an event's offset into the file
+so the videos.json contract video/prepare.py reads is unchanged: an event's offset into the file
 is its wall time minus start_wall_ms.
 
 The panel shows a page that is always 1280 CSS px wide, drawn at its fit-to-panel scale (`scale_fn`,

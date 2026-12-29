@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import (
-    _build_assertions,
-    _build_element_fingerprint,
-    _build_structural_fingerprint,
-    _fingerprint_is_weak,
+from conxa_compile.compiler.build_checks import _build_assertions
+from conxa_compile.compiler.build_identity import (
+    _build_element_fingerprint, _build_structural_fingerprint, _fingerprint_is_weak,
 )
 from conxa_compile.compiler.selector_filters import (
     dedup_by_orthogonality,
-    pii_bind,
     uniqueness_gate,
     xpath_shadow_guard,
 )
@@ -618,25 +615,6 @@ def test_dedup_by_orthogonality_single_per_class():
     assert result[0].engine == "css"  # higher durability kept
 
 
-def test_pii_bind_replaces_email():
-    sel, bound = pii_bind('[aria-label="Send to user@example.com"]')
-    assert bound is True
-    assert "{{email}}" in sel
-    assert "user@example.com" not in sel
-
-
-def test_pii_bind_replaces_input_value():
-    sel, bound = pii_bind('text="John Smith"', inputs={"full_name": "John Smith"})
-    assert bound is True
-    assert "{{full_name}}" in sel
-
-
-def test_pii_bind_passes_clean_selector():
-    sel, bound = pii_bind('[data-testid="submit-btn"]')
-    assert bound is False
-    assert sel == '[data-testid="submit-btn"]'
-
-
 def test_xpath_shadow_guard_blocks_xpath_in_shadow():
     assert xpath_shadow_guard("xpath", [{"host": "#shadow-root", "mode": "open"}]) is False
 
@@ -725,7 +703,7 @@ def test_skill_step_has_identity_bundle():
 
 
 def test_build_identity_bundle_from_ev():
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(
         tag="button",
         inner_text="Submit",
@@ -852,7 +830,7 @@ def test_iframe_fingerprint_has_url_pattern():
 
 
 def test_build_identity_bundle_populates_frame_chain():
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(tag="button", inner_text="Submit", role="button", aria_label="Submit")
     ev["frame"] = {
         "chain": [{
@@ -878,7 +856,7 @@ def test_build_identity_bundle_populates_frame_chain():
 
 def test_build_identity_bundle_frame_chain_requires_fingerprint():
     """Cutover: a legacy chain entry without a fingerprint is ignored (no signal synthesis)."""
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(tag="button", inner_text="Submit", role="button", aria_label="Submit")
     ev["frame"] = {
         "chain": [{"selector": 'iframe[id="main"]', "fallback_selectors": []}]
@@ -890,7 +868,7 @@ def test_build_identity_bundle_frame_chain_requires_fingerprint():
 # ─── Phase 6: Shadow DOM ──────────────────────────────────────────────────────
 
 def test_shadow_path_populated_from_event():
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(tag="button", inner_text="Submit", role="button", aria_label="Submit")
     ev["shadow_path"] = [{"host": "my-widget", "mode": "open"}]
     bundle = _build_identity_bundle(ev)
@@ -900,7 +878,7 @@ def test_shadow_path_populated_from_event():
 
 
 def test_shadow_path_detected_from_css_part():
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(
         tag="button",
         inner_text="Submit",
@@ -913,7 +891,7 @@ def test_shadow_path_detected_from_css_part():
 
 
 def test_xpath_dropped_when_shadow_path_present():
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(
         tag="button",
         inner_text="Submit",
@@ -933,7 +911,7 @@ def test_css_structural_signal_not_trusted_unique_when_shadow_sourced():
     # element always counts 0 matches there and gets absent_ok=True-masked into
     # unique_at_compile=True regardless of how many real matches exist on the live page — see
     # FIX.md's WF-2-S-J investigation. The stamp must be corrected once shadow_path is known.
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(tag="button", inner_text="", aria_label="", css="button.button.button--primary")
     ev["shadow_path"] = [{"host": "sl-button", "mode": "open"}]
     bundle = _build_identity_bundle(ev)
@@ -943,7 +921,7 @@ def test_css_structural_signal_not_trusted_unique_when_shadow_sourced():
 
 
 def test_no_shadow_allows_xpath():
-    from conxa_compile.compiler.build import _build_identity_bundle
+    from conxa_compile.compiler.build_identity import _build_identity_bundle
     ev = _make_ev(tag="button", inner_text="Submit", role="button", aria_label="Submit")
     # No shadow_path → xpath signal allowed through
     bundle = _build_identity_bundle(ev)
@@ -983,7 +961,7 @@ def test_detect_hover_precondition_prev_not_hover():
 
 
 def test_populate_hover_chains():
-    from conxa_compile.compiler.build import _populate_hover_chains
+    from conxa_compile.compiler.build_identity import _populate_hover_chains
     from conxa_core.models.skill_spec import SkillStep
     hover_ev = _make_ev(tag="div", inner_text="Account Menu", role="button", aria_label="Account Menu")
     hover_ev["action"]["action"] = "hover"

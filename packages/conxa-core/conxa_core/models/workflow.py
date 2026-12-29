@@ -48,7 +48,7 @@ class GroupApp(BaseModel):
     detect_warning: str = ""
     # Learned at Connect time (P0: Application Authentication Recording) from a contrast between
     # a signed-in and a genuine signed-out observation of the same probe url, then proven by a
-    # three-way self-test before being saved — see conxa_compile.auth_learning's module docstring.
+    # three-way self-test before being saved — see conxa_compile.sign_in.auth_learning's module docstring.
     # None means "not learned" (an app connected before this feature, or whose self-test never
     # passed): the runtime falls back to its generic detection ladder (login_signals.js) exactly
     # as it did before this field existed. Shipped into pack.json — see skill_package_builder.py —
@@ -110,7 +110,7 @@ class Workflow(BaseModel):
     # Every hostname the saved recording navigated to (extracted from session
     # events at stop_recording time, before any compile). Lets the group page
     # show all touched platform apps pre-compile and feed the same host
-    # matching — see conxa_compile.recorder.session.extract_visited_hosts.
+    # matching — see conxa_compile.recorder.session_common.extract_visited_hosts.
     visited_hosts: list[str] = Field(default_factory=list)
     skill_id: str | None = None
     edited_at: float | None = None
@@ -126,7 +126,7 @@ class Workflow(BaseModel):
     last_test_outcome: dict[str, Any] | None = None
     last_test_inputs: dict[str, Any] = Field(default_factory=dict)
     # BUILD-26 stage (a2): the run id parsed from the test run's own test_phase log lines
-    # (handlers/workflows.py::cmd_test_workflow). Not read from in-memory `_active_test_runs` —
+    # (handlers/test_run.py::cmd_test_workflow). Not read from in-memory `_active_test_runs` —
     # that dict doesn't survive a backend restart — so the copilot's evidence bundle
     # (conxa_compile/editor/evidence.py) has a stable pointer to
     # runs/{last_test_run_id}/_evidence/ even after a fresh Studio launch.
@@ -135,7 +135,7 @@ class Workflow(BaseModel):
     # Approved and then changed: the next test or approve opens the next version of its chat (chat_versions.py).
     changed_since_approval: bool = False
     # Confidence summary from the most recent compile's compile_report (see
-    # conxa_compile/compiler/build.py::_build_compile_report). None until compiled.
+    # conxa_compile/compiler/build_report.py::_build_compile_report). None until compiled.
     compile_status: Literal["ok", "review_needed", "failed"] | None = None
     compile_min_confidence: float | None = None
     compile_steps_with_warnings: int | None = None

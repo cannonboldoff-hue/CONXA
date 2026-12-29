@@ -6,7 +6,7 @@ whole box copied from another box makes the second box "the same value as the fi
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import link_pasted_values, mark_typed_rechecks
+from conxa_compile.compiler.build_follow import link_pasted_values, mark_typed_rechecks
 from conxa_core.models.skill_spec import Assertion, Effect, ElementFingerprint, IdentityBundle, SkillStep, ValidationBlock
 
 URL = "https://app.test/new"
@@ -154,7 +154,7 @@ def _typing(seq: int, value: str, ref: str, *, cleared: bool = False, url: str =
 
 
 def test_build_117_empty_typing_is_a_step_only_when_the_box_held_text_before():
-    from conxa_compile.compiler.build import prepare_compile_events
+    from conxa_compile.compiler.build_prepare import prepare_compile_events
     from conxa_compile.policy.bundle import get_policy_bundle
 
     def enter(seq: int) -> dict:
@@ -176,7 +176,7 @@ def test_build_117_empty_typing_is_a_step_only_when_the_box_held_text_before():
 
 
 def test_ez_31_a_box_the_page_empties_right_after_enter_is_not_a_step_but_a_later_clearing_is():
-    from conxa_compile.compiler.build import prepare_compile_events
+    from conxa_compile.compiler.build_prepare import prepare_compile_events
     from conxa_compile.policy.bundle import get_policy_bundle
 
     def at(ev: dict, second: float) -> dict:

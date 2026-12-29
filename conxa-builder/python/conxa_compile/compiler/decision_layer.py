@@ -193,19 +193,6 @@ def intent_tokens_grounded_in_context(tokens: list[str], ev: dict[str, Any]) -> 
     return out
 
 
-def intent_tokens_as_anchor_candidates(
-    ev: dict[str, Any],
-    final_intent: str,
-    policy: dict[str, Any],
-) -> list[dict[str, Any]]:
-    """Add short anchor phrases from FINAL_INTENT tokens only when they appear in page/target context."""
-    dl = _decision_section(policy)
-    if not bool(dl.get("intent_tokens_as_anchors", True)):
-        return []
-    grounded = intent_tokens_grounded_in_context(intent_outcome_tokens(final_intent, policy), ev)
-    return [{"element": tok, "relation": "near"} for tok in grounded]
-
-
 def intent_recovery_extra_strategies(final_intent: str, policy: dict[str, Any]) -> list[str]:
     """Policy-ordered recovery strategy tags from FINAL_INTENT (deterministic; same policy → same list)."""
     dl = _decision_section(policy)

@@ -1,5 +1,5 @@
 """ARCH-3 self-check: skill_spec.py still tags its fields [contract]/[executor]/[mixed],
-docs/Backend-Schema.md still carries the boundary table, and the model still validates."""
+docs/schema/03-skill-package.md still carries the boundary table, and the model still validates."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from conxa_core.models.skill_spec import SkillMeta, SkillPackage
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILL_SPEC = REPO_ROOT / "packages" / "conxa-core" / "conxa_core" / "models" / "skill_spec.py"
-BACKEND_SCHEMA_DOC = REPO_ROOT / "docs" / "Backend-Schema.md"
+BACKEND_SCHEMA_DOC = REPO_ROOT / "docs" / "schema" / "03-skill-package.md"
 
 # One representative field per class that must carry a boundary tag — a smoke check that
 # tags haven't been silently stripped, not an exhaustive per-field audit.
@@ -34,10 +34,10 @@ def test_skill_spec_still_carries_boundary_tags():
 
 def test_backend_schema_doc_carries_boundary_table():
     doc = BACKEND_SCHEMA_DOC.read_text(encoding="utf-8")
-    assert "### 3.0 Contract vs. Executor Boundary (ARCH-3)" in doc
+    assert "## 3.0 Contract vs. Executor Boundary (ARCH-3)" in doc
     for class_name in ("SkillStep", "IdentityBundle", "Assertion"):
-        assert class_name in doc.split("### 3.0")[1].split("### 3.1")[0], (
-            f"{class_name} missing from the ARCH-3 boundary table in Backend-Schema.md §3.0"
+        assert class_name in doc.split("## 3.0")[1].split("## 3.1 ")[0], (
+            f"{class_name} missing from the ARCH-3 boundary table in docs/schema/03-skill-package.md §3.0"
         )
 
 

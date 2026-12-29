@@ -7,7 +7,6 @@ import { useConnection } from '@/hooks/useConnection'
 import { useConnectionStore } from '@/store/connectionStore'
 import { EngineStoppedNotice, OfflineBanner } from '@/components/shell/ConnectionStates'
 import { SettingsDialog } from '@/components/shell/SettingsDialog'
-import { useCompileStore } from '@/store/compileStore'
 import { useShellStore } from '@/store/shellStore'
 import { useThreadStore } from '@/store/threadStore'
 import { useRunStore } from '@/store/runStore'
@@ -105,11 +104,9 @@ function askSync() {
 
 function useCompileEventBridge() {
   const qc = useQueryClient()
-  const applyEvent = useCompileStore((s) => s.applyEvent)
   const threads = useThreadStore.getState()
 
   useBackendEvents((ev) => {
-    applyEvent(ev)
     // A workflow's own thread changed (answer, test, approve) counts; a Chat-tab message never does (chats stay local).
     const workflowThread = ev.phase === 'thread_item' && typeof ev.thread_id === 'string' && ev.thread_id.startsWith('wf:')
     if (ev.phase === 'compile_done' || ev.phase === 'step_saved' || workflowThread) askSync()

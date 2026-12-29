@@ -36,6 +36,7 @@ from conxa_compile.conxa_runtime import resolve_test_sandbox_dir
 from conxa_compile.editor.describe import describe_step
 from conxa_compile.editor.edit_log import read_edits
 from conxa_compile.editor.source_event import find_source_event
+from conxa_compile.editor.step_path import steps_of
 
 # Caps applied before anything reaches the LLM payload — the runtime evidence file and the
 # recovery log are both effectively unbounded.
@@ -50,13 +51,6 @@ class EvidenceError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-def _steps_of(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    skills = doc.get("skills") if isinstance(doc, dict) else None
-    block0 = skills[0] if isinstance(skills, list) and skills and isinstance(skills[0], dict) else {}
-    steps = block0.get("steps")
-    return steps if isinstance(steps, list) else []
 
 
 def find_workflow_for_skill(skill_id: str) -> Any | None:
@@ -278,7 +272,7 @@ def expand_step(skill_id: str, step_key: str) -> dict[str, Any]:
     doc = read_skill(skill_id)
     if doc is None:
         raise EvidenceError("skill_not_found", f"No skill {skill_id}")
-    steps = _steps_of(doc)
+    steps = steps_of(doc)
     keys = step_keys(steps)
     for i, (step, key) in enumerate(zip(steps, keys)):
         if key != step_key:
@@ -309,7 +303,7 @@ def build_evidence_bundle(
     `run_id` is optional — omitted, the bundle is compile-side only (still useful for the
     non-failure copilot cases: "give me a better assertion", "why is this step here"). When
     omitted, falls back to the owning Workflow's `last_test_run_id` (persisted by
-    handlers/workflows.py::cmd_test_workflow, stage a2) so the copilot can still discuss the
+    handlers/test_run.py::cmd_test_workflow, stage a2) so the copilot can still discuss the
     most recent failure without the caller having to know its run id.
 
     `detail` (BUILD-26 stage g): `"full"` (default, unchanged) keeps every non-conversational
@@ -323,7 +317,7 @@ def build_evidence_bundle(
     if doc is None:
         raise EvidenceError("skill_not_found", f"No skill {skill_id}")
 
-    steps = _steps_of(doc)
+    steps = steps_of(doc)
     keys = step_keys(steps)
 
     workflow = find_workflow_for_skill(skill_id)
@@ -416,7 +410,7 @@ def build_evidence_bundle(
         "second_opinion": compile_report.get("second_opinion"),
         # EXEC-44: two provenances, concatenated. compile_report["archived_steps"] is rebuilt
         # from scratch every compile (this compile's own flag_noise findings only — see
-        # compiler/build.py::_apply_second_opinion); doc["editor_archived_steps"] is a durable,
+        # compiler/build_review.py::_apply_second_opinion); doc["editor_archived_steps"] is a durable,
         # document-level field an editor-time accept flow (e.g. apply_for_each_loop_suggestion's
         # redundant-click archive) writes and a recompile never touches. Both entries share the
         # same {step_key, step, category, why} shape, so this is a plain concat, no reshaping.

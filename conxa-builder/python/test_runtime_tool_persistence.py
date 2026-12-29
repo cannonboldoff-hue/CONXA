@@ -1,4 +1,4 @@
-"""Smoke check for the persistent-process plumbing in conxa_compile/runtime_tool.py.
+"""Smoke check for the persistent-process plumbing in conxa_compile/packaging/runtime_tool.py.
 
 Scope: exercises _spawn/_send/_wait_response/_read_stdout/_read_stderr directly
 against a fake stdio JSON-RPC echo process — the concurrency-critical part of the
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from conxa_compile import runtime_tool  # noqa: E402
+from conxa_compile.packaging import runtime_tool  # noqa: E402
 
 _FAKE_RUNTIME_SRC = '''
 import json

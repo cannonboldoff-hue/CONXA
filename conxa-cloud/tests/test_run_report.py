@@ -2,7 +2,7 @@
 
 import json
 
-from conxa_compile import run_report
+from conxa_compile.running import run_report
 
 
 def _build(tmp_path, **run):
@@ -39,7 +39,7 @@ def test_a_secret_is_hidden_at_any_length_and_a_run_without_a_log_still_reports(
 
 
 def test_the_app_asks_for_a_run_and_gets_its_text_with_the_installed_version(tmp_path, monkeypatch):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path)

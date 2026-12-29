@@ -41,7 +41,7 @@ def _kind(step: dict) -> str:
 
 
 def test_the_new_tab_is_opened_by_a_click_that_follows_the_input():
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     _doc, steps = _steps(_events())
     assert not [s for s in steps if "001gL00002" in str(s.get("url") or "") or
@@ -73,7 +73,7 @@ def test_a_click_that_opened_a_tab_is_never_cleared_away_as_doing_nothing():
 
 
 def test_chat_never_turns_a_new_tab_click_into_an_address():
-    from conxa_compile.editor.workflow_mutations import _address_step
+    from conxa_compile.editor.parameterize import _address_step
 
     step = {"action": {"action": "click"}, "handler_hints": {"new_tab": True},
             "identity_bundle": {"fingerprint": {"tag": "a", "inner_text": "QA13 Beta"}},
@@ -102,7 +102,7 @@ def test_a_new_tab_press_is_undoable_by_its_effect_only_when_the_page_showed_non
 
 
 def test_a_new_tab_click_is_refused_by_an_engine_that_would_click_in_the_same_tab():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     assert execution_capabilities([{"type": "click", "handler_hints": {"new_tab": True}}]) == ["new_tab"]
     assert execution_capabilities([{"type": "click", "handler_hints": {"new_tab": False}}]) == []

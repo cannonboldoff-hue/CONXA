@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.conversation.clarify import answer_from_words
+from conxa_compile.conversation.typed_answers import answer_from_words
 
 YES_NO = {"multi": False, "choices": [{"id": "yes", "label": "Yes, ask for approval first"},
                                       {"id": "no", "label": "No, just do it"}]}
@@ -54,13 +54,13 @@ def test_words_that_name_no_single_choice_are_not_read_as_one(q, text):
 
 @pytest.mark.parametrize("text", ["", "   ", "a" * 600, "😀😀🎉", "yes, don't"])
 def test_unusable_words_get_a_plain_reason_before_any_model_call(text):
-    from conxa_compile.conversation.clarify import words_unusable
+    from conxa_compile.conversation.typed_answers import words_unusable
 
     assert words_unusable(YES_NO, text)
 
 
 def test_a_real_wish_is_usable():
-    from conxa_compile.conversation.clarify import words_unusable
+    from conxa_compile.conversation.typed_answers import words_unusable
 
     assert words_unusable(YES_NO, "ask my manager by email first") == ""
 
@@ -84,7 +84,7 @@ def test_anything_more_than_an_exact_pick_on_such_a_step_is_the_persons_own_wish
 
 
 def test_a_model_mapping_is_taken_only_when_the_option_holds_every_word():
-    from conxa_compile.conversation.clarify import adds_nothing
+    from conxa_compile.conversation.typed_answers import adds_nothing
 
     yes = YES_NO["choices"][0]
     assert adds_nothing("yes, ask for approval", yes)
@@ -96,6 +96,6 @@ def test_a_model_mapping_is_taken_only_when_the_option_holds_every_word():
                                        ("the URL should end in /done", True),
                                        ("Thanks for your order", False), ("Order placed", False), ("Order confirmed", False)])
 def test_words_that_describe_a_check_are_told_from_words_to_look_for(text, want):
-    from conxa_compile.conversation.clarify import describes_a_check
+    from conxa_compile.conversation.typed_answers import describes_a_check
 
     assert describes_a_check(text) is want

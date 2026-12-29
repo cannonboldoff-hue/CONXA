@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.conversation.clarify import is_dismiss_click
-from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+from conxa_compile.conversation.step_naming import is_dismiss_click
+from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
 
 def _click(label: str, **extra) -> dict:

@@ -136,7 +136,7 @@ class Settings(BaseSettings):
     # only during genuine provider rate-limiting.
     llm_anchor_vision_max_concurrent_steps: int = 4
     # Waves beyond this many retries give up prefetching the remaining steps —
-    # generate_anchors_for_step_or_raise's own per-step call (source of truth)
+    # the per-step vision call (source of truth)
     # still gets a real attempt for whatever's left uncached.
     llm_anchor_vision_max_wave_retries: int = 3
     # When a vision anchor call exhausts every provider (after the router's cooldown wait),
@@ -208,7 +208,7 @@ class Settings(BaseSettings):
     # Env: SKILL_MODEL_LEDGER.
     model_ledger: str = "observe"
 
-    # Clarifying questions (docs/reports/Clarifying-Questions-Architecture-Investigation.md).
+    # Clarifying questions (docs/archive/research/Clarifying-Questions-Architecture-Investigation.md).
     # clarify_ledger: every question gets a facet + slot; "report" only writes what the slot dedupe and
     # the vacuity check WOULD drop (clarify.json "ledger_report"), "enforce" drops it, "off" skips both.
     # Env: SKILL_CLARIFY_LEDGER.
@@ -534,7 +534,7 @@ class Settings(BaseSettings):
         Standard (every plan but Enterprise) and Enterprise are two single-deployment pools (see
         _tier_provider_configs) — each its own provider label, endpoint, keys, and
         one model and its fallback, tagged pool="standard"/"enterprise". No endpoint/keys
-        configured for Enterprise means its compiles fall back to the standard pool. (docs/PRD.md §11's compile_pool capability;
+        configured for Enterprise means its compiles fall back to the standard pool. (docs/cost_model.md §2's compile_pool capability;
         docs/cost_model.md "LLM Provider Strategy" for the current per-tier models.)"""
         result: list[ProviderConfig] = []
         for tier in ("standard", "enterprise"):

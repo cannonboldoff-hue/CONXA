@@ -1,4 +1,4 @@
-"""The test set's scoreboard (docs/Positioning-Local-First.md section 9).
+"""The test set's scoreboard (docs/archive/design/Positioning-Local-First.md section 9).
 
     python -m conxa_compile.scoreboard testset.json [scores.jsonl]
 
@@ -134,7 +134,7 @@ def run(cases: list[dict[str, Any]], one: Callable[[dict[str, Any]], dict[str, A
 
 
 def main(argv: list[str]) -> int:
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     if not argv:
         print(__doc__)

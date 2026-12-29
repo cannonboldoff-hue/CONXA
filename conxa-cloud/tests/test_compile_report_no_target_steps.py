@@ -1,4 +1,4 @@
-"""compiler/build.py::_build_compile_report must not score steps with no element target
+"""compiler/build_report.py::_build_compile_report must not score steps with no element target
 (scroll, navigate, frame markers, ...) — they have no selector to grade, so treating a
 missing target as selector_confidence=0.0 would spuriously drag min_confidence to 0% and
 flag the step as "below threshold" for having no selector it was never supposed to have.
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.compiler.build import _build_compile_report
+from conxa_compile.compiler.build_report import _build_compile_report
 from conxa_core.models.skill_spec import SkillStep
 
 

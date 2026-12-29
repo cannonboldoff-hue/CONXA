@@ -1288,7 +1288,7 @@ def test_a_check_wish_lands_on_the_questions_step_even_with_an_approval_step_bef
 
 
 def test_a_wish_never_changes_an_agent_or_approval_step():
-    from handlers.compile_flow import _without_agent_steps
+    from handlers.answer_flow import _without_agent_steps
 
     doc = {"skills": [{"steps": [{"action": {"action": "agent_span"}, "identity_bundle": {"stable_hash": "a"}},
                                  {"action": {"action": "click"}, "identity_bundle": {"stable_hash": "c"}}]}]}
@@ -1367,7 +1367,7 @@ def test_always_send_this_file_keeps_the_path_out_of_what_syncs(env):
     from conxa_core.storage.json_store import read_skill, write_skill
     from conxa_core.storage.workflow_store import get_workflow
     from handlers.protocol import _CommandError
-    from handlers.workflows import _with_recorded_files
+    from handlers.test_run import _with_recorded_files
 
     b, wf, _out = env
     _fake_compile(b, wf)
@@ -1423,7 +1423,7 @@ def _nothing_changes_for_a_pick(env, *, between=False, typed="SBI"):
     """MD-22 through the real path: the question "Which of these change each time?" answered "Nothing changes" (plan_answer),
     its ops run by the handler (_apply_clarify_ops). Returns the pick step as saved."""
     from conxa_compile.compiler.step_key import step_keys
-    from conxa_compile.conversation.clarify import plan_answer
+    from conxa_compile.conversation.answering import plan_answer
     from conxa_core.storage.json_store import read_skill, write_skill
     from conxa_core.storage.workflow_store import get_workflow
 
@@ -1570,7 +1570,7 @@ def test_the_list_answer_runs_end_to_end_through_compile_test_inputs_and_packagi
     """BUILD-93 (21), unit-proven only (no live Studio): record five entries, answer "Yes, enter each row of a list";
     the test card offers the five recorded rows, a test runs with them and with a changed list, and the package is a
     table loop."""
-    from conxa_compile.skill_package_builder_saved_skill import _saved_for_each_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_for_each_step
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 
@@ -1798,11 +1798,11 @@ def test_a_question_takes_no_answer_while_the_workflow_is_built_again(env):
 def test_an_answer_worked_out_before_a_rebuild_ended_changes_nothing_after_it(env, monkeypatch):
     b, wf, _out = env
     card = _built_with_open_question(b, wf)
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 
-    real, seen = clarify.plan_answer, {}
+    real, seen = answering.plan_answer, {}
 
     def slow(question, answer, doc):
         out = real(question, answer, doc)
@@ -1812,7 +1812,7 @@ def test_an_answer_worked_out_before_a_rebuild_ended_changes_nothing_after_it(en
             seen["doc"] = read_skill(get_workflow(wf.id).skill_id)
         return out
 
-    monkeypatch.setattr(clarify, "plan_answer", slow)
+    monkeypatch.setattr(answering, "plan_answer", slow)
     r = _choose(b, wf, card)
     assert r["ok"] is False and r["code"] == "replaced"
     assert read_skill(get_workflow(wf.id).skill_id) == seen["doc"]
@@ -1825,11 +1825,11 @@ def test_an_answer_worked_out_before_a_rebuild_ended_changes_nothing_after_it(en
 def test_two_answers_worked_out_at_once_apply_only_one(env, monkeypatch):
     b, wf, _out = env
     card = _built_with_open_question(b, wf)
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 
-    real, seen = clarify.plan_answer, {}
+    real, seen = answering.plan_answer, {}
 
     def slow(question, answer, doc):
         out = real(question, answer, doc)
@@ -1838,7 +1838,7 @@ def test_two_answers_worked_out_at_once_apply_only_one(env, monkeypatch):
             seen["inner"] = _choose(b, wf, card)
         return out
 
-    monkeypatch.setattr(clarify, "plan_answer", slow)
+    monkeypatch.setattr(answering, "plan_answer", slow)
     assert _choose(b, wf, card)["ok"] is False and seen["inner"]["ok"]
     assert _step_actions(read_skill(get_workflow(wf.id).skill_id)).count("agent_span") == 1
 
@@ -1856,15 +1856,15 @@ def test_a_replaced_question_card_is_never_opened_again(env):
 
 
 def test_words_a_step_already_checks_are_not_added_a_second_time():
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering
 
     doc = _doc("s")
     last = doc["skills"][0]["steps"][-1]
     last["validation"]["assertions"] = [{"type": "text_present", "target": "Cheapest", "required": False}]
-    ops, _ = clarify.plan_answer({"kind": "done_when", "choices": []}, {"selected": [], "custom_text": "Cheapest"}, doc)
+    ops, _ = answering.plan_answer({"kind": "done_when", "choices": []}, {"selected": [], "custom_text": "Cheapest"}, doc)
     checks = [o["patch"]["validation"]["assertions"] for o in ops if o["op"] == "patch"][-1]
     assert [(c["target"], c["required"], c.get("goal")) for c in checks] == [("Cheapest", True, True)]
-    ops, _ = clarify.plan_answer({"kind": "done_when", "choices": []}, {"selected": [], "custom_text": "Best price"}, doc)
+    ops, _ = answering.plan_answer({"kind": "done_when", "choices": []}, {"selected": [], "custom_text": "Best price"}, doc)
     checks = [o["patch"]["validation"]["assertions"] for o in ops if o["op"] == "patch"][-1]
     assert [c["target"] for c in checks] == ["Cheapest", "Best price"]
 
@@ -1915,7 +1915,7 @@ def test_the_chat_is_told_where_the_workflow_was_built_again():
 def test_an_answer_whose_app_died_right_after_claiming_can_be_given_again_once(env, monkeypatch, card_state):
     b, wf, _out = env
     card = _built_with_open_question(b, wf)
-    from conxa_compile.conversation import clarify, harness
+    from conxa_compile.conversation import answering, harness
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 
@@ -1926,7 +1926,7 @@ def test_an_answer_whose_app_died_right_after_claiming_can_be_given_again_once(e
     assert _choose(b, wf, card)["code"] == "not_open"           # still being applied
     assert clarify_store.get_question(wf.id, qid)["status"] == "applying"
     clarify_store.update_question(wf.id, qid, applying_since=1.0)
-    real, seen = clarify.plan_answer, {}
+    real, seen = answering.plan_answer, {}
 
     def slow(question, answer, doc):
         out = real(question, answer, doc)
@@ -1935,7 +1935,7 @@ def test_an_answer_whose_app_died_right_after_claiming_can_be_given_again_once(e
             seen["inner"] = _choose(b, wf, card)                # both presses saw the same dead attempt
         return out
 
-    monkeypatch.setattr(clarify, "plan_answer", slow)
+    monkeypatch.setattr(answering, "plan_answer", slow)
     outer = _choose(b, wf, card)
     assert seen["inner"]["ok"] and outer["code"] == "not_open"
     assert _step_actions(read_skill(get_workflow(wf.id).skill_id)).count("agent_span") == 1
@@ -1945,7 +1945,6 @@ def test_an_answer_whose_app_died_right_after_claiming_can_be_given_again_once(e
 def test_a_late_press_on_a_dead_attempt_never_reopens_an_answered_question(env, monkeypatch):
     b, wf, _out = env
     card = _built_with_open_question(b, wf)
-    from conxa_compile.conversation import clarify
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 

@@ -1,6 +1,6 @@
 """Decide whether a question is worth a person's attention: ask, confirm, assume, assume and show, or defer.
 
-The rule (docs/reports/Clarifying-Questions-Architecture-Investigation.md, 5.6): a wrong guess costs
+The rule (docs/archive/research/Clarifying-Questions-Architecture-Investigation.md, 5.6): a wrong guess costs
 ``chance wrong x cost x runs it touches``; ask when that is high, otherwise let the compiler's default stand
 and say so, confirm with a default, or leave it for a test to point at. Pure; no model call. The numbers are
 starting values read off the question kind, to be tuned against the answers that phase 4 logs.
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_compile.conversation import clarify, unknowns
+from conxa_compile.conversation import answering, unknowns
 
 CUTS = (0.08, 0.2, 0.4)        # chance wrong x cost: below the first assume, then assume and show, then confirm, else ask
 
@@ -70,7 +70,7 @@ def default_answer(q: dict[str, Any], doc: dict[str, Any]) -> tuple[dict[str, An
     tries = [{"selected": ids, "assume": True}, {"selected": [], "assume": True}] if q.get("multi") else [{"choice": c} for c in ids]
     for answer in tries:
         try:
-            ops, receipt = clarify.plan_answer(q, answer, doc)
+            ops, receipt = answering.plan_answer(q, answer, doc)
         except Exception:  # noqa: BLE001
             continue
         if not ops:

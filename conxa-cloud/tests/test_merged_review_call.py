@@ -196,7 +196,7 @@ def test_the_cache_key_changes_with_the_understanding(monkeypatch):
 
 
 def test_review_inputs_carry_the_field_label_what_the_video_saw_and_the_understanding_line():
-    from conxa_compile.compiler.build import _review_inputs, _understanding_for_review
+    from conxa_compile.compiler.build_review import _review_inputs, _understanding_for_review
     from conxa_core.models.skill_spec import SkillStep, VideoContext
 
     typed = SkillStep(action={"action": "type"}, intent="enter_value", source_event=3,

@@ -161,7 +161,7 @@ def test_splice_segment_replaces_from_a_step_is_undoable_and_flags_stale_answers
 
 
 def test_a_runtime_that_parked_before_the_asked_step_is_recognised_from_meta_only():
-    from handlers.workflows import _extract_stopped_at
+    from handlers.test_run import _extract_stopped_at
 
     parked = {"content": [{"type": "text", "text": "Stopped before step 7"}],
               "_meta": {"conxa/stopped_at": {"step_index": 6, "step_intent": "click_download", "run_id": "r1"}}}

@@ -4,9 +4,9 @@ import pytest
 from conxa_compile.editor.action_registry import INSERTABLE_ACTIONS, is_supported_action
 from conxa_compile.editor.capability_manifest import build_capability_manifest
 from conxa_compile.editor.patch_gate import validate_editor_patch
-from conxa_compile.editor.workflow_mutations import _new_manual_step
-from conxa_compile.skill_package_builder_output import execution_capabilities
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.editor.mutation_common import _new_manual_step
+from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
 
 def _step(**over):

@@ -1763,7 +1763,7 @@ HANDLERS["download_observed"] = async (page, step, inputs, ctx) => {
   // straight to stepFailure, skipping the Tier 1-4 recovery cascade entirely, because no amount
   // of re-finding a selector can produce a download that never fired; there is no selector here
   // to re-find (download_observed compiles with recovery.max_attempts=0, same as every other
-  // marker action — action_policy.py's NO_RECOVERY_ACTION_TYPES).
+  // marker action).
   const noDownload = (why) => {
     throw Object.assign(
       new Error(`Expected a file download at this step, but ${why}.`),

@@ -6,8 +6,10 @@ import time
 import zipfile
 from pathlib import Path
 
-from conxa_compile.recorder import session as recorder_session
-from conxa_compile.recorder.session import RecordingSession, check_group_sessions_sync, url_matches_pattern
+from conxa_compile.recorder import frame_utils, session as recorder_session, session_common, session_payloads, session_probe
+from conxa_compile.recorder.session import RecordingSession
+from conxa_compile.recorder.session_probe import check_group_sessions_sync
+from conxa_compile.recorder.session_common import url_matches_pattern
 from conxa_core.models.workflow import GroupApp
 
 
@@ -474,7 +476,7 @@ def test_binding_source_child_frame_adds_frame_context() -> None:
     assert "frame" not in queued_payload
     assert "_frame_offset" not in queued_payload
 
-    frame_context, frame_offset = recorder_session._frame_context_and_offset_sync(queued_frame)
+    frame_context, frame_offset = frame_utils._frame_context_and_offset_sync(queued_frame)
     # Cutover: frame chain carries durability-ranked fingerprint signals, not a single selector.
     chain0 = frame_context["chain"][0]
     signals = chain0["fingerprint"]["signals"]
@@ -573,7 +575,7 @@ def test_check_group_sessions_sync_returns_unverified_within_deadline_when_probe
         time.sleep(60)
         return {"a": "expired"}
 
-    monkeypatch.setattr(recorder_session, "_probe_group_sessions_sync", _wedge)
+    monkeypatch.setattr(session_probe, "_probe_group_sessions_sync", _wedge)
 
     started = time.monotonic()
     result = check_group_sessions_sync([app], [app], timeout_s=0.2)
@@ -950,12 +952,12 @@ def test_drain_js_dialog_brings_the_page_to_front_after_resolving() -> None:
 
 
 def test_drain_js_dialog_timeout_also_brings_the_page_to_front() -> None:
-    from conxa_compile.recorder import session as recorder_session
+    from conxa_compile.recorder import session_common
 
     sess = RecordingSession(session_id="dialog-timeout-bring-to-front")
     dialog = _FakeDialog("alert", "Forgotten alert")
     page = _FakePageForBringToFront()
-    opened_at = time.monotonic() - (recorder_session._JS_DIALOG_TIMEOUT_S + 1)
+    opened_at = time.monotonic() - (session_common._JS_DIALOG_TIMEOUT_S + 1)
     sess._pending_dialog = ("req-1", dialog, "alert", "Forgotten alert", opened_at, page)
 
     sess._drain_js_dialog_sync()
@@ -1041,11 +1043,11 @@ def test_drain_js_dialog_notifies_cancelled_when_accept_itself_fails() -> None:
 def test_drain_js_dialog_auto_accepts_past_the_timeout(monkeypatch) -> None:
     """A forgotten Studio modal must not be able to wedge a recording forever — see
     _JS_DIALOG_TIMEOUT_S. The recorder must still get an explicit signal to close its UI."""
-    from conxa_compile.recorder import session as recorder_session
+    from conxa_compile.recorder import session_common
 
     sess = RecordingSession(session_id="dialog-drain-timeout")
     dialog = _FakeDialog("alert", "Forgotten alert")
-    opened_at = time.monotonic() - (recorder_session._JS_DIALOG_TIMEOUT_S + 1)
+    opened_at = time.monotonic() - (session_common._JS_DIALOG_TIMEOUT_S + 1)
     sess._pending_dialog = ("req-1", dialog, "alert", "Forgotten alert", opened_at, None)
     cancelled: list[str] = []
     sess.on_js_dialog_cancelled = cancelled.append
@@ -1337,6 +1339,7 @@ def _fake_group_playwright(monkeypatch, landing_in, landing_out):
             return False
 
     monkeypatch.setattr(recorder_session, "sync_playwright", lambda: _Pw())
+    monkeypatch.setattr(session_probe, "sync_playwright", lambda: _Pw())
     return browser, launches
 
 
@@ -1365,7 +1368,7 @@ def test_group_probe_uses_one_browser_with_every_apps_session_and_stealth_option
     }
     browser, launches = _fake_group_playwright(monkeypatch, landing_in, landing_out)
 
-    result = recorder_session.check_group_sessions_sync([a, b], [a, b])
+    result = session_probe.check_group_sessions_sync([a, b], [a, b])
 
     assert result == {"a": "ready", "b": "expired"}
     assert launches == [True]  # one headless Chromium for the whole group
@@ -1373,9 +1376,9 @@ def test_group_probe_uses_one_browser_with_every_apps_session_and_stealth_option
     assert {c["name"] for c in session_ctx.kwargs["storage_state"]["cookies"]} == {"ca", "cb"}
     assert "storage_state" not in baseline_ctx.kwargs  # genuinely signed out
     for ctx in (session_ctx, baseline_ctx):
-        assert ctx.kwargs["user_agent"] == recorder_session._STEALTH_CONTEXT_OPTIONS["user_agent"]
+        assert ctx.kwargs["user_agent"] == session_probe._STEALTH_CONTEXT_OPTIONS["user_agent"]
         assert ctx.kwargs["timezone_id"] == "America/New_York"
-    assert session_ctx.init_scripts == [recorder_session._MASK_AUTOMATION_SCRIPT]
+    assert session_ctx.init_scripts == [session_probe._MASK_AUTOMATION_SCRIPT]
     assert browser.closed
 
 
@@ -1388,7 +1391,7 @@ def test_checking_one_app_still_loads_the_whole_groups_sessions(monkeypatch, tmp
     landing_out = {"https://a.test/login": ("https://a.test/login", _SIGNED_OUT_PAGE)}
     browser, _launches = _fake_group_playwright(monkeypatch, landing, landing_out)
 
-    assert recorder_session.check_group_sessions_sync([a], [a, b]) == {"a": "ready"}
+    assert session_probe.check_group_sessions_sync([a], [a, b]) == {"a": "ready"}
     assert {c["name"] for c in browser.contexts[0].kwargs["storage_state"]["cookies"]} == {"ca", "cb"}
 
 
@@ -1397,12 +1400,12 @@ def test_group_probe_page_matching_the_signed_out_baseline_is_not_ready(monkeypa
     same = ("https://a.test/login", _SIGNED_IN_PAGE)
     _fake_group_playwright(monkeypatch, {"https://a.test/login": same}, {"https://a.test/login": same})
     # not login-shaped by password box, but /login is a sign-in address, so this reads as expired
-    assert recorder_session.check_group_sessions_sync([a], [a]) == {"a": "expired"}
+    assert session_probe.check_group_sessions_sync([a], [a]) == {"a": "expired"}
 
     b = _saved_app(tmp_path, "b", "b.test", "cb")
     root = ("https://b.test/", _SIGNED_IN_PAGE)
     _fake_group_playwright(monkeypatch, {"https://b.test/login": root}, {"https://b.test/login": root})
-    assert recorder_session.check_group_sessions_sync([b], [b]) == {"b": "unverified"}
+    assert session_probe.check_group_sessions_sync([b], [b]) == {"b": "unverified"}
 
 
 def test_group_probe_driver_failure_is_unverified_not_ready(monkeypatch, tmp_path) -> None:
@@ -1412,7 +1415,8 @@ def test_group_probe_driver_failure_is_unverified_not_ready(monkeypatch, tmp_pat
         raise RuntimeError("driver died")
 
     monkeypatch.setattr(recorder_session, "sync_playwright", _boom)
-    assert recorder_session.check_group_sessions_sync([a], [a]) == {"a": "unverified"}
+    monkeypatch.setattr(session_probe, "sync_playwright", _boom)
+    assert session_probe.check_group_sessions_sync([a], [a]) == {"a": "unverified"}
 
 
 def test_missing_or_corrupt_saved_session_is_expired_without_a_browser(monkeypatch, tmp_path) -> None:
@@ -1425,7 +1429,8 @@ def test_missing_or_corrupt_saved_session_is_expired_without_a_browser(monkeypat
         raise AssertionError("no browser should start")
 
     monkeypatch.setattr(recorder_session, "sync_playwright", _no_browser)
-    assert recorder_session.check_group_sessions_sync([missing, broken], [missing, broken]) == {"m": "expired", "c": "expired"}
+    monkeypatch.setattr(session_probe, "sync_playwright", _no_browser)
+    assert session_probe.check_group_sessions_sync([missing, broken], [missing, broken]) == {"m": "expired", "c": "expired"}
 
 
 def test_a_download_waits_for_its_click_report_before_it_is_queued(monkeypatch):
@@ -1435,21 +1440,21 @@ def test_a_download_waits_for_its_click_report_before_it_is_queued(monkeypatch):
     import time
     from types import SimpleNamespace
 
-    from conxa_compile.recorder import session as session_mod
+    from conxa_compile.recorder import session_files
 
-    monkeypatch.setattr(session_mod, "_DOWNLOAD_CLICK_GRACE_S", 0.2)
+    monkeypatch.setattr(session_files, "_DOWNLOAD_CLICK_GRACE_S", 0.2)
     pumped: list[int] = []
     page = SimpleNamespace(wait_for_timeout=lambda ms: (pumped.append(ms), time.sleep(ms / 1000))[0])
     fake = SimpleNamespace(_page=page)
     started = time.monotonic()
-    session_mod.RecordingSession._pump_until_grace(fake, started, None)
+    recorder_session.RecordingSession._pump_until_grace(fake, started, None)
     # The page is pumped (at least once) and the wait lasts the whole grace window. How many 50 ms pumps fit
     # depends on how busy the machine is, so the count is not pinned.
     assert time.monotonic() - started >= 0.2 and len(pumped) >= 1
 
     closed = SimpleNamespace(_page=SimpleNamespace(wait_for_timeout=lambda ms: (_ for _ in ()).throw(RuntimeError("closed"))))
     t0 = time.monotonic()
-    session_mod.RecordingSession._pump_until_grace(closed, t0, None)   # a closed page still just waits
+    recorder_session.RecordingSession._pump_until_grace(closed, t0, None)   # a closed page still just waits
     assert time.monotonic() - t0 >= 0.2
 
 
@@ -1647,7 +1652,7 @@ def test_done_is_refused_while_the_persons_own_page_is_a_sign_in_step(tmp_path) 
     person's own window still asks for an emailed code in one plain box. Their page decides: refused, and the
     check tabs never run. Same for split code boxes and for a page with only a handful of controls (a robot check,
     terms, approve on your phone), in any language."""
-    from conxa_compile import auth_learning
+    from conxa_compile.sign_in import auth_learning
 
     for name, probe in (
         ("code-box", {"passwordBox": False, "otpLike": True, "controls": 9}),
@@ -1663,7 +1668,7 @@ def test_done_is_refused_while_the_persons_own_page_is_a_sign_in_step(tmp_path) 
 
 def test_done_is_refused_while_the_persons_page_is_still_moving(tmp_path) -> None:
     """A redirect loop between two sign-in hosts: each read finds another address, so nothing has opened yet."""
-    from conxa_compile import auth_learning
+    from conxa_compile.sign_in import auth_learning
 
     sess = _session_with_page(tmp_path, "learn-moving")
     asked = _own_page_reads(sess, [{**_OPENED_APP, "url": "https://signon.example.com/"},
@@ -1686,12 +1691,12 @@ def test_journey_hosts_keep_each_host_once_and_stay_small() -> None:
     hosts: list[str] = []
     for _ in range(70):
         for host in ("signon.example.com", "ssosignon.example.com"):
-            recorder_session._add_journey_host(hosts, host)
-    recorder_session._add_journey_host(hosts, "org1.app.example.net")
+            session_common._add_journey_host(hosts, host)
+    session_common._add_journey_host(hosts, "org1.app.example.net")
     assert hosts == ["signon.example.com", "ssosignon.example.com", "org1.app.example.net"]
     for i in range(40):
-        recorder_session._add_journey_host(hosts, f"h{i}.example.com")
-    assert len(hosts) == recorder_session._JOURNEY_HOSTS_MAX
+        session_common._add_journey_host(hosts, f"h{i}.example.com")
+    assert len(hosts) == session_common._JOURNEY_HOSTS_MAX
     assert hosts[0] == "signon.example.com" and hosts[-1] == "h39.example.com"
 
 
@@ -1736,7 +1741,7 @@ def _doc_step(uid_seq: int, doc: str, url: str = "https://shop.test/checkout") -
 def test_a_step_whose_page_was_gone_gets_the_copy_its_page_sent_as_it_was_left(tmp_path, monkeypatch) -> None:
     """BUILD-99 (2): the recorder copied the page after a link had already left it, so the step had no copy."""
     saved_html: list[str] = []
-    monkeypatch.setattr(recorder_session.snapshot_store, "save_dom_snapshot",
+    monkeypatch.setattr(session_payloads.snapshot_store, "save_dom_snapshot",
                         lambda sid, html: (saved_html.append(html), ("h-old", None))[1])
     sess = _session_with_page(tmp_path, "doc-copy")
     sess._consume_payload_sync(_doc_step(1, "docA"))            # FakePage has no content(): its own copy is lost
@@ -1753,7 +1758,7 @@ def test_a_step_whose_page_was_gone_gets_the_copy_its_page_sent_as_it_was_left(t
 
 
 def test_a_step_with_its_own_copy_of_its_page_keeps_it(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(recorder_session.snapshot_store, "save_dom_snapshot", lambda sid, html: ("h-new", None))
+    monkeypatch.setattr(session_payloads.snapshot_store, "save_dom_snapshot", lambda sid, html: ("h-new", None))
     sess = _session_with_page(tmp_path, "doc-copy-kept")
     sess._consume_payload_sync(_doc_step(1, "docA"))
     sess._materialized[0].snapshot = sess._materialized[0].snapshot.model_copy(update={"dom_hash": "h-own", "doc_id": "docA"})
@@ -1898,7 +1903,7 @@ def test_the_sign_in_handler_hands_a_pages_box_to_studio_marked_as_a_sign_in(mon
 def test_open_app_views_a_copy_of_the_saved_sign_in_and_saves_nothing(monkeypatch, tmp_path) -> None:
     from types import SimpleNamespace
 
-    from conxa_compile.saved_session import write_state
+    from conxa_compile.sign_in.saved_session import write_state
     from conxa_core.storage import group_store
     from handlers import groups
 

@@ -170,7 +170,7 @@ def test_a_row_carries_the_title_of_the_page_it_was_recorded_on():
 
 def test_boxes_under_one_caption_keep_their_own_grey_text():
     """PG-56: OrangeHRM's name boxes share "Employee Full Name"; the last name was called the middle name."""
-    from conxa_compile.compiler.build import _review_inputs
+    from conxa_compile.compiler.build_review import _review_inputs
     from conxa_compile.conversation import timeline_understanding as TU
     from conxa_core.models.skill_spec import SkillStep
 

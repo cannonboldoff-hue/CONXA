@@ -26,8 +26,9 @@ from conxa_compile.editor.action_registry import action_spec, action_spec_dict, 
 from conxa_compile.compiler.selector_grammar import compute_merged_display_target, signals_to_display_list
 from conxa_compile.compiler.selector_score import confidence_from_signal_rows
 from conxa_compile.editor.assets import asset_url
-from conxa_compile.conversation.clarify import step_name
+from conxa_compile.conversation.step_naming import step_name
 from conxa_compile.editor.describe import describe_step
+from conxa_compile.editor.step_path import step_url as _step_url
 from conxa_compile.editor.dto import FrameDTO, StepEditorDTO, StepFlags, StepScreenshotDTO, SuggestionItem, WorkflowResponse, _FRAME_OFFSETS
 from conxa_compile.editor.step_view import skill_step_for_destructive_check
 from conxa_compile.policy.bundle import get_policy_bundle
@@ -120,20 +121,6 @@ def _step_title(step: dict[str, Any], step_index: int) -> str:
     if ((step.get("handler_hints") or {}) if isinstance(step.get("handler_hints"), dict) else {}).get("control_kind") == "choice":
         return describe_step(step, step_index)
     return f"Step {step_index + 1}: {step_name(step)}"
-
-
-def _step_url(step: dict[str, Any]) -> str:
-    action = step.get("action") if isinstance(step.get("action"), dict) else {}
-    if isinstance(action, dict):
-        url = str(action.get("url") or "").strip()
-        if url:
-            return url
-    url = str(step.get("url") or "").strip()
-    if url:
-        return url
-    signals = step.get("signals") if isinstance(step.get("signals"), dict) else {}
-    context = signals.get("context") if isinstance(signals.get("context"), dict) else {}
-    return str(context.get("page_url") or "").strip()
 
 
 def _compiled_selectors(step: dict[str, Any]) -> list[str]:
@@ -724,7 +711,7 @@ def step_to_dto(
 
 def _compile_health(document: dict[str, Any], meta: dict[str, Any], skill_id: str = "") -> dict[str, Any]:
     """Workflow-level compile-health summary — derived from compile_report + meta, both computed
-    at compile time (compiler/build.py::_build_compile_report) but never surfaced to Human Edit
+    at compile time (compiler/build_report.py::_build_compile_report) but never surfaced to Human Edit
     before this redesign."""
     report = document.get("compile_report") if isinstance(document.get("compile_report"), dict) else {}
     if not report:

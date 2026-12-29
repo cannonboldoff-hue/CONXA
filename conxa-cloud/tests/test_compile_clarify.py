@@ -14,7 +14,10 @@ import pytest
 
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation import compile_queue
-from conxa_compile.conversation.clarify import MAX_QUESTIONS, build_summary, generate_questions, plan_answer, step_name
+from conxa_compile.conversation.clarify import MAX_QUESTIONS, generate_questions
+from conxa_compile.conversation.workflow_summary import build_summary
+from conxa_compile.conversation.answering import plan_answer
+from conxa_compile.conversation.step_naming import step_name
 from conxa_compile.conversation.compile_progress import CompileProgress
 
 
@@ -361,7 +364,7 @@ def test_a_typed_check_skips_trailing_steps_that_cannot_hold_one():
 def test_a_step_with_completion_checks_also_offers_the_typed_values_as_proof():
     """A form that answers in the page alone (no request): "the app accepted the request" can never hold there, so the
     person must be able to say "I see what I typed" even when the compiler wrote no text check of its own."""
-    from conxa_compile.conversation.clarify import _done_when_choices
+    from conxa_compile.conversation.completion_checks import _done_when_choices
 
     doc = {"inputs": [{"id": "full_name"}], "skills": [{"steps": [
         {"action": {"action": "type"}, "value": "{{full_name}}", "input_binding": "full_name"},
@@ -434,7 +437,8 @@ def _typed_doc():
 
 
 def test_a_failed_test_with_a_different_value_asks_whether_it_varies_and_pins_it_on_no():
-    from conxa_compile.conversation.clarify import plan_answer, test_followup_question
+    from conxa_compile.conversation.answering import plan_answer
+    from conxa_compile.conversation.clarify import test_followup_question
 
     doc = _typed_doc()
     key = step_keys(doc["skills"][0]["steps"])[0]
@@ -456,7 +460,8 @@ def test_no_followup_when_the_test_used_the_recorded_value_or_the_step_is_not_a_
 
 
 def test_input_check_names_the_doubtful_values_in_plain_words_and_edits_nothing():
-    from conxa_compile.conversation.clarify import input_check_question, plan_answer
+    from conxa_compile.conversation.clarify import input_check_question
+    from conxa_compile.conversation.answering import plan_answer
 
     defs = [{"id": "gitignore_file", "default": "Ada.gitignore"}, {"id": "region", "type": "select", "options": ["eu"]}]
     suspects = [{"id": "gitignore_file", "reason": "differs_from_recorded"}, {"id": "region", "reason": "not_an_option"}]
@@ -494,7 +499,7 @@ def test_a_failure_marked_on_purpose_gives_back_the_pass_before_it(tmp_path, mon
 
 
 def test_clarify_offers_skip_when_empty_and_missing_item_and_each_answer_is_one_gated_patch():
-    from conxa_compile.conversation.clarify import plan_answer
+    from conxa_compile.conversation.answering import plan_answer
 
     doc = {"inputs": [{"id": "note", "default": "", "optional": True}],
            "skills": [{"steps": [
@@ -518,7 +523,7 @@ def test_clarify_offers_skip_when_empty_and_missing_item_and_each_answer_is_one_
 def test_the_steps_on_one_row_share_one_missing_item_question_and_its_answer():
     """WF-7: Edit, the email box and Save all act on the searched row. A skip that covered only Edit would fail on the
     next step, and asking three times is noise."""
-    from conxa_compile.conversation.clarify import plan_answer
+    from conxa_compile.conversation.answering import plan_answer
 
     row = {"container_selector": "tbody > tr", "identifier": "{{search_by_name}}"}
     doc = {"inputs": [], "skills": [{"steps": [
@@ -536,7 +541,7 @@ def test_the_steps_on_one_row_share_one_missing_item_question_and_its_answer():
 def test_a_value_that_stops_changing_names_its_row_by_the_recorded_text_again():
     """A row bound to {{search_by_name}} kept the input alive after it was unticked (drop_inputs refuses an id still
     referenced), so every run still asked for it."""
-    from conxa_compile.conversation.clarify import plan_answer
+    from conxa_compile.conversation.answering import plan_answer
 
     doc = _doc([
         _step("type", "type_name", value="{{search_by_name}}", input_binding="search_by_name"),
@@ -558,8 +563,8 @@ def _date_doc():
 def test_a_picked_date_near_today_is_offered_as_relative_and_the_answer_unbinds_it():
     import datetime
 
-    from conxa_compile.conversation.clarify import plan_answer
-    from conxa_compile.editor.workflow_mutations import set_date_offset
+    from conxa_compile.conversation.answering import plan_answer
+    from conxa_compile.editor.parameterize import set_date_offset
 
     doc = _date_doc()
     today = datetime.date(2026, 10, 24)
@@ -584,7 +589,7 @@ def test_a_picked_date_near_today_is_offered_as_relative_and_the_answer_unbinds_
 
 
 def test_capabilities_needed_names_the_new_engine_features():
-    from handlers.workflows import capabilities_needed
+    from handlers.test_run import capabilities_needed
 
     steps = [
         {"action": {"action": "date_pick"}, "handler_hints": {"date_picker": {"date_offset_days": 3}}},
@@ -599,7 +604,7 @@ def test_capabilities_needed_names_the_new_engine_features():
 
 
 def test_a_download_or_new_tab_is_shown_under_the_action_that_caused_it_but_stays_its_own_step():
-    from conxa_compile.conversation.clarify import effect_parents
+    from conxa_compile.conversation.workflow_summary import effect_parents
 
     steps = [{"action": a} for a in ("navigate", "click", "download_observed", "navigate", "click", "tab_open", "dialog_accept", "click")]
     assert effect_parents(steps) == [None, None, 1, None, None, 4, 4, None]
@@ -694,7 +699,7 @@ def test_a_row_named_by_the_run_is_asked_about_in_plain_words():
 
 def test_an_address_check_is_offered_with_the_address_a_person_can_read():
     """It was offered as "The web address looks like " with nothing after it: the pattern is kept in `target`."""
-    from conxa_compile.conversation.clarify import _address_from_pattern
+    from conxa_compile.conversation.step_naming import _address_from_pattern
 
     assert _address_from_pattern(r"^https://the\-internet\.herokuapp\.com/users/[^/?#]+") == "the-internet.herokuapp.com/users/…"
     assert _address_from_pattern(r"^https://the\-internet\.herokuapp\.com/login") == "the-internet.herokuapp.com/login"
@@ -766,7 +771,7 @@ def test_a_check_that_holds_before_and_after_is_not_proof_so_the_person_is_asked
 
 def test_a_dropdown_step_is_named_by_its_caption_not_its_option_list():
     # WF-3 D r2: "Choose in “12345 12456 12567 …”" when no description was written.
-    from conxa_compile.conversation.clarify import step_name
+    from conxa_compile.conversation.step_naming import step_name
 
     fp = {"tag": "select", "role": "combobox", "inner_text": "12345 12456 12567", "label_text": "to account #"}
     assert step_name({"action": "select", "identity_bundle": {"fingerprint": fp}}) == "Choose in “to account #”"
@@ -822,7 +827,7 @@ def test_typed_words_on_a_page_that_keeps_its_address(monkeypatch, copies, want)
     pages = {"before": "<p>Order</p><script>var t='Saved it'</script>", "late": "<p>Saved it</p>"}
     monkeypatch.setattr(se, "read_session_events", lambda _s: events)
     monkeypatch.setattr(sn, "read_dom_snapshot", lambda _s, h: pages.get(h))
-    from conxa_compile.conversation.clarify import step_where_words_appear
+    from conxa_compile.conversation.page_evidence import step_where_words_appear
 
     steps = [_step(a, f"s{i}", source_event=i + 1) for i, a in enumerate(acts)]
     doc = _doc(steps)
@@ -894,11 +899,11 @@ def test_sending_asked_about_before_the_build_is_not_asked_again_for_the_yes_but
 
 def test_a_practice_demo_gets_the_shared_card_with_nothing_ticked():
     """The demo's boxes are fixed and its answer is "No, just do it": one card, sent as it stands."""
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import shared_cards
 
     members = [{"id": i, "kind": "confirm", "step_name": i, "title": i} for i in ("a", "b")]
-    assert [c["selected"] for c in clarify.one_card(members, ticked=False)["choices"]] == [False, False]
-    assert clarify.split_answer(members, []) == [{"choice": "no"}, {"choice": "no"}]
+    assert [c["selected"] for c in shared_cards.one_card(members, ticked=False)["choices"]] == [False, False]
+    assert shared_cards.split_answer(members, []) == [{"choice": "no"}, {"choice": "no"}]
 
 
 def test_a_popup_without_a_title_is_named_by_its_buttons():
@@ -927,7 +932,7 @@ def test_typed_words_are_placed_by_the_clock_when_the_recording_has_one(monkeypa
     pages = {"before": "<p>Order</p>", "late": "<p>Saved it</p>"}
     monkeypatch.setattr(se, "read_session_events", lambda _s: events)
     monkeypatch.setattr(sn, "read_dom_snapshot", lambda _s, h: pages.get(h))
-    from conxa_compile.conversation.clarify import step_where_words_appear
+    from conxa_compile.conversation.page_evidence import step_where_words_appear
 
     steps = [_step(a, f"s{i}", source_event=i + 1) for i, a in enumerate(acts)]
     doc = _doc(steps)
@@ -937,13 +942,15 @@ def test_typed_words_are_placed_by_the_clock_when_the_recording_has_one(monkeypa
 
 def test_a_ticked_input_is_checked_on_the_step_that_showed_it_not_the_last(monkeypatch):
     """WF-9 F-9: every input check went on the last step (Close), which dismisses the box showing the values."""
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering, completion_checks, page_evidence
 
     doc = _invoice_doc()
     keys = step_keys(doc["skills"][0]["steps"])
     q = _q(doc, "done_when")
     assert q["recorded"].get("po_number")
-    monkeypatch.setattr(clarify, "step_where_words_appear", lambda d, words, memo=None: keys[2])
+    monkeypatch.setattr(page_evidence, "step_where_words_appear", lambda d, words, memo=None: keys[2])
+    monkeypatch.setattr(completion_checks, "step_where_words_appear", lambda d, words, memo=None: keys[2])
+    monkeypatch.setattr(answering, "step_where_words_appear", lambda d, words, memo=None: keys[2])
     ops, _ = plan_answer(q, {"selected": ["input:po_number"]}, doc)
     check = {"type": "text_present", "target": "{{po_number}}", "required": True}
     holders = [o["step_key"] for o in ops if check in o["patch"]["validation"]["assertions"]]
@@ -951,15 +958,19 @@ def test_a_ticked_input_is_checked_on_the_step_that_showed_it_not_the_last(monke
 
 
 def test_an_input_whose_words_no_page_showed_or_that_were_already_there_is_not_offered(monkeypatch):
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering, completion_checks, page_evidence
 
     doc = _invoice_doc()
-    for answer in ("", clarify.ALREADY_SHOWN):
-        monkeypatch.setattr(clarify, "step_where_words_appear", lambda d, words, memo=None, a=answer: a)
+    for answer in ("", page_evidence.ALREADY_SHOWN):
+        monkeypatch.setattr(page_evidence, "step_where_words_appear", lambda d, words, memo=None, a=answer: a)
+        monkeypatch.setattr(completion_checks, "step_where_words_appear", lambda d, words, memo=None, a=answer: a)
+        monkeypatch.setattr(answering, "step_where_words_appear", lambda d, words, memo=None, a=answer: a)
         ids = {c["id"] for c in _q(doc, "done_when")["choices"]}
         assert not any(i.startswith("input:") for i in ids), (answer, ids)
     # nothing to read (no recording): today's choice stays, on the last step
-    monkeypatch.setattr(clarify, "step_where_words_appear", lambda d, words, memo=None: None)
+    monkeypatch.setattr(page_evidence, "step_where_words_appear", lambda d, words, memo=None: None)
+    monkeypatch.setattr(completion_checks, "step_where_words_appear", lambda d, words, memo=None: None)
+    monkeypatch.setattr(answering, "step_where_words_appear", lambda d, words, memo=None: None)
     q = _q(doc, "done_when")
     assert "input:po_number" in {c["id"] for c in q["choices"]}
     (op,) = plan_answer(q, {"selected": ["input:po_number"]}, doc)[0]
@@ -981,7 +992,7 @@ def _modal_events(with_opener: bool):
 def test_words_in_a_box_go_on_the_press_that_opened_it_not_the_one_that_closed_it(monkeypatch):
     import conxa_core.storage.session_events as se
     import conxa_core.storage.snapshots as sn
-    from conxa_compile.conversation.clarify import ALREADY_SHOWN, step_where_words_appear
+    from conxa_compile.conversation.page_evidence import ALREADY_SHOWN, step_where_words_appear
 
     pages = {"before": "<form><input></form>", "after": "<div role=dialog>Thanks for submitting the form Name Sana Khan</div>"}
     monkeypatch.setattr(sn, "read_dom_snapshot", lambda _s, h: pages.get(h))
@@ -996,7 +1007,7 @@ def test_words_in_a_box_go_on_the_press_that_opened_it_not_the_one_that_closed_i
 
 
 def test_an_input_whose_typed_words_are_unknown_is_not_offered_as_a_check_on_the_screen():
-    from conxa_compile.conversation.clarify import _done_when_choices
+    from conxa_compile.conversation.completion_checks import _done_when_choices
 
     step = _step("click", "submit", validation={"assertions": [{"type": "text_present", "target": "Thanks", "required": False}]})
     doc = _doc([step], inputs=[{"id": "name", "type": "text"}, {"id": "date_of_birth", "type": "date"}])
@@ -1010,7 +1021,7 @@ def test_build_117_offered_checks_quote_only_words_a_page_showed_after_a_step(mo
     page as a result; "delete" was only the button's own label."""
     import conxa_core.storage.session_events as se
     import conxa_core.storage.snapshots as sn
-    from conxa_compile.conversation.clarify import _done_when_choices
+    from conxa_compile.conversation.completion_checks import _done_when_choices
 
     def ev(seq, snap, **kw):
         return {"action": {"action": "click"}, "page": {"url": "http://h/list"}, "extras": {"sequence": seq},
@@ -1031,7 +1042,7 @@ def test_build_117_offered_checks_quote_only_words_a_page_showed_after_a_step(mo
 
 def test_build_117_an_address_check_is_offered_only_on_a_step_that_left_its_address():
     """A workflow built before BUILD-117 (6) still carries "the web address changes" on the typing before Enter."""
-    from conxa_compile.conversation.clarify import _done_when_choices
+    from conxa_compile.conversation.completion_checks import _done_when_choices
 
     url = [{"type": "url_changed", "target": "http://h/a", "required": False}]
     stayed = _step("type", "type_name", validation={"assertions": url},
@@ -1119,7 +1130,7 @@ def test_different_every_time_brings_the_date_input_back_after_it_was_fixed():
     # BUILD-32 (b): unticked in "which of these change?" first, the date answer then did nothing and its receipt was untrue.
     import datetime
 
-    from conxa_compile.conversation.clarify import plan_answer
+    from conxa_compile.conversation.answering import plan_answer
 
     doc = _date_doc()
     q = next(q for q in generate_questions(doc, today=datetime.date(2026, 10, 24), limit=None) if q["kind"] == "relative_date")
@@ -1172,7 +1183,7 @@ def test_always_the_same_pick_on_a_step_that_cannot_be_undone_locks_to_the_recor
 def test_proof_1_a_ticked_check_is_the_goal_only_when_it_belongs_at_the_end(monkeypatch):
     """The end of the run reads goal checks again: a check on the last step is one; a check on an earlier step is one
     only when its words were still on the recording's last page."""
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering, page_evidence
 
     steps = [_step("click", "save", validation={"assertions": [{"type": "text_present", "target": "Item saved", "required": False}]}),
              _step("click", "close_panel", validation={"assertions": [{"type": "url_pattern", "target": "^https://h/list", "required": False}]})]
@@ -1181,7 +1192,8 @@ def test_proof_1_a_ticked_check_is_the_goal_only_when_it_belongs_at_the_end(monk
     q = {"id": "q", "kind": "done_when", "choices": [{"id": f"{first}#0", "label": "a"}, {"id": f"{last}#0", "label": "b"}], "step_keys": [first, last]}
 
     def marks(on_final_page):
-        monkeypatch.setattr(clarify, "words_on_final_page", lambda d, w: on_final_page)
+        monkeypatch.setattr(page_evidence, "words_on_final_page", lambda d, w: on_final_page)
+        monkeypatch.setattr(answering, "words_on_final_page", lambda d, w: on_final_page)
         ops, _ = plan_answer(q, {"selected": [f"{first}#0", f"{last}#0"]}, doc)
         return {op["step_key"]: [a.get("goal") for a in op["patch"]["validation"]["assertions"]] for op in ops}
 
@@ -1190,7 +1202,8 @@ def test_proof_1_a_ticked_check_is_the_goal_only_when_it_belongs_at_the_end(monk
 
 
 def test_a_read_back_found_only_by_its_place_is_put_to_the_person():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
 
     def step(selector):
         return {"action": {"action": "extract"}, "value": "population", "extract": {"source": "text"},

@@ -167,3 +167,17 @@ def walk_steps(steps: list[Any]) -> Iterator[dict[str, Any]]:
         yield step
         for _suffix, body in child_step_lists(step):
             yield from walk_steps(body)
+
+
+def step_url(step: dict[str, Any]) -> str:
+    action = step.get("action") if isinstance(step.get("action"), dict) else {}
+    if isinstance(action, dict):
+        url = str(action.get("url") or "").strip()
+        if url:
+            return url
+    url = str(step.get("url") or "").strip()
+    if url:
+        return url
+    signals = step.get("signals") if isinstance(step.get("signals"), dict) else {}
+    context = signals.get("context") if isinstance(signals.get("context"), dict) else {}
+    return str(context.get("page_url") or "").strip()

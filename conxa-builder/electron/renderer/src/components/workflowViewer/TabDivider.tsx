@@ -6,7 +6,7 @@ type TabDividerProps = {
 }
 
 /** Marks a tab-boundary crossing in the step list — the visible twin of the tab_open/tab_switch
- * marker step the compiler inserts (see compiler/build.py::_insert_tab_markers). Renders once
+ * marker step the compiler inserts (see compiler/start_and_tabs.py::_insert_tab_markers). Renders once
  * per crossing, immediately before the first step recorded on the newly-active tab. */
 export function TabDivider({ tabNumber, url }: TabDividerProps) {
   let host = ''

@@ -93,40 +93,10 @@ export function imageMimeFromKey(key: string): string {
   return 'application/octet-stream'
 }
 
-export function base64DecodedBytes(b64: string): number {
-  try {
-    return atob(b64).length
-  } catch {
-    return 0
-  }
-}
-
-export function formatModifiedAt(value: number) {
-  return new Date(value * 1000).toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
 export function formatBytes(value: number) {
   if (value < 1024) return `${value} B`
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
   return `${(value / (1024 * 1024)).toFixed(1)} MB`
-}
-
-export function relativeTime(unixSeconds: number): string {
-  const diffSec = Math.floor(Date.now() / 1000) - unixSeconds
-  if (diffSec < 60) return 'Just now'
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`
-  if (diffSec < 86_400) return `${Math.floor(diffSec / 3600)}h ago`
-  if (diffSec < 86_400 * 7) return `${Math.floor(diffSec / 86_400)}d ago`
-  return formatModifiedAt(unixSeconds)
-}
-
-export function leafFileName(filename: string): string {
-  return filename.includes('/') ? filename.slice(filename.lastIndexOf('/') + 1) : filename
 }
 
 export function iconForFile(key: string): ComponentType<{ className?: string }> {
@@ -135,14 +105,4 @@ export function iconForFile(key: string): ComponentType<{ className?: string }> 
   if (key.endsWith('.js')) return FileCode2
   if (key.endsWith('.md')) return FileText
   return FileJson
-}
-
-export function labelForFile(filename: string) {
-  const leaf = leafFileName(filename)
-  if (filename.includes('/visuals/')) return 'Visual'
-  if (leaf.endsWith('.ts')) return 'TypeScript'
-  if (leaf.endsWith('.js')) return 'JavaScript'
-  if (leaf.endsWith('.md')) return 'Markdown'
-  if (leaf.endsWith('.json')) return 'JSON'
-  return 'File'
 }

@@ -25,7 +25,8 @@ from __future__ import annotations
 from typing import Any
 
 from handlers.protocol import _CommandError, _event_sink, _safe_id, _skill_response
-from handlers.test_flow import _secret_not_held, last_test_inputs
+from handlers.test_flow import _secret_not_held
+from handlers.autofix_flow import last_test_inputs
 
 
 def _keep_address_keys(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any] | None:
@@ -492,7 +493,8 @@ class CopilotMixin:
             import copy
 
             from conxa_compile.editor.copilot_proposals import apply_table_loop_op, resolve_step_index
-            from conxa_compile.editor.workflow_mutations import click_to_address, restore_archived_step
+            from conxa_compile.editor.parameterize import click_to_address
+            from conxa_compile.editor.workflow_mutations import restore_archived_step
             from conxa_core.storage.json_store import write_skill
 
             snapshot = copy.deepcopy(doc)
@@ -564,14 +566,6 @@ class CopilotMixin:
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         return {"messages": load_last_session(skill_id)}
-
-    def cmd_copilot_save_session(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile.editor.copilot_sessions import save_copilot_session
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        transcript = payload.get("transcript") if isinstance(payload.get("transcript"), list) else []
-        save_copilot_session(skill_id, transcript)
-        return {"ok": True}
 
     def cmd_copilot_verify(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Rebuild + retest a workflow after an accepted copilot proposal, then log the verdict.
@@ -720,7 +714,7 @@ class CopilotMixin:
         (ReviewQuestionsDialog.tsx)."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import apply_for_each_loop_suggestion
+        from conxa_compile.editor.loop_mutations import apply_for_each_loop_suggestion
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         suggestion = payload.get("suggestion")

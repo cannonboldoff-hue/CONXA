@@ -577,7 +577,7 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
   const again = flag("rebuild"); // --rebuild="<workflow name>": Build again instead of recording
   const name = again ? again : runsOnly ? state[reuse || id] || approvedName : `${prefix}-${flag("tag") ? `${flag("tag")}-` : ""}${id} ${title} ${stamp}`;
-  const folder = path.join(os.homedir(), "Downloads");
+  const folder = path.join(os.homedir(), "Downloads", "Conxa", name.replace(/[<>:"/\\|?*]/g, "-").slice(0, 80).trim()); // as computer_runtime.copy_saved_files
   const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => fs.statSync(path.join(folder, f)).isFile()) : []);
   let app, verdict = "PASS", note = "";
   try {

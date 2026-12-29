@@ -6,7 +6,7 @@ import copy
 
 from conxa_compile.compiler.step_anchors import clean_steps
 from conxa_compile.policy.bundle import get_policy_bundle
-from conxa_compile.skill_package_builder_saved_skill import _mark_repeat_click
+from conxa_compile.packaging.skill_package_builder_saved_skill import _mark_repeat_click
 from tests.test_phases import _minimal_click_event
 
 
@@ -58,7 +58,7 @@ def test_a_counted_click_is_packaged_as_repeat_click_and_a_plain_one_is_not():
 
 
 def test_the_step_name_says_how_many_times():
-    from conxa_compile.conversation.clarify import step_name
+    from conxa_compile.conversation.step_naming import step_name
 
     assert step_name({"semantic_description": "Click Add Element", "handler_hints": {"repeat_count": 50}}).endswith("(50 times)")
     assert "times" not in step_name({"semantic_description": "Click Add Element", "handler_hints": {"repeat_count": 1}})

@@ -1,7 +1,7 @@
 # Conxa Cloud Dashboard Redesign — admin dashboard, sidebar, settings pop-up, fixes, access
 
 **Status:** proposal, 2026-12-06. Nothing here is built.
-**Comes from:** `docs/Positioning-Local-First.md` (self-healing is honest and measured, AI fixes go through the admin), `docs/Conxa-Shell-Redesign-Spec.md` (the app's footer, Settings dialog and bell, which the cloud now copies), `docs/PRD.md` (the admin decides; non-technical people first, technical people can go deeper).
+**Comes from:** `docs/archive/design/Positioning-Local-First.md` (self-healing is honest and measured, AI fixes go through the admin), `docs/archive/design/Conxa-Shell-Redesign-Spec.md` (the app's footer, Settings dialog and bell, which the cloud now copies), `docs/PRD.md` (the admin decides; non-technical people first, technical people can go deeper).
 
 This document has two parts, kept apart on purpose.
 
@@ -570,7 +570,7 @@ The tracking events (`tracker.js::reportFields`) already carry codes and counts;
 
 ## B.14 Docs to update when built
 
-Also for the changes in B.17–B.19: `docs/Auth-and-Updater.md` (§1.1 app sign-in), `docs/Security.md` (SG-33 loses its auto-approve clause; new gap for the employee-email gate), `docs/Positioning-Local-First.md` §11 and `docs/PRD.md` mentions of auto-approve and seats (owner edits `PRD.md` only for strategy), and `CLAUDE.md` (the AI-fix line "unless the workflow's `auto_approve_ai_fixes` (default off) is on" and the Questions-and-chat line on `can_build`).
+Also for the changes in B.17–B.19: `docs/Auth-and-Updater.md` (§1.1 app sign-in), `docs/Security.md` (SG-33 loses its auto-approve clause; new gap for the employee-email gate), `docs/archive/design/Positioning-Local-First.md` §11 and `docs/PRD.md` mentions of auto-approve and seats (owner edits `PRD.md` only for strategy), and `CLAUDE.md` (the AI-fix line "unless the workflow's `auto_approve_ai_fixes` (default off) is on" and the Questions-and-chat line on `can_build`).
 
 `docs/UI-UX-Brief.md` (every screen above), `docs/App-Flow.md` (admin flow: fix card, approvals form), `docs/TRD.md` and `docs/Backend-Schema.md` (new endpoints, `failure` block, notice kinds), `docs/Audit-and-Control.md` (new events), `conxa-cloud/frontend/` `PRODUCT.md`/`DESIGN.md` only if the admin app gets its own design notes.
 
@@ -602,7 +602,7 @@ Delete the option, not hide it.
 | Settings → Company, workflow Settings tab | The option is not built (A.4, A.7.3) |
 | Audit | `ai_fix_released` no longer has `approver: "auto"` |
 | `CLAUDE.md` and `docs/Security.md` SG-33 | Drop the clause "unless the workflow's `auto_approve_ai_fixes` (default off) is on" |
-| `docs/Positioning-Local-First.md` §11, `docs/PRD.md` | Remove "or turns on auto-approve for a workflow they trust" (owner approves the doc edits) |
+| `docs/archive/design/Positioning-Local-First.md` §11, `docs/PRD.md` | Remove "or turns on auto-approve for a workflow they trust" (owner approves the doc edits) |
 | Tests | Delete the auto-approve tests; add one that every submitted fix stays waiting |
 
 ## B.19 Computers replace builder seats

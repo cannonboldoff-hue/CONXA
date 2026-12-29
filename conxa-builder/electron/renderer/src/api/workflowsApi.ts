@@ -80,129 +80,7 @@ export type SkillPackReleaseResult = {
   published_at?: number
 }
 
-// A "ready" version has been published (uploaded, immutable, versioned) but
-// not yet Released/Deployed by a Cloud admin — see the publish/release split
-// in docs/TRD.md. Build Studio never branches on this beyond display; Cloud
-// owns Release/Deploy, rollback, deployment, and audit.
-export type ReleaseStatus = 'ready' | 'pending' | 'published'
-
-export type SkillPackVersion = {
-  slug: string
-  skill_slug: string
-  version: string
-  release_notes: string
-  group_id?: string
-  tests_passed?: boolean
-  workspace_id: string
-  owner_user_id?: string
-  published_by?: { user_id: string; email: string | null; name: string | null }
-  published_at: number
-  files_written?: number
-  file_count?: number
-  size_bytes?: number
-  artifact_sha256?: string
-  status?: ReleaseStatus
-  is_latest: boolean
-}
-
-export type SkillPackVersionsResponse = {
-  slug: string
-  skill_slug: string
-  versions: SkillPackVersion[]
-  current_stable: SkillPackVersion | null
-}
-
 // --- Release Center -------------------------------------------------------
-
-export type ReleaseDiffSkillEntry = {
-  status: 'added' | 'removed' | 'changed' | 'unchanged'
-  steps_added: number
-  steps_removed: number
-  steps_modified: number
-  recovery_changed: boolean
-  metadata_changed: boolean
-}
-
-export type ReleaseDiff = {
-  skills_added: string[]
-  skills_removed: string[]
-  steps_added: number
-  steps_removed: number
-  steps_modified: number
-  recovery_changed_skills: string[]
-  metadata_changed_skills: string[]
-  summary: string
-  per_skill: Record<string, ReleaseDiffSkillEntry>
-}
-
-export type ReleasePreview = {
-  slug: string
-  previous_version: string | null
-  proposed_version: string | null
-  version_valid: boolean
-  version_available: boolean
-  artifact_sha256: string
-  artifact_unchanged: boolean
-  diff: ReleaseDiff
-}
-
-export type ReleaseFile = { path: string; sha256: string; size: number }
-
-export type ReleaseDetail = {
-  slug: string
-  release: SkillPackVersion
-  is_stable: boolean
-  files: ReleaseFile[]
-  snapshot_available: boolean
-}
-
-export type ReleaseDiffResponse =
-  | ({ slug: string; available: true; from_version: string | null; to_version: string } & ReleaseDiff)
-  | { slug: string; available: false; reason: string; version: string; from_version?: string }
-
-export type TrackingEvent = {
-  e: string
-  ts: number
-  si?: number
-  l?: number
-  sc?: string
-  fc?: string
-  tier?: string
-  dur?: number
-  tot?: number
-  rec?: number
-  fsi?: number | null
-}
-
-export type TrackingRunSummary = {
-  run_id: string
-  workflow_id: string
-  workflow_ver: string
-  runtime_ver: string
-  uid: string
-  wid: string
-  status: 'ok' | 'fail' | 'running'
-  duration_ms: number
-  total_steps: number
-  recovered_steps: number
-  failed_step_id: number | null
-  failure_code: string | null
-  started_at: number
-  server_ts: number
-}
-
-export type TrackingRunsResponse = { runs: TrackingRunSummary[]; total: number }
-
-export type TrackingRunDetail = {
-  run_id: string
-  company: string
-  workflow_id: string
-  workflow_ver: string
-  runtime_ver: string
-  uid: string
-  wid: string
-  timeline: TrackingEvent[]
-}
 
 export function normalizeWorkflowList(data: unknown): Workflow[] {
   if (Array.isArray(data)) return data as Workflow[]
@@ -341,10 +219,6 @@ export function resolveJsDialog(
   })
 }
 
-export function deleteWorkflow(workflowId: string): Promise<{ deleted: boolean }> {
-  return cmd<{ deleted: boolean }>('delete_workflow', { workflow_id: workflowId })
-}
-
 export function updateWorkflow(
   workflowId: string,
   body: { skill_id?: string | null; status?: string; name?: string; group_id?: string },
@@ -423,39 +297,10 @@ export function publishSkillPack(
   )
 }
 
-export function fetchSkillPackVersions(skillSlug: string): Promise<SkillPackVersionsResponse> {
-  return cmd<SkillPackVersionsResponse>('list_skill_pack_versions', { skill_slug: skillSlug })
-}
-
-/** Dry-run against the exact bytes a Publish would upload — computed cloud-side
- * by the same code path publish itself uses, so nothing shown here can drift
- * from what actually gets recorded on Publish. Scoped to one skill. */
-export function previewRelease(skillSlug: string, version: string): Promise<ReleasePreview> {
-  return cmd<ReleasePreview>('release_preview', { skill_slug: skillSlug, version })
-}
-
-export function fetchReleaseDetail(skillSlug: string, version: string): Promise<ReleaseDetail> {
-  return cmd<ReleaseDetail>('release_detail', { skill_slug: skillSlug, version })
-}
-
-export function fetchReleaseDiff(skillSlug: string, version: string): Promise<ReleaseDiffResponse> {
-  return cmd<ReleaseDiffResponse>('release_diff', { skill_slug: skillSlug, version })
-}
-
 export function getCompiledSkill(
   skillSlug: string,
 ): Promise<{ workspace_id: string; skill_slug: string; files: CompiledSkillFiles }> {
   return cmd('get_compiled_skill', { skill_slug: skillSlug })
-}
-
-// BUILD-26 stage (a4): replaces the former fetchRuns/fetchRun — those read data/runs/*.jsonl,
-// a file nothing in the codebase ever wrote. cmd_get_failure_evidence reads the real thing: the
-// evidence bundle assembled from the runtime's failure capture + the compiled skill document.
-export function fetchFailureEvidence(
-  skillId: string,
-  runId?: string,
-): Promise<{ evidence: Record<string, unknown> }> {
-  return cmd('get_failure_evidence', { skill_id: skillId, run_id: runId })
 }
 
 export function testWorkflow(
@@ -472,11 +317,6 @@ export function testWorkflow(
     }),
   )
 }
-
-export type NameCheck = { available: boolean | null; reason?: 'taken' | 'offline' | 'local_only' }
-/** Is this workflow name free? `available: null` means it could not be checked (offline, or sync is off). */
-export const workflowNameCheck = (name: string, excludeWorkflowId?: string) =>
-  cmd<NameCheck>('workflow_name_check', { name, exclude_workflow_id: excludeWorkflowId })
 
 export type WorkflowVersions = { saved: boolean; tracked: boolean; offline?: boolean; versions: { rev: number; at: number | null }[] }
 /** Whether the latest work of a workflow is saved to the company copy, and its earlier saved revisions (newest first). */

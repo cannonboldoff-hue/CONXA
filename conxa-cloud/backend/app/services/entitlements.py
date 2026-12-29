@@ -59,10 +59,10 @@ def _combined_pool_used(usage: dict[str, Any]) -> int:
 
 logger = logging.getLogger(__name__)
 
-# The capability ladder (see docs/PRD.md §11): each tier is not just bigger
+# The capability ladder (see docs/cost_model.md §2): each tier is not just bigger
 # numbers, it unlocks what a workspace can *do*. There is no limit on how many
 # distinct product slugs a workspace may publish under — that used to be
-# "skill_pack_slots" and was removed 2026-08-08 (see docs/Implementation-Plan.md);
+# "skill_pack_slots" and was removed 2026-08-08 (see docs/archive/design/Implementation-Plan.md);
 # a company slug is just a named group of workflows, not a rationed slot.
 # "human_edit_tokens" is the monthly AI token allowance (chat, workflow edits, repairs). Compile
 # has its own credits; "compile_token_backstop" and "video_seconds" only bound runaway use.
@@ -705,7 +705,7 @@ def ensure_trial_active(principal: Principal) -> None:
     upload — once a free trial has run past its 14 days. Deliberately not
     called from skill sync or telemetry ingest: execution is local and the
     cloud isn't in that path, so an already-installed machine keeps working
-    even after the trial that built it has expired (docs/PRD.md §11)."""
+    even after the trial that built it has expired (docs/cost_model.md §2)."""
     billing = billing_for(principal)
     if trial_expired(billing):
         raise EntitlementError("trial_expired", 402)
@@ -769,7 +769,7 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
             # separately capped; ai_usage_credits is the real gate.
             "running_ai_tokens": _meter(running_ai_used, None),
         },
-        # The capability ladder (docs/PRD.md §11) — what this plan unlocks, not
+        # The capability ladder (docs/cost_model.md §2) — what this plan unlocks, not
         # just how much of it. Consumed by the pricing page and the dashboard nav.
         "capabilities": {
             "ops_tier": limits["ops_tier"],
@@ -974,7 +974,7 @@ def _reconcile_workflow_locks(
     rest, oldest first. Re-run on every read so a plan change — upgrade,
     downgrade, or an admin override — takes effect on its own, without a
     separate downgrade migration step (the Pro→Starter soft-lock story,
-    docs/PRD.md §11)."""
+    docs/cost_model.md §2)."""
     rows = [
         row
         for row in store.list(WORKFLOW_NS, workspace_id)
@@ -1028,7 +1028,7 @@ def record_published_workflow(workspace_id: str, workflow_id: str) -> None:
 
 def ensure_workflow_publishable(principal: Principal, workflow_ids: list[str]) -> None:
     """Publish-time gate: a plan's compile-credit number doubles as the max
-    number of workflows a workspace may keep active at once (docs/PRD.md §11).
+    number of workflows a workspace may keep active at once (docs/cost_model.md §2).
     Republishing an already-active workflow (a new version) is always allowed;
     a locked workflow must wait for an upgrade to free room — there's no
     delete-to-free-a-slot flow yet; a brand-new workflow is blocked once the

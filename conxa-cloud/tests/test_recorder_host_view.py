@@ -11,7 +11,7 @@ import threading
 import pytest
 
 from conxa_compile.recorder import host_view
-from conxa_compile.recorder import session as recorder_session
+from conxa_compile.recorder import session as recorder_session, session_auth, session_probe
 from conxa_compile.recorder.session import RecordingSession
 
 
@@ -277,7 +277,9 @@ def test_sign_in_live_check_runs_in_a_background_panel_tab(control_server, monke
     sess._context = object()
     probe = object()
     monkeypatch.setattr(host_view, "find_page_by_marker", lambda _ctx, marker: probe if marker.endswith("t2") else None)
-    monkeypatch.setattr(recorder_session, "_navigate_and_observe_sync",
+    monkeypatch.setattr(session_auth, "_navigate_and_observe_sync",
+                        lambda page, _ctx, url: {"final_url": url, "cookie_names": ["from-default-session"]})
+    monkeypatch.setattr(session_probe, "_navigate_and_observe_sync",
                         lambda page, _ctx, url: {"final_url": url, "cookie_names": ["from-default-session"]})
     monkeypatch.setattr(host_view, "page_cookies", lambda _ctx, page: [{"name": "sid"}] if page is probe else [])
     obs = sess._embedded_live_observation_sync("https://app.test/login")

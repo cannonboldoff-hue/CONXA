@@ -327,7 +327,7 @@ Same ownership discipline applies: managed marker block (`<!-- >>> conxa >>> …
 | **P0** | Fix G4 — uninstaller removes `${MCP_SERVER}`, not literal `'conxa'` | Live bug, 4-character fix, ships independently of everything else |
 | **P1** | `register-mcp` / `unregister-mcp` subcommands; port the two existing hosts; atomic write + ownership check + CAS + symlink guard; NSIS calls the subcommand | Fixes G1–G3, G5, G8. No new hosts yet — prove the mechanism against the two we already support |
 | **P2** | Registry table + JSON hosts: Cursor, VS Code (incl. per-profile `mcp.json`), Windsurf, Gemini, Cline, Zed (JSONC), Copilot CLI, Factory | The market expansion. Each is a table row once P1 lands |
-| **P3** | `--plan` receipt; per-host status report surfaced in the installer's completion dialog | Auditability — cheap, and it's a `docs/Sales-Blockers.md` item |
+| **P3** | `--plan` receipt; per-host status report surfaced in the installer's completion dialog | Auditability — cheap, and it's a `docs/archive/MDs/Sales-Blockers.md` item |
 | **P4** | Durable context files per host | Turns "registered" into "actually used" |
 | **P5** | TOML/YAML hosts: Codex, Goose, Hermes, Continue, Vibe | Needs new writers; lowest ratio of reach to effort |
 

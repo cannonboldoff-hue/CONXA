@@ -59,7 +59,7 @@ def test_a_get_form_that_sent_a_change_is_left_to_the_model():
 
 
 def test_a_practice_demo_is_not_asked_the_second_question(monkeypatch):
-    from conxa_compile.compiler.build import _is_practice
+    from conxa_compile.compiler.build_review import _is_practice
     from conxa_compile.practice import replay
 
     monkeypatch.delenv("CONXA_PRACTICE_CAPTURE", raising=False)
@@ -74,7 +74,7 @@ def test_a_practice_demo_test_run_reports_nothing(tmp_path, monkeypatch):
     import json
 
     from conxa_compile.practice import replay
-    from handlers.workflows import _no_demo_tracking
+    from handlers.test_run import _no_demo_tracking
 
     pack = tmp_path / "pack.json"
     pack.write_text(json.dumps({"tracking": {"enabled": True, "tracking_url": "u"}}))

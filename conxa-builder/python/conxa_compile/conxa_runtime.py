@@ -260,7 +260,8 @@ def stage_runtime_payload(
             f"keytar.node not found in {runtime_dir}. "
             "Run dependency bootstrap first."
         )
-    shutil.copy2(keytar, dest / "keytar.node")
+    if not _same_copy(keytar, dest / "keytar.node"):   # the scheduler may have it loaded, and Windows then refuses the copy
+        shutil.copy2(keytar, dest / "keytar.node")
     _info("keytar.node staged")
 
     # ── app layer ─────────────────────────────────────────────────────────────

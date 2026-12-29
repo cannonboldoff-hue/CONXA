@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
 
 def _saved_skill_with_step(step: dict) -> dict:

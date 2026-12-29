@@ -6,7 +6,7 @@ earlier release, and read deployment/audit state for a slug.
 Nothing here writes a skill-pack artifact — that's exclusively publish_routes.
 This module only ever reads immutable release snapshots, or (for rollback)
 moves the channel pointer and refreshes the same mutable mirror publish
-refreshes. See docs/Implementation-Plan.md §3.4 and the release-system plan.
+refreshes. See docs/archive/design/Implementation-Plan.md §3.4 and the release-system plan.
 """
 
 from __future__ import annotations

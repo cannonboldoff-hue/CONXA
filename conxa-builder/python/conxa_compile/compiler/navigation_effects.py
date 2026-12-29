@@ -8,7 +8,7 @@ into the action that caused it:
 
   * the synthetic `manual_navigate` event is dropped (nothing to `goto`); and
   * the destination survives only as the causing action's post-condition
-    (`post_condition.url_delta`), which build.py::_build_assertions turns into an ADVISORY
+    (`post_condition.url_delta`), which build_checks.py::_build_assertions turns into an ADVISORY
     `url_pattern` assertion built by `generalize_url_pattern` — ids/tokens/query stripped.
 
 A `manual_navigate` the user really performed (retyped the address bar, bookmark) is untouched, as

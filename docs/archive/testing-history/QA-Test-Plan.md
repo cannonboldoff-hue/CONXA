@@ -2,7 +2,7 @@
 
 Companion to `QA-Tester-Prompt.md`. The rules, payment and email limits, log format and pilot gate live in that prompt, not here. If this file and the prompt disagree, the prompt wins.
 
-Written from `docs/Positioning-Local-First.md` (2026-12-06). What this plan proves, in that document's words: Conxa is one app; a person teaches it a browser task by doing it once; running uses no AI, happens on the employee's computer and keeps the company's data there; when Conxa is unsure it asks, and when nobody is watching it stops safely; the admin chooses whose AI is used; it is light enough to share an ordinary laptop.
+Written from `docs/archive/design/Positioning-Local-First.md` (2026-12-06). What this plan proves, in that document's words: Conxa is one app; a person teaches it a browser task by doing it once; running uses no AI, happens on the employee's computer and keeps the company's data there; when Conxa is unsure it asks, and when nobody is watching it stops safely; the admin chooses whose AI is used; it is light enough to share an ordinary laptop.
 
 How to use: read one section at a time, right before you start it. Re-read the section you are on after any context summary. Do the sections in order; screenshot every failure.
 

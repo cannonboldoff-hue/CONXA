@@ -40,8 +40,6 @@ export type RunAnswer = { step_index: number; choice: string; fills?: Record<str
 export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer, logId?: string, auto?: boolean) =>
   cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean; picture?: string }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId, auto })
 
-/** Event `{phase:'run_log', log_id, line}`: one plain line per step. Event `{phase:'run_detail', log_id, entry}`: step codes only. */
-export type PlainLogLine = { step: number; text: string; state: 'running' | 'done' | 'failed' | 'needs_you'; ts: number }
 export const stopMyWorkflow = (logId: string) => cmd<{ stopped: boolean }>('my_workflow_stop', { log_id: logId })
 
 export const pauseSchedule = (id: string, enabled: boolean) => cmd<{ enabled: boolean }>('my_schedule_pause', { id, enabled })
@@ -75,8 +73,6 @@ export const openGuide = (g: { kind: 'schedule' | 'list'; workspace_id?: string;
 /** The person's answers so far, kept on the conversation's card on this computer. */
 export const saveGuide = (g: { chat_id: string; card_id: string; state: 'open' | 'running' | 'done' | 'closed'; answers: object; workflow?: { workspace_id: string; skill: string }; result?: string }) =>
   cmd<{ item: ThreadItem | null }>('run_guide_save', g)
-export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')
-
 /** A proposal: running waits for the person's button, or their "auto approve" switch. */
 export const runChat = (message: string, chatId?: string, files?: string[]) =>
   cmd<{ reply: ChatReply; goes_to: string; item_id?: string | null }>('run_chat', { message, chat_id: chatId, files })

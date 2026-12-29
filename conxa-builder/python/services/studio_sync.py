@@ -142,8 +142,9 @@ def _private_files() -> dict[str, bytes]:
     return files
 
 
-def local_bundles(user_id: str) -> dict[str, dict[str, Any]]:
-    """``{bundle_id: {"group_id", "files": {path: bytes}}}`` for everything that may travel."""
+def local_bundles(user_id: str, only: str = "") -> dict[str, dict[str, Any]]:
+    """``{bundle_id: {"group_id", "files": {path: bytes}}}`` for everything that may travel. ``only``, one bundle id,
+    reads just that one's files."""
     from conxa_compile.practice import replay
     from conxa_core.storage.group_store import DEFAULT_GROUP_NAME, list_groups
     from conxa_core.storage.workflow_store import list_workflows
@@ -153,14 +154,18 @@ def local_bundles(user_id: str) -> dict[str, dict[str, Any]]:
     for group in list_groups():
         if group.name == DEFAULT_GROUP_NAME or group.cloud_status == "deleted":
             continue
+        if only and only != f"group:{group.id}":
+            continue
         out[f"group:{group.id}"] = {"group_id": group.id, "files": _group_files(group)}
     for workflow in list_workflows():
+        if only and only != f"workflow:{workflow.id}":
+            continue
         if replay.model_blocked(workflow):
             continue  # a practice demo never leaves the computer
         out[f"workflow:{workflow.id}"] = {
             "group_id": attribution.cloud_group_id(workflow.group_id), "files": _workflow_files(workflow),
         }
-    private = _private_files()
+    private = _private_files() if not only or only.startswith("private:") else {}
     if private and user_id:
         safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in user_id)[:128]
         out[f"private:{safe}"] = {"group_id": "", "files": private}
@@ -308,9 +313,11 @@ class StudioSync:
             return {}
 
     def _save_state(self, state: dict[str, Any]) -> None:
+        from conxa_compile.conversation.clarify_store import _when_free
+
         tmp = _sync_dir() / "state.json.tmp"
         tmp.write_text(json.dumps(state), encoding="utf-8")
-        tmp.replace(_sync_dir() / "state.json")
+        _when_free(lambda: tmp.replace(_sync_dir() / "state.json"))   # the screen reads this file while a sync runs
 
     def conflicts(self) -> list[dict[str, Any]]:
         root = _sync_dir() / "conflicts"
@@ -442,6 +449,7 @@ class StudioSync:
         for index, bundle_id in enumerate(ids):
             if progress:
                 progress(index, len(ids), bundle_id.split(":")[0])
+            was = state.get(bundle_id)
             try:
                 self._one(bundle_id, remote.get(bundle_id), local.get(bundle_id), state, result)
             except Exception as exc:  # noqa: BLE001 — one bad bundle never stops the rest
@@ -454,7 +462,8 @@ class StudioSync:
                 result["failed"].append({"bundle_id": bundle_id, "error": code})
                 if code == "name_taken":  # the person must rename one; plain sync can't fix it
                     result.setdefault("name_clash", []).append(bundle_id)
-            self._save_state(state)  # after every bundle, so a cut-off sync carries on from here
+            if state.get(bundle_id) != was:   # after every change, so a cut-off sync carries on from here
+                self._save_state(state)
         if progress:
             progress(len(ids), len(ids), "done")
         if not result["failed"]:
@@ -515,7 +524,7 @@ class StudioSync:
                 self._set_aside(bundle_id, mine["files"], differs)
         apply_bundle(bundle_id, files)
         result["downloaded"] += 1
-        after = local_bundles(self.user_id).get(bundle_id)
+        after = local_bundles(self.user_id, bundle_id).get(bundle_id)
         after_files = after["files"] if after else files
         state[bundle_id] = {"rev": rev, "local": {p: _sha(r) for p, r in after_files.items()}}
         if merged_only and after and after_files.get(THREAD) != files.get(THREAD):

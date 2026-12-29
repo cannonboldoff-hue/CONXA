@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.conversation import clarify, clarify_store
+from conxa_compile.conversation import answering, clarify, clarify_store, typed_answers
 from conxa_compile.conversation.lifecycle import lifecycle_for_workflow
 from conxa_core.storage.json_store import read_skill
 from conxa_core.storage.workflow_store import get_workflow
@@ -106,7 +106,7 @@ def test_reopening_the_card_brings_back_every_row_and_the_workflow_as_it_was(env
 ])
 def test_typed_answers_are_read_only_when_plain(text, ticked):
     members = [{"id": i, "kind": "confirm", "step_name": n, "title": n, "choices": []} for i, n in (("a", "Send"), ("b", "Pay"), ("c", "Remove"))]
-    assert clarify.rows_from_words(members, text) == ticked
+    assert typed_answers.rows_from_words(members, text) == ticked
 
 
 def test_typing_in_chat_reaches_the_same_result_as_the_card(env):  # noqa: F811
@@ -146,8 +146,8 @@ def test_the_model_may_only_doubt_a_click_and_the_person_decides():
     raw = {**step.model_dump(), "intent": "see_offer"}
     doc = {"skills": [{"id": "s", "steps": [raw]}]}
     (q,) = [q for q in clarify.generate_questions(doc) if q["kind"] == "popup"]
-    assert clarify.plan_answer(q, {"choice": "dismiss"}, doc)[0][0]["may_be_missing"] is True
-    assert clarify.plan_answer(q, {"choice": "every"}, doc)[0][0]["may_be_missing"] is False
+    assert answering.plan_answer(q, {"choice": "dismiss"}, doc)[0][0]["may_be_missing"] is True
+    assert answering.plan_answer(q, {"choice": "every"}, doc)[0][0]["may_be_missing"] is False
     raw["consequence"] = "irreversible"      # never left out by itself, so never asked
     assert [q for q in clarify.generate_questions(doc) if q["kind"] == "popup"] == []
 
@@ -159,13 +159,13 @@ def test_once_typed_in_any_way_means_just_once(every_id):
     choices = [{"id": i, "label": n} for i, n in (("drop", "Just once"), ("dismiss", "Sometimes"), (every_id, "Every time"))]
     q = {"id": "p1", "kind": "popup", "title": "How often?", "choices": choices}
     for text, choice in (("once", "drop"), ("Just once.", "drop"), ("only once", "drop"), ("one time", "drop"), ("sometimes", "dismiss"), ("every time", every_id), ("always", every_id)):
-        assert clarify.answer_from_words(q, text)[0] == {"choice": choice}, text
+        assert typed_answers.answer_from_words(q, text)[0] == {"choice": choice}, text
         assert map_free_text_to_choice(q, text) == choice
-        assert clarify.rows_from_words([q, {**q, "id": "p2"}], f"all {text}") == [f"p1={choice}", f"p2={choice}"], text
+        assert typed_answers.rows_from_words([q, {**q, "id": "p2"}], f"all {text}") == [f"p1={choice}", f"p2={choice}"], text
 
 
 def test_a_name_inside_another_name_ticks_only_its_own_row():
     members = [{"id": i, "kind": "confirm", "step_name": n, "title": n, "choices": []} for i, n in (("a", "Send"), ("b", "Send invoice"), ("c", "Pay"))]
-    assert clarify.rows_from_words(members, "only Send invoice") == ["b"]
-    assert clarify.rows_from_words(members, "all except Send invoice") == ["a", "c"]
-    assert clarify.rows_from_words(members, "only Send") == ["a"]
+    assert typed_answers.rows_from_words(members, "only Send invoice") == ["b"]
+    assert typed_answers.rows_from_words(members, "all except Send invoice") == ["a", "c"]
+    assert typed_answers.rows_from_words(members, "only Send") == ["a"]

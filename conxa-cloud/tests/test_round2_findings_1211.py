@@ -1,4 +1,4 @@
-"""Fixes from the round-2 retest (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md)."""
+"""Fixes from the round-2 retest (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11.md)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def test_busy_message_names_an_open_sign_in():
 
 # BUG-19: a value read from a table cell is named for its column, and a menu's whole text never names a value
 def test_a_cell_is_named_for_its_column_and_not_for_page_menus():
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     ev = {"extras": {"column_header": "Email"}, "anchors": [{"element": "Source code"}]}
     assert _extract_label(ev, {"inner_text": "fbach@yahoo.com"}) == "Email"
@@ -36,9 +36,10 @@ def _list_item_doc():
 
 
 def test_a_list_item_read_can_be_widened_to_the_whole_list():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import widen_read_to_rows
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
+    from conxa_compile.editor.proof_mutations import widen_read_to_rows
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     doc = _list_item_doc()
     question = next(q for q in generate_questions(doc) if q["kind"] == "output")
@@ -60,7 +61,7 @@ def test_a_list_item_read_can_be_widened_to_the_whole_list():
 
 # BUG-15: an approved workflow the admin's side never received is not "waiting for release"
 def test_an_approved_workflow_the_admin_never_received_says_so(tmp_path, monkeypatch):
-    from conxa_compile import release_state
+    from conxa_compile.packaging import release_state
     from conxa_compile.conversation.lifecycle import derive_lifecycle
     from conxa_core.config import settings
 
@@ -82,7 +83,7 @@ def test_an_approved_workflow_the_admin_never_received_says_so(tmp_path, monkeyp
 
 # BUG-22: a workflow's exact name is found by code when the model gave no usable answer
 def test_an_exact_workflow_name_is_matched_by_code():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     flows = [{"name": "Search repos and read top names"}, {"name": "Search repos"}, {"name": "Create repository with README"}]
     assert run_chat.match_name("Run Search repos and read top names", flows) == 0
@@ -142,8 +143,9 @@ def test_a_table_cell_read_is_bound_to_its_row_by_another_cell_not_by_itself():
 
 
 def test_the_row_question_turns_the_rows_name_into_an_input_on_the_persons_answer():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import parameterize_literal
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
+    from conxa_compile.editor.parameterize import parameterize_literal
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "email", "semantic_description": "Email",
             "extract": {"source": "text", "column": "Email"},

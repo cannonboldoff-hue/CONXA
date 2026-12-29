@@ -75,7 +75,7 @@ def main() -> int:
 
     from conxa_compile.compiler.build import compile_skill_package
     from conxa_compile.compiler.upload_binding import filter_runtime_only_inputs
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
     from conxa_compile.pipeline.run import pipeline_drops, run_pipeline
     from conxa_core.storage.session_events import read_session_events, session_events_path
     from handlers.compile import CompileMixin

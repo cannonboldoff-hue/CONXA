@@ -7,9 +7,9 @@ from conxa_core.models.skill_spec import EntityBinding, SkillStep
 
 from conxa_compile.compiler.effects import has_real_proof
 from conxa_compile.compiler.step_key import step_keys
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import answering, clarify, workflow_summary
 from conxa_compile.conversation import timeline_understanding as TU
-from conxa_compile.editor.workflow_mutations import retire_effect
+from conxa_compile.editor.proof_mutations import retire_effect
 
 from tests.test_timeline_understanding import MERGED, raw_answer
 
@@ -96,12 +96,12 @@ def test_only_the_persons_untick_plans_retiring_a_completion_check():
     q = next(q for q in clarify.generate_questions(doc, limit=None) if q["kind"] == "done_when")
     key = step_keys(doc["skills"][0]["steps"])[0]
     assert f"effect:{key}" in [c["id"] for c in q["choices"]]
-    ops, _ = clarify.plan_answer(q, {"selected": []}, doc)
+    ops, _ = answering.plan_answer(q, {"selected": []}, doc)
     assert {"op": "retire_effect", "step_key": key} in ops
-    ops, _ = clarify.plan_answer(q, {"selected": [f"effect:{key}"]}, doc)
+    ops, _ = answering.plan_answer(q, {"selected": [f"effect:{key}"]}, doc)
     assert not [o for o in ops if o["op"] == "retire_effect"]
     # a default the harness assumed (nobody unticked anything) retires nothing
-    ops, _ = clarify.plan_answer(q, {"selected": [], "assume": True}, doc)
+    ops, _ = answering.plan_answer(q, {"selected": [], "assume": True}, doc)
     assert not [o for o in ops if o["op"] == "retire_effect"]
 
 
@@ -112,7 +112,7 @@ def test_a_retired_check_no_longer_proves_the_step_nor_is_listed_and_a_veto_is_k
     assert (checks["c1"]["calibrated"], checks["c1"]["calibration_basis"], checks["c1"]["confirmed"]) == (False, ["author_unticked"], False)
     assert "calibrated" not in checks["v1"]                         # a failure signal still counts
     assert not has_real_proof(step["validation"]["effect"])
-    assert clarify.step_checks(step) == []
+    assert workflow_summary.step_checks(step) == []
     # the question asked again offers nothing to agree to for that step
     assert not [q for q in clarify.generate_questions(doc, limit=None) if q["kind"] == "done_when"]
 
@@ -132,10 +132,10 @@ def test_a_value_read_from_a_place_in_a_list_asks_always_that_place_and_only_yes
     assert q["title"].endswith("always read the first result?") and q["position"] == 1
     assert [c["id"] for c in q["choices"]] == ["yes", "no"]
     key = step_keys(_place_doc()["skills"][0]["steps"])[0]
-    ops, receipt = clarify.plan_answer(q, {"choice": "yes"}, _place_doc())
+    ops, receipt = answering.plan_answer(q, {"choice": "yes"}, _place_doc())
     assert ops == [{"op": "patch", "step_key": key, "patch": {"entity_binding": {"confirmed": True}}}]
     assert receipt == "Always reads the first result"
-    assert clarify.plan_answer(q, {"choice": "no"}, _place_doc()) == ([], "Finds it the way it was recorded")
+    assert answering.plan_answer(q, {"choice": "no"}, _place_doc()) == ([], "Finds it the way it was recorded")
     # the wording follows the recorded place; a confirmed one is not asked again
     third = next(q for q in clarify.generate_questions(_place_doc(3), limit=None) if q["kind"] == "pick_match")
     assert third["title"].endswith("always read the third result?")
@@ -151,7 +151,7 @@ def test_build_117_the_yes_answer_passes_the_patch_gate_and_chat_may_send_only_t
 
     step = _place_doc()["skills"][0]["steps"][0]
     q = next(q for q in clarify.generate_questions(_place_doc(), limit=None) if q["kind"] == "pick_match")
-    (op,), _ = clarify.plan_answer(q, {"choice": "yes"}, _place_doc())
+    (op,), _ = answering.plan_answer(q, {"choice": "yes"}, _place_doc())
     validate_editor_patch(step, op["patch"], {})          # was refused: "Only the target, the value's name and ..."
     # Chat can say "yes, always the first one" too (BUILD-117 (2) residue): the same flag, and only the flag.
     assert chat_may_write("extract", op["patch"])
@@ -171,7 +171,7 @@ def test_build_117_the_yes_answer_passes_the_patch_gate_and_chat_may_send_only_t
 
 
 def test_a_place_binding_is_shipped_to_the_runtime():
-    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
     out = _copy_saved_common(_place_doc()["skills"][0]["steps"][0], {})
     assert out["entity_binding"]["position"] == 1

@@ -76,7 +76,9 @@ def _backend(monkeypatch, cfg, mine):
 
     me = app_backend.Backend.__new__(app_backend.Backend)
     me._ai_jobs, me._ai_jobs_lock = {}, __import__("threading").Lock()
-    monkeypatch.setattr(app_backend, "_AI_JOB_REPORT_S", 3600)
+    from handlers import ai_calls
+
+    monkeypatch.setattr(ai_calls, "_AI_JOB_REPORT_S", 3600)
     monkeypatch.setattr(me, "_computer_cfg", lambda job: cfg)
     monkeypatch.setattr(me, "_local_ai", lambda: mine)
     return me

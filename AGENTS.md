@@ -41,21 +41,20 @@ Never write "100% reliable" or "fixes itself every time" in product text; state 
 
 ## Documentation — Read First
 
-The `docs/` folder is the source of truth. Before non-trivial changes, read the relevant doc rather than inferring from code alone.
+The `docs/` folder is the source of truth; [`docs/README.md`](docs/README.md) is its map and holds the rules for writing there. Before non-trivial changes, read the relevant doc rather than inferring from code alone.
 
 | Doc | Read it when… |
 |---|---|
-| [`docs/PRD.md`](docs/PRD.md) | Understanding what Conxa is, who pays, positioning, owner decisions and open questions (§16). Plain-language v4. **Do not edit for individual features.** Technical version: [`docs/archive/PRD-2026-12-06-v3.1.md`](docs/archive/PRD-2026-12-06-v3.1.md). |
-| [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md) | Understanding the local-first direction: each section's owner decision, then suggestions on how to build it. |
-| [`docs/TRD.md`](docs/TRD.md) | Touching the recorder, compiler, runtime, auth, API surface or recovery cascade. Authoritative architecture. |
+| [`docs/PRD.md`](docs/PRD.md) | Understanding what Conxa is, who pays, positioning, owner decisions and open questions (§16). Plain-language v4. **Do not edit for individual features.**  |
+| [`docs/TRD.md`](docs/TRD.md) | Touching the recorder, compiler, runtime, auth, API surface or recovery cascade. Index; one file per section in `docs/trd/`. |
 | [`docs/App-Flow.md`](docs/App-Flow.md) | Changing a user flow end to end. |
-| [`docs/Backend-Schema.md`](docs/Backend-Schema.md) | Changing data models, API endpoints, KV namespaces or telemetry events. |
+| [`docs/Backend-Schema.md`](docs/Backend-Schema.md) | Changing data models, API endpoints, KV namespaces or telemetry events. Index; one file per section in `docs/schema/`. |
 | [`docs/UI-UX-Brief.md`](docs/UI-UX-Brief.md) | Changing any screen. Also read that app's `PRODUCT.md` + `DESIGN.md` (`conxa-cloud/frontend/`, `conxa-builder/electron/renderer/`). |
 | [`docs/Security.md`](docs/Security.md) | Touching auth, roles, billing or any security-sensitive surface. Gap tracker (SG-01…). |
 | [`docs/Audit-and-Control.md`](docs/Audit-and-Control.md) | Touching admin control or the audit trail. |
 | [`docs/Auth-and-Updater.md`](docs/Auth-and-Updater.md) | Touching sign-in or either auto-updater. |
 | [`docs/cost_model.md`](docs/cost_model.md) | Making decisions that affect LLM usage or pricing. |
-| [`docs/Implementation-Plan.md`](docs/Implementation-Plan.md) | Starting an engineering task from the roadmap. |
+| [`docs/testing/`](docs/testing/README.md) | Running the pilot gate, logging a pilot bug, replay scripts. |
 | [`SHIP-GUIDE.md`](SHIP-GUIDE.md) | Shipping a release. |
 | [`TODO.md`](TODO.md) / [`Done.md`](Done.md) | The backlog / completed items. |
 | [`docs/archive/`](docs/archive/) | History only. Popup and understanding-first designs live in `docs/archive/MDs/`. Read `docs/archive/MDs/refactors/PHASE_4_REFACTOR_REPORT.md` before trying to split `config.py` again. |
@@ -212,7 +211,7 @@ Non-negotiable. The full, current list is **`CLAUDE.md` → Key invariants**; re
 
 ## Maintaining the Docs
 
-After significant changes, update the matching doc: architecture, auth or recovery → `TRD.md`; endpoints or data models → `TRD.md` + `Backend-Schema.md`; user flows → `App-Flow.md`; screens → `UI-UX-Brief.md`. Bug fixes, refactors, config and test changes need no doc update.
+After significant changes, update the matching doc: architecture, auth or recovery → `docs/trd/`; endpoints or data models → `docs/trd/03-cloud.md` + `docs/schema/`; user flows → `App-Flow.md`; screens → `UI-UX-Brief.md`. Bug fixes, refactors, config and test changes need no doc update.
 
 **PRD.md** changes only for company-level strategy shifts (new market, business model, distribution, core value proposition), never for features, fixes or shipped phases.
 

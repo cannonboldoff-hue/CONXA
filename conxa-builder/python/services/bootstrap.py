@@ -172,28 +172,6 @@ def load_manifest_cache(cloud_api: str, *, force: bool = False) -> dict[str, Any
 
 # ── Update detection ──────────────────────────────────────────────────────────
 
-def check_for_updates(cloud_api: str, *, force: bool = False) -> list[dict[str, Any]]:
-    """Return a list of deps that have a newer version available in the manifest.
-
-    Each entry: {"dep": str, "installed": str|None, "available": str}
-    Deps with ``managed_by`` (e.g. chromium managed by Playwright) are skipped.
-    """
-    manifest = load_manifest_cache(cloud_api, force=force)
-    installed = load_installed()
-    outdated: list[dict[str, Any]] = []
-    for dep_name, dep_spec in _host_deps(manifest).items():
-        if dep_spec.get("managed_by"):
-            continue
-        avail_ver = dep_spec.get("version")
-        if not avail_ver:
-            continue
-        inst_ver = installed.get(dep_name, {}).get("version")
-        version_dir = _deps_dir() / dep_name / avail_ver
-        if inst_ver != avail_ver or not version_dir.is_dir():
-            outdated.append({"dep": dep_name, "installed": inst_ver, "available": avail_ver})
-    return outdated
-
-
 # ── Generic atomic installer ──────────────────────────────────────────────────
 
 def _configure_dep_env(dep_name: str, version_dir: Path) -> None:

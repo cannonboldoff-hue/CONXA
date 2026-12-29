@@ -9,13 +9,12 @@ selector/vision-anchor choices.
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
 from conxa_compile.compiler.action_semantics import action_name, is_editable_target, looks_like_submit
 from conxa_compile.compiler.navigation_effects import _timestamp
 from conxa_compile.compiler.selector_filters import is_dynamic_id, selector_passes_filters
-from conxa_compile.compiler.selector_score import ordered_selector_strings, rank_labeled_selector_candidates
+from conxa_compile.compiler.selector_score import rank_labeled_selector_candidates
 from conxa_compile.editor.action_registry import MARKER_ACTIONS
 from conxa_compile.policy.bundle import get_policy_bundle
 
@@ -149,15 +148,6 @@ def semantic_context_anchor_candidates(
             _add(sx[:max_len], "near")
 
     return out
-
-
-def semantic_anchor_phrase_kept(element: str, policy: dict[str, Any] | None = None) -> bool:
-    """True when element is an allowlisted unlisted semantic phrase (for recovery / policy filters)."""
-    pol = policy or get_policy_bundle().data
-    sem_cfg = _semantic_anchor_config(pol)
-    if not bool(sem_cfg.get("allow_unlisted_phrases", True)):
-        return False
-    return _phrase_is_discriminative(str(element or ""), sem_cfg, _generic_anchors(pol))
 
 
 def _frame_signature(step: Step) -> str:
@@ -621,21 +611,6 @@ def fix_step_order(steps: list[Step], policy: dict[str, Any] | None = None) -> l
     return sanitize_steps_preserving_order(steps, policy)
 
 
-def rank_selectors(selectors: dict[str, Any], policy: dict[str, Any] | None = None) -> list[str]:
-    pol = policy or get_policy_bundle().data
-    return ordered_selector_strings(
-        {
-            "aria": selectors.get("aria"),
-            "name": selectors.get("name"),
-            "text_based": selectors.get("text_based"),
-            "role": selectors.get("role"),
-            "css": selectors.get("css"),
-            "xpath": selectors.get("xpath"),
-        },
-        pol,
-    )
-
-
 def generate_stable_selector(element: dict[str, Any], policy: dict[str, Any] | None = None) -> dict[str, Any]:
     """Build stable selector set: policy-scored candidates (not a fixed name-before-css order)."""
     pol = policy or get_policy_bundle().data
@@ -687,137 +662,10 @@ def generate_stable_selector(element: dict[str, Any], policy: dict[str, Any] | N
     }
 
 
-def _vision_anchor_config(policy: dict[str, Any] | None) -> dict[str, Any]:
-    pol = policy or get_policy_bundle().data
-    sec = pol.get("anchors") if isinstance(pol.get("anchors"), dict) else {}
-    raw = sec.get("vision")
-    return raw if isinstance(raw, dict) else {}
-
-
 _REL_ALLOWED_VISION_SECONDARY = frozenset({"inside", "above", "below", "near"})
 
 
-def finalize_vision_anchors(
-    primary_phrase: str,
-    secondary_raw: list[dict[str, Any]] | None,
-    policy: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
-    """Post-process Vision LLM output only: sanitize, dedupe, cap count. No DOM imports."""
-    pol = policy or get_policy_bundle().data
-    cfg = _vision_anchor_config(pol)
-    max_total = max(1, min(8, int(cfg.get("max_total_anchors", 4))))
-    max_len = int(cfg.get("max_phrase_len", 96))
-    min_chars = max(1, int(cfg.get("min_primary_chars", 4)))
-    generic_extra = [str(x).strip().lower() for x in (cfg.get("cleanup_generic_terms") or []) if str(x).strip()]
-    generic = _generic_anchors(pol) | set(generic_extra)
-
-    def _scrub_phrase(text: str) -> str:
-        t = " ".join(str(text).lower().split()).strip()[:max_len]
-        if not t:
-            return ""
-        parts = []
-        for w in t.replace(":", " ").split():
-            wl = w.strip().lower()
-            if wl in generic or not wl:
-                continue
-            parts.append(wl)
-        return " ".join(parts).strip()[:max_len]
-
-    primary = _scrub_phrase(primary_phrase)
-    if len(primary) < min_chars:
-        return []
-
-    out: list[dict[str, Any]] = [{"element": primary, "relation": "target"}]
-    seen: set[tuple[str, str]] = {(primary, "target")}
-
-    for raw in secondary_raw or []:
-        if not isinstance(raw, dict):
-            continue
-        if len(out) >= max_total:
-            break
-        el = _scrub_phrase(str(raw.get("element") or ""))
-        rel = str(raw.get("relation") or "near").strip().lower()
-        if rel not in _REL_ALLOWED_VISION_SECONDARY:
-            rel = "near"
-        if not el or len(el) < min_chars:
-            continue
-        if el == primary:
-            continue
-        key = (el, rel)
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append({"element": el, "relation": rel})
-
-    return out[:max_total]
-
-
 _KNOWN_FRAME_LABELS = ("before_far", "before_near", "at", "after_near", "after_far")
-
-
-def finalize_vision_frameset(
-    chosen_frame: str | None,
-    anchor_sentence: str | None,
-    policy: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Post-process anchor_vision_frameset LLM output: validate chosen_frame,
-    scrub/cap the sentence, and derive short keyword phrases from it for
-    consumers that need short strings (recovery.json's short-anchor list).
-    No DOM imports — pure string processing.
-    """
-    pol = policy or get_policy_bundle().data
-    cfg = _vision_anchor_config(pol)
-    max_sentence_len = int(cfg.get("max_sentence_len", 220))
-    min_chars = max(1, int(cfg.get("min_primary_chars", 4)))
-
-    frame = str(chosen_frame or "").strip()
-    if frame not in _KNOWN_FRAME_LABELS:
-        frame = "before_near"  # safe default: the deterministic pre-action frame
-
-    sentence = " ".join(str(anchor_sentence or "").split()).strip()[:max_sentence_len]
-    if len(sentence) < min_chars:
-        return {"chosen_frame": frame, "anchor_sentence": "", "anchor_phrases": []}
-
-    return {"chosen_frame": frame, "anchor_sentence": sentence, "anchor_phrases": _extract_short_phrases(sentence, cfg, pol)}
-
-
-def _extract_short_phrases(sentence: str, cfg: dict[str, Any], policy: dict[str, Any]) -> list[str]:
-    """Deterministic phrase extraction: split the sentence on stopwords/punctuation,
-    keep the surviving word-runs (up to 4 words) as short candidate anchors. Reuses
-    finalize_vision_anchors's generic-term vocabulary so the two paths never drift
-    on what counts as "generic"."""
-    max_total = max(1, min(8, int(cfg.get("max_total_anchors", 4))))
-    max_len = int(cfg.get("max_phrase_len", 96))
-    generic_extra = [str(x).strip().lower() for x in (cfg.get("cleanup_generic_terms") or []) if str(x).strip()]
-    generic = _generic_anchors(policy) | set(generic_extra) | _default_phrase_stopwords()
-
-    words = re.findall(r"[a-z0-9][a-z0-9'-]*", sentence.lower())
-    runs: list[list[str]] = []
-    current: list[str] = []
-    for w in words:
-        if w in generic or len(w) < 2:
-            if current:
-                runs.append(current)
-                current = []
-            continue
-        current.append(w)
-        if len(current) == 4:  # cap run length so phrases stay short/discriminative
-            runs.append(current)
-            current = []
-    if current:
-        runs.append(current)
-
-    seen: set[str] = set()
-    out: list[str] = []
-    for run in runs:
-        phrase = " ".join(run)[:max_len].strip()
-        if not phrase or phrase in seen:
-            continue
-        seen.add(phrase)
-        out.append(phrase)
-        if len(out) >= max_total:
-            break
-    return out
 
 
 def clean_anchors(

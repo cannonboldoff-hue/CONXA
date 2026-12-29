@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 
 
 def _entry(**extra):

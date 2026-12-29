@@ -42,7 +42,7 @@ def test_no_timeline_or_a_broken_one_is_a_no_op(tmp_path):
 
 
 def test_recovery_json_carries_the_words_and_skips_empty_contexts(tmp_path):
-    from conxa_compile.skill_package_builder import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder import _build_workflow_from_saved_skill
 
     ctx = {"visible_target": "Download PDF button", "screen_before": "", "screen_after": "Download bar shows the PDF", "purpose": ""}
     saved_skill = {

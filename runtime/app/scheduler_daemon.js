@@ -11,7 +11,7 @@
  * A bug here can degrade scheduling but never breaks chat-driven execution.
  *
  * Schedules live in <CONXA_DATA_DIR>/scheduler/ (scheduler_store.js). The cloud
- * holds neither schedules nor work items — Horizon-2 doctrine, docs/PRD.md §14.5.
+ * holds neither schedules nor work items — Horizon-2 doctrine, docs/TRD.md §4.8.
  *
  * Missed-run policy ("catch-up within grace"): a slot is fired if it is at most
  * catchup_grace_minutes old when the daemon sees it; older missed slots are marked

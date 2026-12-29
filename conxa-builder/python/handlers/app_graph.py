@@ -10,12 +10,6 @@ from typing import Any
 
 
 class AppGraphMixin:
-    def cmd_rebuild_app_graphs(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Backfill: recompute every app map from the workflows already compiled on this machine."""
-        from conxa_compile.app_graph import rebuild_all  # noqa: PLC0415
-
-        return {"rebuilt": rebuild_all()}
-
     def cmd_list_app_graphs(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The apps Studio has a map for. All workspaces on this machine unless one is named."""
         from conxa_core.storage import app_graph_store  # noqa: PLC0415

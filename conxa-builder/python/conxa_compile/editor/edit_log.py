@@ -22,6 +22,7 @@ from typing import Any
 from conxa_core.config import settings
 
 from conxa_compile.compiler.step_key import step_keys
+from conxa_compile.editor.step_path import steps_of
 
 # Reviewer-editable fields worth tracking. Deliberately NOT the whole step —
 # steps carry DOM snapshots/identity bundles that would make this log huge
@@ -38,13 +39,6 @@ _TRACKED_FIELDS = (
 )
 
 
-def _steps_of(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    skills = doc.get("skills") if isinstance(doc, dict) else None
-    block0 = skills[0] if isinstance(skills, list) and skills and isinstance(skills[0], dict) else {}
-    steps = block0.get("steps")
-    return steps if isinstance(steps, list) else []
-
-
 def _get_path(step: dict[str, Any], path: str) -> Any:
     cur: Any = step
     for part in path.split("."):
@@ -58,8 +52,8 @@ def diff_steps(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, 
     """Field-level diff between two skill documents, matched by step_key so a
     reorder/insert/delete elsewhere in the workflow never misattributes a
     change to the wrong step."""
-    before_steps = [s for s in _steps_of(before) if isinstance(s, dict)]
-    after_steps = [s for s in _steps_of(after) if isinstance(s, dict)]
+    before_steps = [s for s in steps_of(before) if isinstance(s, dict)]
+    after_steps = [s for s in steps_of(after) if isinstance(s, dict)]
     before_by_key = dict(zip(step_keys(before_steps), before_steps))
     after_by_key = dict(zip(step_keys(after_steps), after_steps))
 

@@ -1,4 +1,4 @@
-"""Round-3 retest findings (docs/Easy-and-Medium-Retest-Findings-2026-12-11-round3.md)."""
+"""Round-3 retest findings (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11-round3.md)."""
 import json
 
 from fastapi.testclient import TestClient
@@ -6,8 +6,9 @@ from fastapi.testclient import TestClient
 from app.api import skillpack_storage, skillpack_update_routes
 from app.main import app
 from app.services import fleet
-from conxa_compile import run_chat, run_files, run_list
-from conxa_compile.conversation.clarify import generate_questions, plan_answer
+from conxa_compile.running import run_chat, run_files, run_list
+from conxa_compile.conversation.clarify import generate_questions
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.conversation.failure_summary import summarize
 from conxa_compile.recorder.plain import _page_name
 from tests.test_popup_answers import _manifest, _released_workflow, _versions

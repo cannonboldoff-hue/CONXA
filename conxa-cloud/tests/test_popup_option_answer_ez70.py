@@ -12,8 +12,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "python"))
 
-from conxa_compile.conversation.clarify import _must_be_proven  # noqa: E402
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step  # noqa: E402
+from conxa_compile.conversation.completion_checks import _must_be_proven  # noqa: E402
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step  # noqa: E402
 
 PATH = "outcome_fork.states[0].options[1].steps[0]"
 ASKED = {"id": "c1", "rung": "completed", "witness": "transport", "role": "support",

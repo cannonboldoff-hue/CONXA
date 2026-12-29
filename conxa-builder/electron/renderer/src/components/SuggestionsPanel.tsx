@@ -2,17 +2,9 @@ import type { SuggestionItem } from '../types/workflow'
 import { useEditorStore } from '../store/editorStore'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { AlertCircle, Info } from 'lucide-react'
-
-type Props = {
-  suggestions: SuggestionItem[]
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
 
 function severityIcon(sev: SuggestionItem['severity']) {
   switch (sev) {
@@ -84,25 +76,4 @@ function SuggestionsList({ suggestions, className }: { suggestions: SuggestionIt
 
 export function SuggestionsInlinePanel({ suggestions }: { suggestions: SuggestionItem[] }) {
   return <SuggestionsList suggestions={suggestions} />
-}
-
-export function SuggestionsPanel({ suggestions, open, onOpenChange }: Props) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="w-[24rem] border-white/10 bg-[#111318] p-0 text-zinc-100 sm:max-w-[24rem]"
-      >
-        <SheetHeader className="border-b border-white/8 px-4 py-4 text-left">
-          <div className="pr-10">
-            <SheetTitle className="text-white">Suggestions</SheetTitle>
-            <SheetDescription className="text-zinc-500">All steps</SheetDescription>
-          </div>
-        </SheetHeader>
-        <ScrollArea className="min-h-0 flex-1 p-0">
-          <SuggestionsList suggestions={suggestions} className="p-3" />
-        </ScrollArea>
-      </SheetContent>
-    </Sheet>
-  )
 }

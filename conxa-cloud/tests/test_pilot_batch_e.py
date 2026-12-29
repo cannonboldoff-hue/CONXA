@@ -6,7 +6,7 @@ import json
 import threading
 import time
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 from conxa_compile.conversation import harness
 from conxa_compile.plain_log import PlainLog
 from handlers import test_flow
@@ -94,7 +94,8 @@ def test_only_a_popup_is_called_a_popup(env):  # noqa: F811
 
 
 def test_a_row_about_a_step_names_the_page_it_was_done_on():
-    from conxa_compile.conversation.clarify import one_card, page_name
+    from conxa_compile.conversation.shared_cards import one_card
+    from conxa_compile.conversation.step_naming import page_name
 
     built = {"action": "click", "signals": {"context": {"page_url": "https://www.app.test/orders/new?id=7#x"}}}
     assert page_name(built) == "app.test/orders/new"

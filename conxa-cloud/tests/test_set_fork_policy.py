@@ -10,8 +10,8 @@ import pytest
 from conxa_core.models.skill_spec import IdentityBundle, SkillStep
 
 from conxa_compile.compiler.outcome_fork import build_outcome_forks
-from conxa_compile.conversation import clarify
-from conxa_compile.editor.workflow_mutations import set_fork_policy
+from conxa_compile.conversation import answering, clarify
+from conxa_compile.editor.popup_mutations import set_fork_policy
 
 
 def _click(name, ctx=None):
@@ -144,7 +144,7 @@ def test_a_failing_or_empty_rewrite_falls_back_to_the_fixed_title():
 def test_each_answer_becomes_a_set_fork_policy_op(choice, mode):
     doc = _doc()
     q = next(q for q in clarify.generate_questions(doc) if q["kind"] == "fork")
-    ops, receipt = clarify.plan_answer(q, {"choice": choice}, doc)
+    ops, receipt = answering.plan_answer(q, {"choice": choice}, doc)
     assert len(ops) == 1 and ops[0]["op"] == "set_fork_policy"
     assert ops[0]["policy"]["mode"] == mode and ops[0]["state_id"] == "dialog_upload_options"
     assert receipt
@@ -210,22 +210,22 @@ def test_no_tail_question_for_an_automatic_popup_an_unanswered_one_or_an_answere
 @pytest.mark.parametrize("choice,how", [("same", "rejoin"), ("stop", "stop"), ("end", "end")])
 def test_each_tail_answer_becomes_a_tails_only_set_fork_policy_op(choice, how):
     q = next(q for q in clarify.generate_questions(_human_doc()) if q["kind"] == "fork_then")
-    ops, _ = clarify.plan_answer(q, {"choice": choice}, _human_doc())
+    ops, _ = answering.plan_answer(q, {"choice": choice}, _human_doc())
     assert ops == [{"op": "set_fork_policy", "step_key": q["step_keys"][0], "state_id": "dialog_upload_options",
                     "policy": {"then": {"keep_both": how, "cancel": how}}}]
 
 
 def test_an_answer_that_is_not_one_of_the_choices_changes_nothing():
     q = next(q for q in clarify.generate_questions(_doc()) if q["kind"] == "fork")
-    ops, receipt = clarify.plan_answer(q, {"choice": "burn_it_down"}, _doc())
+    ops, receipt = answering.plan_answer(q, {"choice": "burn_it_down"}, _doc())
     assert ops == [] and "not one of the choices" in receipt
     t = next(q for q in clarify.generate_questions(_human_doc()) if q["kind"] == "fork_then")
-    assert clarify.plan_answer(t, {"choice": "maybe"}, _human_doc())[0] == []
+    assert answering.plan_answer(t, {"choice": "maybe"}, _human_doc())[0] == []
 
 
 # ── "it shows up every time": the fork becomes the recorded steps (EXEC-49 G3) ───────────────
 
-from conxa_compile.editor.workflow_mutations import flatten_fork_to_recorded_option  # noqa: E402
+from conxa_compile.editor.popup_mutations import flatten_fork_to_recorded_option  # noqa: E402
 
 
 def _doc_with_opener_assertion():
@@ -284,7 +284,7 @@ def test_the_always_answer_becomes_a_flatten_op_and_is_offered_only_for_a_single
     q = next(q for q in clarify.generate_questions(_doc()) if q["kind"] == "fork")
     always = next(c for c in q["choices"] if c["id"] == "always")
     assert "Replace" in always["label"] and "Careful" in always["detail"] and "stop" in always["detail"]
-    ops, receipt = clarify.plan_answer(q, {"choice": "always"}, _doc())
+    ops, receipt = answering.plan_answer(q, {"choice": "always"}, _doc())
     assert ops == [{"op": "flatten_fork", "step_key": q["step_keys"][0], "state_id": "dialog_upload_options"}]
     assert receipt.startswith("A normal step")
     two = _doc()

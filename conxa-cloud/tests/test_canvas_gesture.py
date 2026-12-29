@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile.compiler.build import prepare_compile_events
+from conxa_compile.compiler.build_prepare import prepare_compile_events
 from conxa_compile.conversation import question_plan
-from conxa_compile.conversation.clarify import generate_questions, plan_answer, unsupported_sentence
+from conxa_compile.conversation.clarify import generate_questions, unsupported_sentence
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_compile.recorder.plain import describe_event
 from handlers.session import _empty_reason
@@ -67,7 +68,7 @@ def test_the_recap_may_not_say_nothing_was_left_out_or_that_it_does_what_they_di
 
 
 def test_a_step_is_never_described_as_the_drawing_that_was_left_out():
-    from conxa_compile.compiler.build import _describe_without_left_out_drawing
+    from conxa_compile.compiler.build_review import _describe_without_left_out_drawing
     from conxa_core.models.skill_spec import SkillStep
 
     sel = SkillStep(action="click", intent="click_canvas_to_draw_rectangle", semantic_description="Click the canvas to draw the rectangle",

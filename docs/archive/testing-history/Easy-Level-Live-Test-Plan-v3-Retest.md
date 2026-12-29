@@ -1,9 +1,9 @@
 # Easy- and Medium-Level Live Test Plan v3, Round 5 (retest after the round-4 fixes; run it once, do not stop)
 
 Round 1 (2026-12-09 to 12-11, app 1.2.20) found BUG-01 to BUG-18 and UX-01 to UX-13.
-Round 2 (2026-12-11, app 1.2.21, `docs/Easy-and-Medium-Retest-Findings-2026-12-11.md`) added BUG-19 to BUG-23 and UX-14 to UX-20.
-Round 3 (2026-12-11, app 1.2.22, `docs/Easy-and-Medium-Retest-Findings-2026-12-11-round3.md`) added BUG-24 to BUG-28, UX-21 and UX-22.
-Round 4 (2026-12-11, app 1.2.23, `docs/Easy-and-Medium-Retest-Findings-2026-12-11-round4.md`) added BUG-29 to BUG-38, UX-23 to UX-36 and D-11. It again found **no wrong row and no row that ran twice**, and BUG-24, 26, 27 and BUG-03 were fixed. But it ended "Easy NOT ready, Medium NOT ready":
+Round 2 (2026-12-11, app 1.2.21, `docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11.md`) added BUG-19 to BUG-23 and UX-14 to UX-20.
+Round 3 (2026-12-11, app 1.2.22, `docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11-round3.md`) added BUG-24 to BUG-28, UX-21 and UX-22.
+Round 4 (2026-12-11, app 1.2.23, `docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11-round4.md`) added BUG-29 to BUG-38, UX-23 to UX-36 and D-11. It again found **no wrong row and no row that ran twice**, and BUG-24, 26, 27 and BUG-03 were fixed. But it ended "Easy NOT ready, Medium NOT ready":
 - **S1 BUG-29:** after a Create repository run that needed a GitHub sign-in and then failed at the confirm, every later run waited forever for "another run".
 - **BUG-31 (regression):** the new "only read the heading" guard wrongly failed correct runs (M2c New window, M2e Dynamic loading, which passed in round 3).
 - **BUG-32:** a "different every time" date answer was thrown away (M1a).

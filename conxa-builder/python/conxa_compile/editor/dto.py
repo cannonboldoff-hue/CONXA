@@ -175,7 +175,7 @@ class SuggestionItem(BaseModel):
 
 class SkillInputVariable(BaseModel):
     """Registry entry stored under SkillPackage.inputs, and the validation contract for every
-    input the editor saves — `workflow_mutations._validate_skill_inputs` parses each incoming
+    input the editor saves — `input_mutations._validate_skill_inputs` parses each incoming
     row through this model, so the declared shape and the enforced shape cannot drift apart.
 
     `extra="allow"` on purpose: `merge_skill_inputs` persists the caller's original dicts, so a

@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from conxa_compile.compiler.build import _apply_workflow_review_to_steps, _prose_borrows_from_neighbour, _step_own_words
+from conxa_compile.compiler.build_review import (
+    _apply_workflow_review_to_steps, _prose_borrows_from_neighbour, _step_own_words,
+)
 from conxa_core.models.skill_spec import SkillStep
 
 
@@ -63,7 +65,7 @@ def test_a_name_of_another_like_button_is_dropped_even_far_away():
 
 
 def test_a_captured_value_is_named_by_its_label_not_by_the_value():
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     ev = {"extras": {"section_heading": "Order summary"}, "anchors": [{"element": "Total"}]}
     assert _extract_label(ev, {"inner_text": "Rs. 400"}) == "Total", "the value's nearest label beats the page heading"

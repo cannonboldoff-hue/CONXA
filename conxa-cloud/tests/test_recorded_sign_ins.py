@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conxa_compile.recorded_sign_ins import slice_state
+from conxa_compile.sign_in.recorded_sign_ins import slice_state
 
 STATE = {
     "cookies": [
@@ -29,14 +29,14 @@ def test_a_www_host_matches_its_dotted_cookie_domain():
 
 
 def test_save_keeps_the_sliced_sign_in_and_marks_the_app(tmp_path: Path, monkeypatch):
-    from conxa_compile import recorded_sign_ins as rs
-    from conxa_compile.saved_session import read_state, write_state
+    from conxa_compile.sign_in import recorded_sign_ins as rs
+    from conxa_compile.sign_in.saved_session import read_state, write_state
 
     calls: dict = {}
     merged = tmp_path / "merged.json"
     write_state(merged, STATE)
     monkeypatch.setattr("conxa_core.storage.group_store.group_auth_dir", lambda gid: tmp_path)
-    monkeypatch.setattr("conxa_compile.builder_bucket.merge_into_bucket", lambda p: (calls.setdefault("slice", str(read_state(p))), tmp_path / "bucket.json")[1])
+    monkeypatch.setattr("conxa_compile.sign_in.builder_bucket.merge_into_bucket", lambda p: (calls.setdefault("slice", str(read_state(p))), tmp_path / "bucket.json")[1])
     monkeypatch.setattr("conxa_core.storage.group_store.set_group_app_auth", lambda g, a, p: calls.setdefault("auth", (g, a, p)))
     monkeypatch.setattr("conxa_core.storage.group_store.set_group_app_auth_definition", lambda g, a, d: calls.setdefault("definition", d))
     monkeypatch.setattr("conxa_core.storage.group_store.set_group_app_person_confirmed", lambda g, a: calls.setdefault("confirmed", a))
@@ -48,7 +48,7 @@ def test_save_keeps_the_sliced_sign_in_and_marks_the_app(tmp_path: Path, monkeyp
 
 
 def test_a_group_app_with_no_sign_in_is_connected_not_added_again(tmp_path: Path, monkeypatch):
-    from conxa_compile.recorded_sign_ins import add_and_learn
+    from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
     from conxa_core.config import settings
     from conxa_core.storage.group_store import add_app, create_group, get_group, set_group_app_auth
 
@@ -69,7 +69,7 @@ def test_a_group_app_with_no_sign_in_is_connected_not_added_again(tmp_path: Path
 
 
 def test_recording_also_learns_from_the_signed_in_page(tmp_path: Path, monkeypatch):
-    from conxa_compile.recorded_sign_ins import add_and_learn
+    from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
     from conxa_core.config import settings
     from conxa_core.storage.group_store import create_group
 
@@ -116,7 +116,7 @@ def test_the_signed_in_page_may_be_on_a_second_address_of_the_same_site(tmp_path
 
 
 def test_a_connected_app_with_no_check_learns_one_from_a_recording_without_a_new_sign_in(tmp_path: Path, monkeypatch):
-    from conxa_compile.recorded_sign_ins import add_and_learn
+    from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
     from conxa_core.config import settings
     from conxa_core.storage.group_store import add_app, create_group, set_group_app_auth
 
@@ -186,7 +186,7 @@ def test_two_websites_in_one_recording_each_learn_from_their_own_page(tmp_path: 
 
 
 def test_a_site_that_could_not_be_learned_waits_for_the_next_sign_in(tmp_path: Path, monkeypatch):
-    from conxa_compile.recorded_sign_ins import add_and_learn
+    from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
     from conxa_core.storage.group_store import get_group
 
     group_id, _ = _group_with(tmp_path, monkeypatch, ("HubSpot", "https://app.hubspot.com/login"))
@@ -208,8 +208,8 @@ def test_a_site_that_could_not_be_learned_waits_for_the_next_sign_in(tmp_path: P
 
 
 def test_a_learned_check_is_kept_when_the_recording_holds_no_cookies_for_the_site(tmp_path: Path, monkeypatch):
-    from conxa_compile import recorded_sign_ins as rs
-    from conxa_compile.saved_session import write_state
+    from conxa_compile.sign_in import recorded_sign_ins as rs
+    from conxa_compile.sign_in.saved_session import write_state
     from conxa_core.storage.group_store import get_group
 
     group_id, (app_id,) = _group_with(tmp_path, monkeypatch, ("HubSpot", "https://app.hubspot.com/login"))
@@ -229,7 +229,7 @@ def test_only_apps_signed_in_during_the_recording_are_named(tmp_path: Path, monk
     from handlers.workflow_flow import WorkflowFlowMixin
 
     said: list = []
-    monkeypatch.setattr("conxa_compile.recorded_sign_ins.save_sign_ins", lambda *a: None)
+    monkeypatch.setattr("conxa_compile.sign_in.recorded_sign_ins.save_sign_ins", lambda *a: None)
     backend = type("B", (), {"_flow_say": lambda self, wf, text, sink: said.append(text)})()
     workflow = type("W", (), {"id": "w1", "group_id": "g1"})()
     item = {"app_id": "a", "definition": {"probe_url": "p"}, "existing": True}

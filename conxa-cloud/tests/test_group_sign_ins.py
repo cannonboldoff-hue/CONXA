@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from conxa_compile import group_sign_ins as gs
+from conxa_compile.sign_in import group_sign_ins as gs
 
 
 def _pack(root: Path, apps: list[dict]) -> None:

@@ -125,7 +125,7 @@ def test_what_a_test_found_is_kept_for_that_address_and_model_only(tmp_path):
 
 
 def test_chat_asks_for_the_exact_reply_shape_only_when_given_one():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
     from conxa_core.llm.client import _openai_body_dict
 
     asked = _openai_body_dict("run_chat", {"user_text": "{}", "model": "m", "response_schema": run_chat.SCHEMA}, json_mode=True)
@@ -141,7 +141,9 @@ def test_finished_ai_calls_become_one_audit_line_per_job_with_names_and_counts_o
     sent: list[dict] = []
     me = app_backend.Backend.__new__(app_backend.Backend)
     me._ai_jobs, me._ai_jobs_lock = {}, __import__("threading").Lock()
-    monkeypatch.setattr(app_backend, "_AI_JOB_REPORT_S", 3600)  # report by hand, not by timer
+    from handlers import ai_calls
+
+    monkeypatch.setattr(ai_calls, "_AI_JOB_REPORT_S", 3600)  # report by hand, not by timer
     monkeypatch.setattr(me, "_cloud_json", lambda path, **kw: sent.append({"path": path, **kw["body"]}) or {})
     for _ in range(3):
         me._note_ai_job("chat", {"status": "ok", "source": "company", "model": "acme-1; drop"}, "wf 1/../x")

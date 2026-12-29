@@ -3,8 +3,8 @@
 import hashlib
 import json
 
-from conxa_compile import computer_runtime as cr
-from conxa_compile import run_files
+from conxa_compile.running import computer_runtime as cr
+from conxa_compile.running import run_files
 
 FLOW = {"inputs": [{"name": "pan"}, {"name": "returns"}, {"name": "password", "sensitive": True}], "file_inputs": ["returns"]}
 

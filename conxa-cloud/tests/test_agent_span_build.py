@@ -8,11 +8,15 @@ import pytest
 
 from conxa_compile.call_workflow_pin import _PAUSE_STEP_TYPES
 from conxa_compile.editor.patch_gate import validate_editor_patch
-from conxa_compile.editor.workflow_mutations import _new_manual_step, insert_step_after
-from conxa_compile.skill_package_builder_output import execution_capabilities
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
-from handlers.workflows import (
-    _drive_runtime_pauses, _extract_agent_span_pause, capabilities_needed, check_span_answer,
+from conxa_compile.editor.mutation_common import _new_manual_step
+from conxa_compile.editor.workflow_mutations import insert_step_after
+from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from handlers.test_run import (
+    _drive_runtime_pauses,
+    _extract_agent_span_pause,
+    capabilities_needed,
+    check_span_answer,
 )
 
 POLICY: dict = {}
@@ -231,7 +235,7 @@ def test_with_ai_off_the_test_ends_at_the_span_instead_of_guessing():
 
 
 def test_a_model_that_never_finishes_a_span_fails_the_test_loudly():
-    from handlers.workflows import _MAX_AGENT_SPAN_ROUNDS
+    from handlers.test_run import _MAX_AGENT_SPAN_ROUNDS
 
     with pytest.raises(RuntimeError, match="agent span used"):
         _drive([SPAN_REQUEST] * (_MAX_AGENT_SPAN_ROUNDS + 3), lambda s, c: {"kind": "scroll"})

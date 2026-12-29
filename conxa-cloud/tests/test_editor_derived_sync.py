@@ -10,17 +10,12 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.compiler.build import _deduplicate_input_bindings
+from conxa_compile.compiler.build_follow import _deduplicate_input_bindings
 from conxa_compile.compiler.intent_access import get_effective_intent_from_skill_step
 from conxa_compile.compiler.patch import sync_derived_step_fields
-from conxa_compile.editor.workflow_mutations import (
-    _replace_outside_placeholders,
-    _validate_skill_inputs,
-    delete_step_at,
-    insert_step_after,
-    reconcile_inputs_with_step_values,
-    reorder_steps,
-)
+from conxa_compile.editor.parameterize import _replace_outside_placeholders
+from conxa_compile.editor.input_mutations import _validate_skill_inputs, reconcile_inputs_with_step_values
+from conxa_compile.editor.workflow_mutations import delete_step_at, insert_step_after, reorder_steps
 
 
 # --- C-2: intent rename now reaches the effective-intent field + recovery ------------------
@@ -185,7 +180,7 @@ def test_intent_graph_remap_on_insert() -> None:
 # --- compile_report goes stale on any step-shape-changing edit (mega-workflow investigation) -
 #
 # compile_report is built once at compile time and indexed by top-level step position
-# (compiler/build.py::_build_compile_report). A reorder/delete/insert shifts every later
+# (compiler/build_report.py::_build_compile_report). A reorder/delete/insert shifts every later
 # index out from under it, so the Human Edit compile-health banner
 # (editor/workflow_dto.py::_compile_health) was pointing an approver at the wrong step's
 # confidence/warnings after any edit. _invalidate_compile_report must fire on every mutation

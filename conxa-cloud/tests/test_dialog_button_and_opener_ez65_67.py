@@ -1,7 +1,7 @@
 """EZ-65 / EZ-67: a button inside a dialog is not a row of a list; a click a model judged undoable is not flagged
 "cannot be undone" by its words; the typed proof goes on the last step that cannot be undone, never an earlier opener."""
 from conxa_compile.compiler.entity_binding import detect_entity_binding
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import answering, completion_checks
 
 
 def _rows(n=3):
@@ -35,15 +35,15 @@ def _step(consequence, destructive, checks=None):
 def test_typed_proof_goes_only_to_the_last_step_that_cannot_be_undone():
     doc = {"inputs": [], "skills": [{"steps": [_step("irreversible", True), _step("irreversible", True), _step("irreversible", True)]}]}
     q = {"kind": "done_when", "choices": []}
-    ops, _ = clarify.plan_answer(q, {"selected": [], "custom_text": "was successfully deleted"}, doc)
+    ops, _ = answering.plan_answer(q, {"selected": [], "custom_text": "was successfully deleted"}, doc)
     typed = [op for op in ops if op.get("op") == "add_typed_proof"]
-    assert len(typed) == 1 and typed[0]["step_key"] == clarify.irreversible_without_proof(doc)[-1]
+    assert len(typed) == 1 and typed[0]["step_key"] == completion_checks.irreversible_without_proof(doc)[-1]
 
 
 def test_a_step_not_flagged_cannot_be_undone_is_never_asked_for_proof():
     doc = {"inputs": [], "skills": [{"steps": [_step("reversible", False), _step("irreversible", True)]}]}
-    assert clarify.irreversible_without_proof(doc) == [clarify.irreversible_without_proof(doc)[-1]]
-    assert len(clarify.irreversible_without_proof(doc)) == 1
+    assert completion_checks.irreversible_without_proof(doc) == [completion_checks.irreversible_without_proof(doc)[-1]]
+    assert len(completion_checks.irreversible_without_proof(doc)) == 1
 
 
 # EZ-69: GitHub's Danger Zone is 3 rows; the hidden delete dialog (its title names the repo) sits inside the delete row.

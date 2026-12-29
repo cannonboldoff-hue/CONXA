@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 from conxa_compile import conxa_runtime
 
 WORKSPACE = "practice"

@@ -36,7 +36,7 @@ class SkillMeta(BaseModel):
     structural_fingerprint: dict[str, Any] = Field(default_factory=dict)
     # [executor] EXEC-36: the recording browser's environment (locale, timezone, viewport,
     # device_pixel_ratio, date_format_sample, platform), captured once at session start
-    # (recorder/session.py::_write_environment_sync). Compared against the replay browser's own
+    # (recorder/session_payloads.py::_write_environment_sync). Compared against the replay browser's own
     # environment at run start (runtime/app/env_match.js) to WARN — never block — when a
     # workflow is replayed in a materially different locale/timezone/viewport than it was
     # recorded in, a failure mode that otherwise burns the recovery ladder and Tier B tokens
@@ -339,7 +339,7 @@ class HandlerHints(BaseModel):
     choice: dict[str, Any] = Field(default_factory=dict)
     # BUILD-110 (1): on a step that sends a form, the step keys of the boxes typed on its page since the last send.
     # Just before this step runs, the runtime checks each still holds what the run typed (run.js::checkTypedBoxes).
-    # Written by code only (build.py::mark_typed_rechecks); empty on every other step and on older packages.
+    # Written by code only (build_follow.py::mark_typed_rechecks); empty on every other step and on older packages.
     recheck_typed: list[str] = Field(default_factory=list)
 
 
@@ -490,7 +490,7 @@ class SkillStep(BaseModel):
     # policy -- auto (run a named option), by_input (the caller picks via a runtime input),
     # ask_human (a person decides), stop. Empty for ordinary steps. Built by
     # compiler/outcome_fork.py from a recorded decision dialog; the only writer of a state's
-    # `policy.author_approved` is editor/workflow_mutations.py::set_fork_policy. Unlike `branch`
+    # `policy.author_approved` is editor/popup_mutations.py::set_fork_policy. Unlike `branch`
     # this is NOT best-effort: the chosen option's steps run with full GATE/VERIFY/recovery
     # (runtime/app/run.js::runForkStep), and an unrecognised popup is never auto-answered.
     # Shape: {timeout_ms, unknown_policy, clean: {observed, observed_in}, states: [{id, kind,

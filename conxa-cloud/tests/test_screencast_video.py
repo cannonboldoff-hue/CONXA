@@ -2,14 +2,57 @@ from __future__ import annotations
 
 import io
 import socket
+import subprocess
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from conxa_compile.recorder import screencast_video as sv
-from conxa_compile.recorder.frame_extractor import _extract_frame, _find_ffmpeg
+from conxa_compile.video.ffmpeg import find_ffmpeg as _find_ffmpeg
+
+
+def _extract_frame(
+    ffmpeg: str,
+    video_path: Path,
+    out_path: Path,
+    timestamp_ms: int,
+) -> None:
+    """Extract a single frame at the given timestamp. Raises on failure."""
+    if timestamp_ms < 0:
+        timestamp_ms = 0
+    seconds = timestamp_ms / 1000.0
+    cmd = [
+        ffmpeg,
+        "-y",  # overwrite
+        "-ss", f"{seconds:.3f}",
+        "-i", str(video_path),
+        "-frames:v", "1",
+        "-q:v", "2",
+        "-loglevel", "error",
+        str(out_path),
+    ]
+    try:
+        # stdin=DEVNULL: without it ffmpeg inherits the backend process's stdin
+        # (the Electron<->Python JSON-RPC pipe) and can hang past exit waiting
+        # on it instead of closing. timeout=30 is generous headroom over the
+        # ~0.2s/frame measured cost — it exists to bound a genuine hang, not
+        # normal decode time.
+        result = subprocess.run(
+            cmd, capture_output=True, timeout=30, stdin=subprocess.DEVNULL
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise RuntimeError(f"ffmpeg invocation failed: {exc!s} (cmd={' '.join(cmd)})") from exc
+
+    if result.returncode != 0:
+        stderr_snippet = result.stderr.decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(
+            f"ffmpeg exited {result.returncode} extracting {out_path.name}: {stderr_snippet}"
+        )
+    if not out_path.is_file() or out_path.stat().st_size == 0:
+        raise RuntimeError(f"ffmpeg produced empty/missing frame: {out_path}")
 
 
 class _Pipe:

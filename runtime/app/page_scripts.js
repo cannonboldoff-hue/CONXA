@@ -636,7 +636,7 @@ function settleSignature() {
   };
 }
 
-// EXEC-36: replay-side counterpart to recorder/session.py::_write_environment_sync's capture
+// EXEC-36: replay-side counterpart to recorder/session_payloads.py::_write_environment_sync's capture
 // script — same field shape, evaluated against the LIVE page instead of the recording page, so
 // env_match.js can compare the two. Self-contained for the same "in-page" reason as
 // settleSignature above.
@@ -1198,7 +1198,7 @@ function accountNameProbe() {
 }
 
 // Learned auth definitions (P0: Application Authentication Recording) — the interactive-marker
-// half of an auth_learning observation (see conxa_compile/auth_learning.py's PROBE_SCRIPT and
+// half of an auth_learning observation (see conxa_compile/sign_in/auth_learning.py's PROBE_SCRIPT and
 // its module docstring). Role+name pairs only, capped and deduped, same shape both Studio (at
 // learn time) and the runtime (at evaluate time) gather — kept in sync by hand, not by sharing
 // code across languages, since this one has to be re-parsed standalone in the page realm.
@@ -2027,7 +2027,7 @@ function anyBoxHoldsShown(boxes) {
 // of the answer (`get`: a plain request made it, `headers`: what it said) or `body`, the same answer read by the caller.
 // "saving" | "blank" (still loading) | "page" (a web page or an error, not a file) | "unreadable" (no exact copy here) |
 // "reading" (a PDF with no kept copy, yet).
-// The recorder runs the same function when it records the step (recorder/session.py::_SAVE_OPEN_FILE_JS).
+// The recorder runs the same function when it records the step (recorder/session_common.py::_SAVE_OPEN_FILE_JS).
 async function saveOpenFile({ url, get, headers, body }) {
   if (location.href.startsWith("about:") || document.readyState !== "complete") return "blank";
   if (url && location.href.split("#")[0] !== url.split("#")[0]) return "blank";

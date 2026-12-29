@@ -62,17 +62,3 @@ def find_input_suspects(
         if reason:
             out.append({"id": defn["id"], "reason": reason})
     return out
-
-
-def preflight_problems(input_defs: list[dict[str, Any]], values: dict[str, Any]) -> list[dict[str, Any]]:
-    """Before a run: inputs that break their own definition (not an option, fails its pattern).
-    A different-from-recorded value is the whole point of testing, so it is not a problem here."""
-    out: list[dict[str, Any]] = []
-    for defn in input_defs or []:
-        if not isinstance(defn, dict) or not defn.get("id") or str(defn["id"]) not in values:
-            continue
-        value = values[defn["id"]]
-        reason = _problem(defn, "" if value is None else str(value), compare_recorded=False)
-        if reason and reason != "empty":  # an empty required input is already refused by the run itself
-            out.append({"id": defn["id"], "reason": reason})
-    return out

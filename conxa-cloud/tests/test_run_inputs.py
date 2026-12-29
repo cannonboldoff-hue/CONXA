@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "python"))
 
 from conxa_compile.editor import source_event  # noqa: E402
-from conxa_compile.editor.workflow_mutations import inputs_a_run_needs  # noqa: E402
+from conxa_compile.editor.input_mutations import inputs_a_run_needs  # noqa: E402
 
 
 def _doc(steps, inputs, session="s1"):

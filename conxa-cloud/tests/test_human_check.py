@@ -6,10 +6,11 @@ hand-over step (inserted by code) or leaving it out, and the summary may not cla
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import prepare_compile_events
+from conxa_compile.compiler.build_prepare import prepare_compile_events
 from conxa_compile.compiler.human_check import in_human_check
 from conxa_compile.conversation import question_plan
-from conxa_compile.conversation.clarify import generate_questions, human_check_sentence, plan_answer
+from conxa_compile.conversation.clarify import generate_questions, human_check_sentence
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.llm.compile_recap import HUMAN_CHECK_LEFT_OUT, _problem
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_compile.recorder.plain import describe_event

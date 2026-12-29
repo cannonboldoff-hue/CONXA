@@ -14,7 +14,8 @@ if _PY_DIR not in sys.path:
 
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation import decisions, replay
-from conxa_compile.conversation.clarify import generate_questions, plan_answer
+from conxa_compile.conversation.clarify import generate_questions
+from conxa_compile.conversation.answering import plan_answer
 from conxa_core.config import settings
 from conxa_core.storage.json_store import read_skill, write_skill
 

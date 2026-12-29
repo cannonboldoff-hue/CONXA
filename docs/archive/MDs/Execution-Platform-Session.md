@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-03 → 2026-09-04  
 **Status:** Direction plus **v0.1 scaffold in-repo** (`conxa-execute/`): form-and-run + vendored OpenCode loop (not a binary-only pin). Not a PRD amendment yet.  
-**Related:** [`docs/PRD.md`](PRD.md) §7 (MCP), §11 (pricing), §14 (horizons); [`TODO.md`](../TODO.md) **PROD-19**; [`docs/CONXA_Cinematic_Script.pdf`](CONXA_Cinematic_Script.pdf); [`docs/cost_model.md`](cost_model.md)
+**Related:** [`docs/PRD.md`](PRD.md) §7 (MCP), §11 (pricing), §14 (horizons); [`TODO.md`](../TODO.md) **PROD-19**; [`docs/archive/business/CONXA_Cinematic_Script.pdf`](CONXA_Cinematic_Script.pdf); [`docs/cost_model.md`](cost_model.md)
 
 This note records one working session: whether Conxa should ship its own execution app (instead of depending on Claude Desktop), which open-source shells to reuse, how that fits the PRD and the cinematic film, and what to build first so a small company with no AI subscription can still run skills.
 
@@ -150,7 +150,7 @@ A cheaper **operator seat** (run + review, no Studio) is the Horizon 2 pricing s
 
 ## 7. North-star UX (cinematic script — Neha)
 
-Source of truth for *feel*: [`docs/CONXA_Cinematic_Script.pdf`](CONXA_Cinematic_Script.pdf) Revision 2. UI is never a fullscreen screenshot; it is anchored to a real monitor. Execution is always shown on a **physical device**. Phone commands must cut to the **desktop doing the work** (Scene 20 / Shot 27). Cloud distributes packages; it never executes.
+Source of truth for *feel*: [`docs/archive/business/CONXA_Cinematic_Script.pdf`](CONXA_Cinematic_Script.pdf) Revision 2. UI is never a fullscreen screenshot; it is anchored to a real monitor. Execution is always shown on a **physical device**. Phone commands must cut to the **desktop doing the work** (Scene 20 / Shot 27). Cloud distributes packages; it never executes.
 
 **Named surface in the film:** **CONXA EXECUTION PLATFORM** (Scene 17).
 

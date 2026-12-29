@@ -16,7 +16,7 @@ import pytest
 import conxa_core
 from conxa_compile.compiler.action_policy import recovery_enabled_for_action
 from conxa_compile.editor import action_registry as registry
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 from conxa_core.models.events import ActionKind
 
 CONTRACT = json.loads((Path(conxa_core.__file__).parent / "models" / "action_contract.json").read_text("utf-8"))

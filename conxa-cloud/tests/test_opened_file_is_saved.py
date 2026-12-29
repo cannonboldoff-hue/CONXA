@@ -17,11 +17,13 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 
 from tests import test_recorder_capture_races as races
-from conxa_compile.compiler.build import _next_effect_cause, prepare_compile_events
+from conxa_compile.compiler.build_review import _next_effect_cause
+from conxa_compile.compiler.build_prepare import prepare_compile_events
 from conxa_compile.compiler.destructive_semantics import undoable_by_effect
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import completion_checks
 from conxa_compile.conversation.plain_words import with_no_file_note
-from conxa_compile.recorder.session import _SAVE_OPEN_FILE_JS, RecordingSession
+from conxa_compile.recorder.session_common import _SAVE_OPEN_FILE_JS
+from conxa_compile.recorder.session import RecordingSession
 from conxa_core.models.skill_spec import SkillStep
 
 REPORT = b"Scheme Code;NAV\r\n119551;10.5\r\n"
@@ -117,7 +119,7 @@ def test_a_file_that_opens_in_a_tab_is_saved_and_recorded(tmp_path, monkeypatch,
     assert click["extras"]["caused_download"] is True
     assert _names(built)[-1] == "download_observed"
     doc = {"skills": [{"steps": [{"action": n, "validation": {}} for n in _names(built)]}]}
-    assert clarify._ends_in_download(doc)  # the file is the proof: no words on a screen are asked for
+    assert completion_checks._ends_in_download(doc)  # the file is the proof: no words on a screen are asked for
 
 
 @pytest.mark.parametrize("how", ["form", "script-form"])
@@ -169,7 +171,7 @@ def test_the_click_is_known_to_cause_the_file_past_its_tab():
 
 
 def test_an_engine_that_cannot_save_an_open_file_refuses_the_workflow():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     value = json.dumps({"url": "https://x.test/a.txt", "suggested_filename": "a.txt", "opened_in_tab": True})
     assert execution_capabilities([{"type": "download_observed", "value": value}]) == ["opened_file"]

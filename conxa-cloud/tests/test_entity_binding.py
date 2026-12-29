@@ -11,7 +11,7 @@ from conxa_compile.compiler.entity_binding import (
     typed_values,
     upgrade_entity_binding_identifiers,
 )
-from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
 _POLICY: dict = {}
 
@@ -566,9 +566,10 @@ def test_an_unbound_row_action_keeps_no_signal_that_finds_it_by_position(tmp_pat
                "target": {"tag": "button", "classes": ["edit"], "inner_text": "Edit"},
                "selectors": {"text_based": 'text="Edit"', "xpath": "/html[1]/body[1]/table[1]/tbody[1]/tr[3]/td[2]/button[1]"}})
     ev["action"]["timestamp"] = "2026-11-18T00:00:00Z"
-    from conxa_compile.compiler import build
+    from conxa_compile.compiler import build, build_identity
 
     monkeypatch.setattr(build, "_load_step_snapshot", lambda _ev, _sid: (f"<html><body><table><tbody>{same}</tbody></table></body></html>", None))
+    monkeypatch.setattr(build_identity, "_load_step_snapshot", lambda _ev, _sid: (f"<html><body><table><tbody>{same}</tbody></table></body></html>", None))
     step = _build_step(ev, get_policy_bundle(), session_root=tmp_path, step_index=0)
     assert step.entity_binding is None
     engines = {s.engine for s in step.identity_bundle.signals}
@@ -576,6 +577,7 @@ def test_an_unbound_row_action_keeps_no_signal_that_finds_it_by_position(tmp_pat
     # a control with nothing to confuse it with keeps its path
     lone = dict(ev, ancestors=_search_result_event()["ancestors"])
     monkeypatch.setattr(build, "_load_step_snapshot", lambda _ev, _sid: (f"<html><body><table><tbody>{_CAROL}</tbody></table></body></html>", None))
+    monkeypatch.setattr(build_identity, "_load_step_snapshot", lambda _ev, _sid: (f"<html><body><table><tbody>{_CAROL}</tbody></table></body></html>", None))
     assert "xpath" in {s.engine for s in _build_step(lone, get_policy_bundle(), session_root=tmp_path, step_index=0).identity_bundle.signals}
 
 

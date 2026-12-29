@@ -116,7 +116,7 @@ def rehearse(tmp, files, file_url, cloud, api) -> None:
     os.environ.update(CONXA_ENV="dev", CONXA_STUDIO_HOME=str(tmp / "home"), CONXA_ACCOUNT_HOME=str(tmp / "home" / "account"),
                       SKILL_DATA_DIR=str(tmp / "home" / "data"), SKILL_DATABASE_URL="")
     sys.path[:0] = [str(ROOT / "conxa-builder" / "python"), str(ROOT / "packages" / "conxa-core")]
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from services import bootstrap
 
     bootstrap.ensure_chromium = lambda *_a, **_k: None   # no browser is needed, and none is downloaded

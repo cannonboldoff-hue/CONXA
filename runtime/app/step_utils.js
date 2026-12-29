@@ -41,7 +41,7 @@ function isNonIdempotent(step) {
   return false;
 }
 
-// Digits with at most a short unit or currency word beside them (mirrored in build.py::_looks_numeric).
+// Digits with at most a short unit or currency word beside them (mirrored in build_reads.py::_looks_numeric).
 function looksNumeric(value) {
   const text = String(value || "");
   return /\d/.test(text) && text.replace(/[\d\s.,:%+\-\/()₹$€£]/g, "").length <= 4;

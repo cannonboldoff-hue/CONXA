@@ -49,7 +49,7 @@ def _recording_duration_seconds(events: list[dict[str, Any]]) -> float | None:
 
 def by_person(e: Any) -> bool:
     """Something the PERSON did. The recording also holds what the page did by itself (a script's own click), which
-    is never a step (compiler/build.py::prepare_compile_events). Studio's own file picker is the person's choice."""
+    is never a step (compiler/build_prepare.py::prepare_compile_events). Studio's own file picker is the person's choice."""
     return not (isinstance(e, dict) and e.get("origin") == "script"
                 and not isinstance((e.get("extras") or {}).get("file_pick"), dict))
 
@@ -100,7 +100,7 @@ def _refresh_group_app_sessions(workflow_id: str) -> None:
     cmd_start_recording above, which seeds *and* autosaves this same merged file
     instead of a plain single storageState.
     """
-    from conxa_compile.saved_session import read_state
+    from conxa_compile.sign_in.saved_session import read_state
     from conxa_core.config import settings as _settings
     from conxa_core.storage.group_store import get_group
     from conxa_core.storage.storage_state import keeps_session, refresh_app_state
@@ -125,7 +125,7 @@ def _refresh_group_app_sessions(workflow_id: str) -> None:
     if stripped != current:
         # The test run starts from this same file: it must start from fresh practice data, like the recording did.
         try:
-            from conxa_compile.saved_session import write_state
+            from conxa_compile.sign_in.saved_session import write_state
 
             write_state(merged_path, stripped)
         except Exception:  # noqa: BLE001 -- the strip below still keeps it out of every saved sign-in
@@ -165,9 +165,9 @@ def _adopt_signed_in_sessions(group_id: str, candidates: list[tuple[Any, Path, d
     """Each candidate app's state from the recording replaces its saved session only when the headless sign-in
     check (the one behind "Check now") answers "ready" for it. "expired" or "unverified" (a site Conxa cannot
     check) keeps the saved session: picking up a rotated cookie is not worth risking a signed-out one."""
-    from conxa_compile.builder_bucket import BUCKET_LOCK
-    from conxa_compile.recorder.session import check_group_sessions_sync
-    from conxa_compile.saved_session import read_state, write_state
+    from conxa_compile.sign_in.builder_bucket import BUCKET_LOCK
+    from conxa_compile.recorder.session_probe import check_group_sessions_sync
+    from conxa_compile.sign_in.saved_session import read_state, write_state
     from conxa_core.storage.group_store import get_group, set_group_app_checked
     from conxa_core.storage.storage_state import merge_storage_states
 
@@ -254,7 +254,7 @@ def google_needing_sign_in(group: Any) -> list[Any]:
     """What a record click needs (owner, 2026-12-22): the group's Google sign-in, and nothing else. A group with no
     Google app has no start gate. Any other app that is missing or expired is signed in to inside the recording
     browser (recorded_sign_ins.py keeps that sign-in for the app)."""
-    from conxa_compile.shared_google import GOOGLE_ID
+    from conxa_compile.sign_in.shared_google import GOOGLE_ID
 
     return _unready_apps(group, {GOOGLE_ID}) if any(a.id == GOOGLE_ID for a in group.apps) else []
 
@@ -268,7 +268,7 @@ def _unready_apps(group: Any, wanted: set[str]) -> list[Any]:
         if a.id in wanted and a.captured_at and a.storage_state_path and (not a.checked_at or (now - a.checked_at) > _PROBE_TTL_S)
     ]
     if to_probe:
-        from conxa_compile.recorder.session import check_group_sessions_sync
+        from conxa_compile.recorder.session_probe import check_group_sessions_sync
 
         verdicts = check_group_sessions_sync(to_probe, group.apps)
         for a in to_probe:
@@ -354,22 +354,9 @@ def _backup_previous_recording(workflow_id: str, session_id: str) -> str | None:
 
 
 class SessionMixin:
-    def cmd_ping(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        return {"ok": True, "pid": os.getpid()}
-
     def cmd_deps_status(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Fast offline check — returns which deps are already present."""
         return _bootstrap_pkg.check_status()
-
-    def cmd_deps_check(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Fetch the cloud manifest and return which deps are outdated.
-
-        Pass {"force": true} to bypass the 24 h TTL cache.
-        Returns {"outdated": [{"dep": str, "installed": str|None, "available": str}]}
-        """
-        force = bool(payload.get("force", False))
-        outdated = _bootstrap_pkg.check_for_updates(self._cloud_api, force=force)
-        return {"outdated": outdated}
 
     def cmd_deps_apply(self, _payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Apply all pending dependency updates.
@@ -407,7 +394,7 @@ class SessionMixin:
 
     @staticmethod
     def _stop_scheduler_for_sign_out() -> None:
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
 
         home = cr.home()
         if not (home / "data" / "scheduler").is_dir():
@@ -436,13 +423,13 @@ class SessionMixin:
                             "tested": self._ai_tested("running", mine)}}
 
     def _ai_tested(self, job: str, cfg: dict[str, Any] | None) -> dict[str, bool]:
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from services import company_ai
 
         return company_ai.capabilities(cr.home() / "ai_capabilities.json", job, cfg) if cfg else {}
 
     def cmd_company_ai_test(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from services import company_ai
 
         job = "running" if payload.get("job") == "running" else "building"
@@ -545,7 +532,7 @@ class SessionMixin:
                     raise _CommandError("auth_required", describe_sign_in_gap(needs))
 
                 # Seed the recording from every app of the group that has a saved sign-in.
-                from conxa_compile.saved_session import UNREADABLE, read_state, write_state
+                from conxa_compile.sign_in.saved_session import UNREADABLE, read_state, write_state
 
                 states = []
                 for app in group.apps:
@@ -617,7 +604,7 @@ class SessionMixin:
             )
             if payload.get("adopt_run_id") and not sess.embedded:
                 _recorder_registry.pop(sess.session_id)
-                raise _CommandError("panel_required", "Re-recording from a step needs Build Studio's browser panel.")
+                raise _CommandError("panel_required", "Re-recording from a step needs Conxa's browser panel.")
             # Fires from the recorder's Playwright driver thread whenever a "Choose File"
             # click would otherwise open the native OS picker — see
             # RecordingSession._on_file_chooser. No req_id: this isn't a reply to any
@@ -843,7 +830,7 @@ class SessionMixin:
             # Persist every host this recording navigated to (same extraction the
             # compiler later stores in SkillMeta.visited_hosts) so the group page can
             # show all touched platform apps before the first compile.
-            from conxa_compile.recorder.session import extract_visited_hosts
+            from conxa_compile.recorder.session_common import extract_visited_hosts
 
             wf = get_workflow(workflow_id)
             signed_in_new: list[dict[str, str]] = []
@@ -852,7 +839,7 @@ class SessionMixin:
                 wf.recording_duration_seconds = _recording_duration_seconds(events)
                 save_workflow(wf)
                 # Before any AI call: a sign-in to an app the group does not list is for the person to add first.
-                from conxa_compile.new_sign_ins import new_sign_ins
+                from conxa_compile.sign_in.new_sign_ins import new_sign_ins
                 from conxa_core.storage.group_store import get_group
 
                 group = get_group(wf.group_id) if getattr(wf, "group_id", "") else None

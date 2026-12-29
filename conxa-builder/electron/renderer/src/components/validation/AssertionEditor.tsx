@@ -2,13 +2,9 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
-import { InfoHint } from '@/components/ui/info-hint'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { editorHelp } from '@/lib/editorHelp'
 import { fieldSelectClass } from '@/lib/fieldStyles'
 import { cn } from '@/lib/utils'
-import type { StepEditorDTO } from '@/types/workflow'
 
 /** The board's four one-tap check kinds — the rest stay reachable via "More check types". */
 const QUICK_ADD_TYPES = ['text_present', 'text_absent', 'url_changed', 'state_changed'] as const
@@ -139,45 +135,6 @@ export function isAssertionValid(a: AssertionDraft): boolean {
 
 export function hasInvalidAssertions(assertions: AssertionDraft[]): boolean {
   return assertions.some((a) => !isAssertionValid(a))
-}
-
-// Same gradient-fill + ring depth treatment as StepConfigForm's PANEL_CARD_CLASS (each panel
-// file keeps its own copy of this small const rather than sharing one export).
-const PANEL_CARD_CLASS =
-  'bg-[linear-gradient(180deg,rgba(17,24,39,0.85),rgba(7,10,16,0.92))] ring-white/10'
-
-/** Read-only "what confirms this step worked" summary. Editing stays exclusively in
- *  AssertionEditorRows / the Human Edit form's Validation panel
- *  — this never writes anything, so there's no risk of it fighting either of those save paths. */
-export function ExpectedOutcomeSummary({ step }: { step: StepEditorDTO }) {
-  const assertions = (step.validation?.assertions ?? []) as Record<string, unknown>[]
-  return (
-    <Card className={cn('gap-2 py-3', PANEL_CARD_CLASS)}>
-      <CardHeader className="p-2.5 pb-1">
-        <CardTitle className="flex items-center gap-2 text-base font-semibold">
-          Expected outcome
-          <InfoHint {...editorHelp.toolValidation} size="md" side="bottom" align="start" />
-        </CardTitle>
-        <CardDescription className="text-xs">{describeWaitFor(step.validation?.wait_for || {})}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-1.5 p-2.5 pt-0">
-        {assertions.length ? (
-          <ul className="space-y-1">
-            {assertions.map((a, i) => (
-              <li key={i} className={cn('text-sm', isAssertionRequired(a) ? 'text-zinc-100' : 'text-zinc-400')}>
-                {isAssertionRequired(a) ? '' : '(informational) '}
-                {describeAssertion(a)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="border-status-warn/30 bg-status-warn/10 text-status-warn rounded-md border px-2.5 py-1.5 text-xs">
-            No check configured for this step — its success isn&apos;t independently verified.
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  )
 }
 
 type RowsProps = {

@@ -1,4 +1,4 @@
-"""Tests for conxa_compile/skill_package_builder.py — Phase 1 (Foundation)."""
+"""Tests for conxa_compile/packaging/skill_package_builder.py — Phase 1 (Foundation)."""
 
 from __future__ import annotations
 
@@ -8,22 +8,20 @@ import re
 import pytest
 from PIL import Image
 
-from conxa_compile.skill_package_builder import build_skill_package
-from conxa_compile.skill_package_builder_output import (
+from conxa_compile.packaging.skill_package_builder import build_skill_package
+from conxa_compile.packaging.skill_package_builder_output import (
     _clean_stale_artifacts,
     _copy_skill_package_templates,
     _render_license,
     _render_readme,
 )
 from conxa_compile.editor.action_registry import is_supported_action
-from conxa_compile.skill_package_builder_saved_skill import (
+from conxa_compile.packaging.skill_package_builder_saved_skill import (
     _build_workflow_from_saved_skill,
-    _is_login_step,
     _merge_saved_inputs_with_execution_placeholders,
     _normalize_saved_skill_inputs,
     _saved_step_to_execution_step,
     _upload_input_descriptions,
-    strip_login_steps,
 )
 
 
@@ -104,60 +102,6 @@ class TestRenderLicense:
 # ─────────────────────────────────────────────────
 # login step detection
 # ─────────────────────────────────────────────────
-
-class TestLoginStepDetection:
-    def _make_step(self, url="", title="", inner_text="", semantic="", aria="") -> dict:
-        return {
-            "page": {"url": url, "title": title},
-            "target": {"inner_text": inner_text, "aria_label": aria},
-            "semantic": {"normalized_text": semantic},
-        }
-
-    def test_detects_password_field_step(self):
-        step = self._make_step(inner_text="password")
-        assert _is_login_step(step) is True
-
-    def test_detects_sign_in_url(self):
-        step = self._make_step(url="https://app.example.com/sign-in")
-        assert _is_login_step(step) is True
-
-    def test_detects_login_title(self):
-        step = self._make_step(title="Log in to Render")
-        assert _is_login_step(step) is True
-
-    def test_neutral_step_not_detected(self):
-        step = self._make_step(url="https://dashboard.render.com/services", title="Services")
-        assert _is_login_step(step) is False
-
-    def test_strip_login_steps_removes_login_events(self):
-        events = [
-            self._make_step(url="https://app.example.com/login", inner_text="email"),
-            self._make_step(url="https://app.example.com/login", inner_text="password"),
-            self._make_step(url="https://app.example.com/dashboard", title="Dashboard"),
-            self._make_step(url="https://app.example.com/dashboard", inner_text="Create service"),
-        ]
-        clean = strip_login_steps(events)
-        assert len(clean) == 2
-        for e in clean:
-            assert "dashboard" in e["page"]["url"]
-
-    def test_strip_login_steps_no_login_returns_original(self):
-        events = [
-            self._make_step(url="https://dashboard.render.com/services", title="Services"),
-            self._make_step(url="https://dashboard.render.com/services", inner_text="New service"),
-        ]
-        assert strip_login_steps(events) == events
-
-    def test_strip_login_steps_empty_returns_empty(self):
-        assert strip_login_steps([]) == []
-
-    def test_strip_all_results_in_original_returned(self):
-        events = [
-            self._make_step(url="https://app.example.com/login", inner_text="password"),
-        ]
-        result = strip_login_steps(events)
-        assert result == events
-
 
 # ─────────────────────────────────────────────────
 # EXEC-1: conditional/branch step serializer passthrough
@@ -303,7 +247,7 @@ class TestBranchStepSerialization:
         assert "answer" not in _saved_step_to_execution_step(step)
 
     def test_a_span_answer_names_are_produced_by_the_run_not_asked_of_the_caller(self):
-        from conxa_compile.skill_package_builder_saved_skill import _produced_names
+        from conxa_compile.packaging.skill_package_builder_saved_skill import _produced_names
 
         names = _produced_names([{"type": "agent_span", "goal": "g", "answer": {
             "output_name": "verdict", "schema": {"properties": {"choice": {"type": "string"}}}}}])
@@ -399,14 +343,14 @@ class TestBranchStepSerialization:
 
     def test_confirmed_optional_interstitial_serializes_to_try_dismiss(self):
         """recording-next-steps.md Priority 2: a recorder-flagged optional_hint, once a human
-        confirms it via workflow_mutations.confirm_optional_interstitial, must produce a real
+        confirms it via popup_mutations.confirm_optional_interstitial, must produce a real
         try_dismiss branch that survives into the runtime step shape — the whole point of the
         human-gated conversion (CLAUDE.md Key Invariants: branch steps compile only from
         observed states + human confirmation)."""
         import sys
 
         sys.path.insert(0, "../conxa-builder/python")
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -443,7 +387,7 @@ class TestBranchStepSerialization:
         import sys
 
         sys.path.insert(0, "../conxa-builder/python")
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -460,7 +404,7 @@ class TestBranchStepSerialization:
         import sys
 
         sys.path.insert(0, "../conxa-builder/python")
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         original_action = {"action": "click"}
         doc = {
@@ -535,7 +479,7 @@ class TestSkillPackageConfigStructure:
 class TestSavedSkillJsonBuild:
     def test_saved_skill_export_keeps_the_compiler_synthesized_start_navigation(self, tmp_path):
         """The current compiler's own synthesized leading navigate step (intent
-        navigate_to_page, see build.py::_insert_start_navigate_step) is exported like any
+        navigate_to_page, see start_and_tabs.py::_insert_start_navigate_step) is exported like any
         other step — no special-casing strips it. (An older compiler's synthetic first step,
         tagged navigate_to_start_url, no longer gets any special treatment either: recompiling
         that old data was dropped in favor of a clear re-record message.)"""
@@ -899,7 +843,7 @@ class TestSavedSkillJsonBuild:
         assert "phase" not in recovery["steps"][1]
 
     def test_saved_skill_recovery_writes_visual_refs_from_saved_step_screenshots(self, tmp_path, monkeypatch):
-        import conxa_compile.skill_package_builder_saved_skill as skill_package_builder_saved_skill
+        import conxa_compile.packaging.skill_package_builder_saved_skill as skill_package_builder_saved_skill
 
         data_dir = tmp_path / "data"
         image_dir = data_dir / "sessions" / "sess_visual" / "images"
@@ -953,7 +897,7 @@ class TestSavedSkillJsonBuild:
         vision LLM's chosen_frame) against signals.visual.frames, instead of always
         the deterministic before_near/full_screenshot frame — and the full prose
         anchor sentence rides alongside the short anchors as its own field."""
-        import conxa_compile.skill_package_builder_saved_skill as skill_package_builder_saved_skill
+        import conxa_compile.packaging.skill_package_builder_saved_skill as skill_package_builder_saved_skill
 
         data_dir = tmp_path / "data"
         image_dir = data_dir / "sessions" / "sess_visual" / "images"
@@ -1325,7 +1269,7 @@ class TestSavedSkillJsonBuild:
 
     def test_build_skill_package_prefers_saved_skill_over_original_recording(self, tmp_path, monkeypatch):
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
 
         workspace_id = "wrk_test"
         pack = SimpleNamespace(display_name="Render")
@@ -1398,7 +1342,7 @@ class TestSavedSkillJsonBuild:
         its group (pack.json's `groups` block), so no manifest may carry a per-skill subset —
         not for a workflow that targets an app, and not for one that touches none."""
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
         from conxa_core.config import settings
 
         monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -1462,7 +1406,7 @@ class TestSavedSkillJsonBuild:
         stored urls — the runtime is the only place a definition should ever be evaluated
         against a live page, never distributed with anything sensitive baked in."""
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
         from conxa_core.config import settings
 
         monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -1527,7 +1471,7 @@ class TestSavedSkillJsonBuild:
 
     def _single_workflow_build(self, tmp_path, monkeypatch, *, visited_hosts, group):
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
         from conxa_core.config import settings
 
         monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -1723,7 +1667,7 @@ class TestUploadInputDeclaration:
 
 def test_a_package_never_ships_the_recording_persons_account_details():
     import pytest
-    from conxa_compile.skill_package_builder import _assert_no_account_text
+    from conxa_compile.packaging.skill_package_builder import _assert_no_account_text
 
     clean = {"skills": [{"steps": [{"target": {"fallback_selectors": ['label:has-text("First name") + input']}, "value": "me@x.com"}]}]}
     _assert_no_account_text(clean, "Fine")  # a typed value is not looked at
@@ -1737,7 +1681,7 @@ def test_a_package_never_ships_the_recording_persons_account_details():
 
 def test_recovery_json_carries_no_typed_value_from_the_video_words():
     """WF-9 F-6: the video model's words can quote what the person typed; they ship to customers."""
-    from conxa_compile.skill_package_builder_saved_skill import _build_saved_skill_recovery
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_saved_skill_recovery
 
     step = {
         "action": {"action": "click"}, "intent": "send_card", "target": {"role": "button", "primary_selector": "#send"},
@@ -1758,7 +1702,7 @@ def test_recovery_video_words_drop_what_the_person_typed(tmp_path, monkeypatch):
     """SG-25 residual: a name or address with no digit or quote passed the scrub. The recording's own typed values
     (3+ characters) are now removed first; a short typed value leaves ordinary words alone; no recording, no change."""
     from conxa_core.config import settings
-    from conxa_compile.skill_package_builder_saved_skill import _build_saved_skill_recovery, _recorded_typed_values
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_saved_skill_recovery, _recorded_typed_values
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     sess = tmp_path / "sessions" / "sess_typed"
@@ -1790,7 +1734,7 @@ def test_recovery_json_carries_a_trimmed_ancestor_chain(tmp_path, monkeypatch):
     """RECOV-2 phase 4: the recording's ancestor chain reaches recovery.json as at most 6 levels of
     tag / id / classes / short text, never outer_html, with the same scrubs as the video words."""
     from conxa_core.config import settings
-    from conxa_compile.skill_package_builder_saved_skill import (
+    from conxa_compile.packaging.skill_package_builder_saved_skill import (
         _build_saved_skill_recovery, _recorded_ancestors, _recorded_typed_values,
     )
 

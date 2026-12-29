@@ -1,4 +1,4 @@
-"""Measure the memory the 8 GB rule is about (docs/Positioning-Local-First.md section 15): idle under ~300 MB, a run under ~1 GB.
+"""Measure the memory the 8 GB rule is about (docs/archive/design/Positioning-Local-First.md section 15): idle under ~300 MB, a run under ~1 GB.
 
     python scripts/measure_memory.py <pid-of-the-Conxa-app> [seconds]
 

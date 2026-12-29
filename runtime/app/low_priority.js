@@ -1,5 +1,5 @@
 "use strict";
-// low_priority.js — running a workflow must not make the person's computer feel slow (docs/Positioning-Local-First.md
+// low_priority.js — running a workflow must not make the person's computer feel slow (docs/archive/design/Positioning-Local-First.md
 // section 15). Priority is inherited, so lowering this process also lowers the browser it opens.
 
 const os = require("os");

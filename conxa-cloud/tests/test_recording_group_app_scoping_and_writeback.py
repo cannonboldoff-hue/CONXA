@@ -17,7 +17,7 @@ import pytest  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage.group_store import add_app, create_group, get_group, set_group_app_auth  # noqa: E402
 from conxa_core.storage.workflow_store import create_workflow  # noqa: E402
-from conxa_compile.saved_session import read_state  # noqa: E402
+from conxa_compile.sign_in.saved_session import read_state  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
 from handlers.session import SessionMixin, _refresh_group_app_sessions  # noqa: E402
 import handlers.session as session_module  # noqa: E402
@@ -28,7 +28,7 @@ def probe_says(monkeypatch):
     """The write-back runs at once (not on a thread) and the sign-in check answers `verdict` for every app."""
     def _set(verdict):
         monkeypatch.setattr(session_module, "_in_background", lambda fn: fn())
-        monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync",
+        monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync",
                             lambda targets, _apps, **_kw: {a.id: verdict for a in targets})
     return _set
 
@@ -106,7 +106,7 @@ def test_unconnected_app_the_start_url_does_not_match_does_not_gate_recording(is
     workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
 
     created = []
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "ready" for a in targets})
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "ready" for a in targets})
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: created.append(1) or _FakeSess())
 
     from handlers.session import group_apps_needing_sign_in
@@ -243,7 +243,7 @@ def test_expired_google_blocks_recording(isolated_data_dir, monkeypatch):
     _age_checked_at(group.id, render_id, 700)  # past the gate's probe TTL, so it re-checks
     workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
 
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "expired" for a in targets})
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "expired" for a in targets})
 
     h = _Harness()
     with pytest.raises(_CommandError) as exc_info:
@@ -262,7 +262,7 @@ def test_unconfirmed_google_session_blocks_recording(isolated_data_dir, monkeypa
     _age_checked_at(group.id, render_id, 700)
     workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
     created = []
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "unverified" for a in targets})
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "unverified" for a in targets})
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: created.append(1) or _FakeSess())
 
     h = _Harness()
@@ -289,7 +289,7 @@ def test_expired_sibling_app_does_not_block_recording(isolated_data_dir, monkeyp
     def _probe(app):
         return "expired" if app.name == "Slack" else "ready"
 
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: _probe(a) for a in targets})
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: _probe(a) for a in targets})
 
     from handlers.session import group_apps_needing_sign_in
 
@@ -306,7 +306,7 @@ def test_a_discarded_recording_does_not_clear_an_expired_verdict(isolated_data_d
     )
     _age_checked_at(group.id, slack_id, 700)
     workflow = create_workflow("Create a lead", "https://slack.test/app", group_id=group.id)
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "expired" for a in targets})
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "expired" for a in targets})
 
     h = _Harness()
     with pytest.raises(_CommandError):
@@ -343,7 +343,7 @@ def test_recently_checked_app_is_not_reprobed(isolated_data_dir, monkeypatch):
         calls.append(app.id)
         return "ready"
 
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: _probe(a) for a in targets})
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: _probe(a) for a in targets})
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: _FakeSess())
     monkeypatch.setattr(session_module._recorder_registry, "pop", lambda _sid: None)
 
@@ -573,13 +573,13 @@ def test_done_holds_the_recorder_until_the_check_ends(monkeypatch):
 
 def test_the_write_back_keeps_a_sign_in_saved_while_it_was_checking(isolated_data_dir, monkeypatch):
     """The check runs on a thread and finishes after the recorded sign-in joined the bucket: that sign-in stays."""
-    from conxa_compile.recorded_sign_ins import save_sign_ins
-    from conxa_compile.saved_session import write_state
+    from conxa_compile.sign_in.recorded_sign_ins import save_sign_ins
+    from conxa_compile.sign_in.saved_session import write_state
     from conxa_core.storage.group_store import builder_bucket_path
 
     later = []
     monkeypatch.setattr(session_module, "_in_background", later.append)
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync",
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync",
                         lambda targets, _apps, **_kw: {a.id: "ready" for a in targets})
     google = {"name": "SID", "domain": ".google.com", "path": "/", "value": "old"}
     bucket = builder_bucket_path()

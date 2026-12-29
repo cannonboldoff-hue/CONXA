@@ -23,8 +23,8 @@ UNKNOWN_NAMES = "Alpha,Beta,Gamma\n" + UNTIDY_ROWS   # code can tell Beta and Ga
 
 @pytest.fixture
 def app(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
-    from handlers.my_workflows import MyWorkflowsMixin
+    from conxa_compile.running import computer_runtime as cr
+    from handler_parts import MyWorkflows as MyWorkflowsMixin
 
     sent, asked = [], []
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "home")
@@ -111,10 +111,11 @@ def test_a_list_row_waits_for_a_short_hold_on_the_computer_instead_of_stopping_t
     """BUG-56: looking at or running a schedule holds the computer's run lock for a moment; a row waits for it."""
     import threading
 
+    from handler_parts import MyWorkflows
     from handlers import my_workflows as mw
 
     mw._LOCK.acquire()
     threading.Timer(0.3, mw._LOCK.release).start()
     with pytest.raises(mw._CommandError) as said:
-        mw.MyWorkflowsMixin().cmd_list_step({"batch_id": "nothing"}, "1")
+        MyWorkflows().cmd_list_step({"batch_id": "nothing"}, "1")
     assert said.value.code != "busy"

@@ -3,8 +3,8 @@
 Pillow < 11.1.0 imports `numpy.typing` unconditionally at runtime (see
 `PIL/_typing.py`), not just for type checking. On a machine with a large
 numpy-dependent site-packages tree, loading numpy's native OpenBLAS extension
-from inside a background dispatch thread — which is how `handlers/compile.py`
-lazily imports `conxa_compile.recorder.frame_extractor` on every compile — can
+from inside a background dispatch thread — where command handlers import their
+Pillow users lazily — can
 deadlock in the Windows loader lock and hang the compile forever with no error
 (see FIX.md, 2026-08-15, "Fixed a compile freeze at 'Loading session
 events…'"). `requirements.txt` now floors Pillow at >=11.1.0, which moved that
@@ -23,9 +23,9 @@ import sys
 from pathlib import Path
 
 
-def test_recorder_visual_does_not_import_numpy() -> None:
+def test_picture_helpers_do_not_import_numpy() -> None:
     probe = (
-        "import conxa_compile.recorder.visual, sys; "
+        "import conxa_compile.llm.anchor_vision_llm, sys; "
         "sys.exit(1 if 'numpy' in sys.modules else 0)"
     )
     # pytest.ini's `pythonpath` setting only affects pytest's own sys.path, not a
@@ -46,7 +46,7 @@ def test_recorder_visual_does_not_import_numpy() -> None:
         env=env,
     )
     assert result.returncode == 0, (
-        "conxa_compile.recorder.visual pulled numpy into sys.modules — this is "
+        "conxa_compile.llm.anchor_vision_llm pulled numpy into sys.modules — this is "
         "the exact import chain that deadlocked compiles (Pillow's PIL/_typing.py "
         f"importing numpy.typing at runtime). Pillow version regression?\n"
         f"stdout={result.stdout!r} stderr={result.stderr!r}"

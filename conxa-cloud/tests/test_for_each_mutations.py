@@ -3,7 +3,8 @@ for_each, mirroring the branch-primitive scaffolding tests."""
 
 from __future__ import annotations
 
-from conxa_compile.editor.workflow_mutations import _new_manual_step, insert_step_after
+from conxa_compile.editor.mutation_common import _new_manual_step
+from conxa_compile.editor.workflow_mutations import insert_step_after
 
 
 def test_new_manual_step_scaffolds_a_loadable_for_each():

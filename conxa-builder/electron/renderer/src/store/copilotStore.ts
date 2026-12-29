@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { loadLastCopilotSession, type CopilotProposal, type CopilotTurnMessage } from '@/api/workflowApi'
+import { loadLastCopilotSession, type CopilotProposal, type CopilotTurnMessage } from '@/api/copilotApi'
 
 /** Verified retest state (BUILD-26 stage e), seeded once a proposal is accepted. 'confirming'
  *  shows the non-reversible-action count before anything runs; 'running' streams rebuild/retest

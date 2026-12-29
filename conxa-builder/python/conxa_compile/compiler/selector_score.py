@@ -63,10 +63,6 @@ def rank_selectors_scored(selectors: dict[str, Any], policy: dict[str, Any]) -> 
     return rows
 
 
-def ordered_selector_strings(selectors: dict[str, Any], policy: dict[str, Any]) -> list[str]:
-    return [v for _, _, v in rank_selectors_scored(selectors, policy)]
-
-
 def rank_labeled_selector_candidates(
     candidates: list[tuple[str, str]], policy: dict[str, Any]
 ) -> list[str]:
@@ -156,7 +152,7 @@ def tag_orthogonality_class(engine: str) -> str:
 
 
 def confidence_from_signal_rows(signals: list[dict[str, Any]]) -> float:
-    """Dict-based twin of ``compiler.build._confidence_from_identity_bundle``.
+    """Dict-based twin of ``compiler.build_identity._confidence_from_identity_bundle``.
 
     Same formula (strongest signal's durability, discounted when signals don't span >=2
     orthogonality classes or when none matched uniquely at compile time), but works off the

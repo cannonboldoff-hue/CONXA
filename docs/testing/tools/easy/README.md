@@ -1,6 +1,6 @@
 # Easy cases, replayed by script (no AI)
 
-18 cases against the Conxa **dev** app: W1-W9 (workflows) and R1-R9 (recovery), as defined in `docs/17-CLOSE-EASY-THEN-MEDIUM-PLAYBOOK.md`. A pass here is a few tries per case, not a measured reliability number.
+18 cases against the Conxa **dev** app: W1-W9 (workflows) and R1-R9 (recovery), as defined in `docs/archive/testing-history/17-CLOSE-EASY-THEN-MEDIUM-PLAYBOOK.md`. A pass here is a few tries per case, not a measured reliability number.
 
 ## Run
 
@@ -58,7 +58,7 @@ In one `run-all` pass, R1, R5 and R9 are `BLOCKED` if the case they reuse was in
 | R9 | GitHub | 1 issue | goes with the repository |
 | W8 | Jira | tickets in `KAN`, one throwaway space, the label `QA-EZ-F4` | the script deletes tickets and space; the label stays. On `CLEANUP FAILED`, delete by hand (search the stamp) |
 | R6 | Jira | spaces `QA-EZ-F4-R6 <stamp> ...` | the script deletes them for good (no trash). On `CLEANUP FAILED`, by hand |
-| W1, W3, R4 | this computer | files in `Downloads` | the script deletes the runs' files on PASS; the file the test saved, and any left after a failure, by hand |
+| W1, W3, R4 | this computer | files in `Downloads/Conxa/<workflow>` | the script deletes the runs' files on PASS; the file the test saved, and any left after a failure, by hand |
 | every recorded case | Conxa dev app | a workflow and its chats, approved, not released | delete in the app |
 
 W2, W5, W6, R2, R3, R5, R7 and R8 only read.

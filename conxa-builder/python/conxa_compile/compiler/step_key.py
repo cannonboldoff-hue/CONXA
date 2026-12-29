@@ -36,7 +36,7 @@ def step_key_index_map(steps: list[Any]) -> dict[str, int]:
     `steps`, for any code that holds a step_key (from a stored suggestion/finding/edit-log
     entry) and needs the real step behind it — not just to recompute the key list itself.
     Shared rather than re-derived per caller (`{k: i for i, k in enumerate(step_keys(...))}`
-    was starting to get copy-pasted — see build.py::_rewrite_loop_suggestions_for_review)."""
+    was starting to get copy-pasted — see build_review.py::_rewrite_loop_suggestions_for_review)."""
     return {k: i for i, k in enumerate(step_keys(steps))}
 
 

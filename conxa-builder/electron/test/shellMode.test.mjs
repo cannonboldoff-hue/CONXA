@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modeForPath, allowedModes, listProgress, syncAgo } from '../renderer/src/lib/shellMode.ts'
+import { modeForPath, allowedModes, syncAgo } from '../renderer/src/lib/shellMode.ts'
 
 test('modeForPath', () => {
   for (const p of ['/chat', '/chat/abc', '/my-workflows', '/my-workflows/w/s', '/schedule', '/schedule/new']) {
@@ -25,10 +25,6 @@ test('allowedModes', () => {
   assert.deepEqual(allowedModes(me({ groups: { g: ['run'] } })), ['chat'])
   assert.deepEqual(allowedModes(me({})), [])
   assert.deepEqual(allowedModes(me({ can_chat: false, can_build: true, is_admin: true })), ['builder'])
-})
-
-test('listProgress', () => {
-  assert.equal(listProgress(7, 50, 6, 0), 'Row 7 of 50 · 6 done · 0 failed · 44 left')
 })
 
 test('syncAgo', () => {

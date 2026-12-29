@@ -4,7 +4,7 @@ Guidance for Claude Code in this repository. Detail lives in `docs/`; this file 
 
 ## What this is
 
-Conxa learns a browser task by watching a person do it once, then does it the same way every time, on that person's own computer. Companies use it to automate their own repetitive browser work. Market: any regulated small or mid-size office doing repetitive browser work that cannot hand its data to an AI company, worldwide (banks, insurers, healthcare billing, logistics, HR and payroll). Starting market: accounting firms and stockbrokers in India, on GST, Income Tax, MCA, TRACES, NSE, BSE. Promise: *"Show it once. It runs on your computer, the same way, every time."* Product strategy: `docs/PRD.md` (plain-language, v4) and `docs/Positioning-Local-First.md` (decisions plus suggestions); exact rules and build status: `docs/archive/PRD-2026-12-06-v3.1.md` and `docs/TRD.md`.
+Conxa learns a browser task by watching a person do it once, then does it the same way every time, on that person's own computer. Companies use it to automate their own repetitive browser work. Market: any regulated small or mid-size office doing repetitive browser work that cannot hand its data to an AI company, worldwide (banks, insurers, healthcare billing, logistics, HR and payroll). Starting market: accounting firms and stockbrokers in India, on GST, Income Tax, MCA, TRACES, NSE, BSE. Promise: *"Show it once. It runs on your computer, the same way, every time."* Product strategy: `docs/PRD.md`. How it works: `docs/TRD.md`.
 
 One app, called Conxa, for everyone (Windows; Mac built, never tested on a real Mac): a person builds and runs workflows in it, and what they see depends on their role and groups. An author records a workflow, answers its questions, tests it and submits it; an admin approves it and releases it to groups; every computer in those groups gets it. Staff run it by button, form, spreadsheet, chat or schedule. The cloud coordinates (sign-in, approval, sync, audit, billing, AI proxy); it never records, compiles or executes. There is no separate run-only app, no per-company installer, and no link to outside AI apps.
 
@@ -35,14 +35,16 @@ Three roles use Conxa inside a company: the **admin** (usually one; an admin can
 
 ## Docs — read the relevant one before non-trivial changes
 
-- `docs/PRD.md` — what Conxa is, who pays, why; owner decisions and open questions (§16). `docs/Positioning-Local-First.md` — the local-first direction it came from.
-- `docs/TRD.md` — authoritative architecture: recorder, compiler, runtime, auth, API, recovery cascade.
+- `docs/README.md` — the map of `docs/`, and the rules for writing there.
+- `docs/PRD.md` — what Conxa is, who pays, why; owner decisions and open questions (§16).
+- `docs/TRD.md` — index of the architecture reference; one file per section in `docs/trd/` (recorder, compiler, runtime, auth, API, recovery cascade). `TRD §9.5` is in `trd/09-execution.md`.
 - `docs/App-Flow.md` — end-to-end user flows.
-- `docs/Backend-Schema.md` — data models, API contracts, KV namespaces, telemetry events.
+- `docs/Backend-Schema.md` — index of data models, API contracts, KV namespaces, telemetry events; one file per section in `docs/schema/`.
 - `docs/UI-UX-Brief.md` — every screen. UI changes also read that app's `PRODUCT.md` + `DESIGN.md` (`conxa-cloud/frontend/`, `conxa-builder/electron/renderer/`).
 - `docs/Security.md` — security gap tracker (SG-xx). `docs/Auth-and-Updater.md` — auth and both auto-updaters. `docs/Audit-and-Control.md` — admin control and audit trail.
 - `docs/archive/MDs/Popup-and-State-Handling.md`, `docs/archive/MDs/Understanding-First-Harness.md` — popup and understanding-first designs.
 - `docs/cost_model.md` — LLM cost decisions. `SHIP-GUIDE.md` — releases.
+- `docs/testing/` — the pilot gate, pilot bugs and replay scripts. `docs/business/` — pitch deck and investor answers.
 - `TODO.md` — the backlog. `Done.md` — completed items.
 - `docs/archive/` — history only. Read `docs/archive/MDs/refactors/PHASE_4_REFACTOR_REPORT.md` before trying to split `config.py` again.
 
@@ -157,7 +159,7 @@ Each is explained in full in `docs/TRD.md`.
 
 ## Keeping docs current
 
-After significant changes, update the matching doc: architecture, auth or recovery → `TRD.md`; endpoints or data models → `TRD.md` + `Backend-Schema.md`; user flows → `App-Flow.md`; screens → `UI-UX-Brief.md`. Bug fixes, refactors, config and test changes need no doc update. Never edit `docs/PRD.md` for features; it changes only for company-level strategy shifts.
+After significant changes, update the matching doc: architecture, auth or recovery → `docs/trd/`; endpoints or data models → `docs/trd/03-cloud.md` + `docs/schema/`; user flows → `App-Flow.md`; screens → `UI-UX-Brief.md`. Bug fixes, refactors, config and test changes need no doc update. Change the section that already covers the subject; never add a dated addendum, never renumber a section, and delete what the change made untrue. Finished plans and reports go to `docs/archive/`. Never edit `docs/PRD.md` for features; it changes only for company-level strategy shifts.
 
 **TODO.md:** when an item is done, cut it out of `TODO.md` and file it in `Done.md` under its area (BUILD, EXEC, RT…) in ID order, with a `**Resolved:** YYYY-MM-DD` line and one line on the fix; update the summary table and any cross-references. Add newly found open work to `TODO.md`.
 

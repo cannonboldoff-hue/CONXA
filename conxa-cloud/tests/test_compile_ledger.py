@@ -9,9 +9,10 @@ from unittest.mock import patch
 
 from conxa_core.config import settings
 
-from conxa_compile.compiler.build import _record_drops, compile_skill_package
+from conxa_compile.compiler.build_prepare import _record_drops
+from conxa_compile.compiler.build import compile_skill_package
 from conxa_compile.pipeline.run import run_pipeline
-from conxa_compile.skill_package_builder_saved_skill import _drop_unreferenced_inputs
+from conxa_compile.packaging.skill_package_builder_saved_skill import _drop_unreferenced_inputs
 from tests.test_second_opinion import _compile_fixture, _minimal_click_event
 
 
@@ -109,7 +110,8 @@ def test_a_dropped_value_is_kept_on_the_ledger_and_merged_passes_are_named():
 
 
 def test_clarify_asks_about_a_lost_value_but_not_one_a_merged_step_kept():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
 
     doc = {"skills": [{"steps": [{"action": "click", "intent": "go"}]}]}
     merged = [{"sequence": 1, "pass": "date_collapsed", "action": "select", "value": "2026"}]
@@ -240,8 +242,8 @@ def _react_select_events() -> list[dict]:
 
 def _compile_doc(raw: list[dict], *extra_patches) -> dict:
     """The compile handler's path on a recording: pipeline, compiler, inputs from the steps, the build check."""
-    from conxa_compile.compiler.build import record_unbuildable
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.compiler.build_prepare import record_unbuildable
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
     from conxa_compile.pipeline.run import pipeline_drops
 
     evs = run_pipeline(copy.deepcopy(raw))
@@ -264,7 +266,7 @@ def test_a_react_select_pick_ships_a_step_that_uses_its_input(tmp_path):
     report has nothing unaccounted for."""
     import json
 
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc = _compile_doc(_react_select_events())
     assert [i["id"] for i in doc["inputs"]] == ["react_select_2_listbox"]
@@ -287,7 +289,8 @@ def test_an_action_a_pass_loses_without_a_record_is_named_and_must_be_acknowledg
     """BUILD-23: the old silent tail-truncation, simulated. The lost pick is on the report as `unaccounted`, and the
     person is told in plain words, by a question that blocks test and approval until answered."""
     from conxa_compile.conversation import question_plan
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
 
     truncate = patch("conxa_compile.compiler.build.collapse_choice_group_runs",
                      lambda steps, events, pol, absorbed=None: steps[:-1])
@@ -305,7 +308,7 @@ def test_an_action_a_pass_loses_without_a_record_is_named_and_must_be_acknowledg
 
 def test_a_step_the_build_cannot_carry_and_the_input_only_it_used_are_named_in_the_compile_report():
     """BUILD-24: the build's own rules, run at compile time. The step goes on the ledger, its input in `dropped_inputs`."""
-    from conxa_compile.compiler.build import record_unbuildable
+    from conxa_compile.compiler.build_prepare import record_unbuildable
 
     doc = {
         "inputs": [{"id": "city"}, {"id": "name"}],

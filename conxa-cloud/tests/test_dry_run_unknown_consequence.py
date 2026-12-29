@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conxa_compile.skill_package_builder_saved_skill import _mark_unclassified_click
+from conxa_compile.packaging.skill_package_builder_saved_skill import _mark_unclassified_click
 
 
 def _out(raw):

@@ -89,10 +89,6 @@ class CloudSyncMixin:
         """Builds and AI credits this one person has used this period (never the company's total)."""
         return self._cloud_json("/api/v1/usage/me")
 
-    def cmd_my_submissions(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Review status of what was sent: waiting, rejected (with the reason) or live."""
-        return self._cloud_json("/api/v1/me/submissions")
-
     def cmd_polish_bug_report(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person's rough note, rewritten clearly by the AI. Nothing is sent to the Conxa team."""
         from conxa_compile.llm.client import call_llm
@@ -137,13 +133,6 @@ class CloudSyncMixin:
             "attachments": attachments,
         })
 
-    def cmd_compile_usage(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """What each compile of one workflow used (video, screenshot and text tokens)."""
-        from urllib.parse import quote
-
-        workflow_id = str(payload.get("workflow_id") or "").strip()
-        return self._cloud_json(f"/api/v1/usage/compiles?workflow_id={quote(workflow_id)}")
-
     def _studio_sync(self):
         from services.studio_sync import StudioSync
 
@@ -160,7 +149,7 @@ class CloudSyncMixin:
         bundle = f"workflow:{_safe_id(payload.get('workflow_id'), 'workflow_id')}"
         sync = self._studio_sync()
         known = sync._state().get(bundle)
-        mine = local_bundles(sync.user_id).get(bundle)
+        mine = local_bundles(sync.user_id, bundle).get(bundle)
         saved = bool(known and mine and {p: _sha(r) for p, r in mine["files"].items()} == known.get("local"))
         from conxa_compile.conversation import runtime_state
 
@@ -210,7 +199,7 @@ class CloudSyncMixin:
                        done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
                        done.get("requests"), int(took * 1000))
             try:  # the company's app lists: take what is missing here, send what is new here
-                from conxa_compile import shared_google
+                from conxa_compile.sign_in import shared_google
 
                 done["downloaded"] = (done.get("downloaded") or 0) + shared_google.pull_groups(self._cloud_json)
                 shared_google.pull_group_apps(self._cloud_json)
@@ -240,7 +229,7 @@ class CloudSyncMixin:
 
     def _resubmit_approved(self, rid: str) -> None:
         """Approved workflows whose send to the admin failed earlier are sent again now that the cloud answered."""
-        from conxa_compile import submit_pending
+        from conxa_compile.packaging import submit_pending
         from conxa_core.storage.workflow_store import list_workflows
 
         for wf in list_workflows():
@@ -249,16 +238,16 @@ class CloudSyncMixin:
 
     def _pull_released(self) -> None:
         """Which of this person's approved workflows the admin has released, so the sidebar stops saying "waiting"."""
-        from conxa_compile import release_state
+        from conxa_compile.packaging import release_state
         from conxa_core.storage.workflow_store import list_workflows
 
         try:
-            reply = self.cmd_my_submissions({}, "")
+            reply = self._cloud_json("/api/v1/me/submissions")
         except Exception:  # noqa: BLE001 -- a release lookup must never fail a sync; the last known state stays
             return
         workflows = list_workflows()
         local = [(wf.id, getattr(wf, "slug", "") or "") for wf in workflows]
-        before = release_state._read() if release_state._path().exists() else None   # the first look only remembers
+        before = release_state.read_ids(release_state._path()) if release_state._path().exists() else None   # the first look only remembers
         now = release_state.from_submissions(reply, local)
         release_state.replace(now)
         if before is not None and getattr(self, "_notify", None):

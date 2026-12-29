@@ -6,7 +6,7 @@ fingerprint, never an email address."""
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import _build_element_fingerprint, _section_heading
+from conxa_compile.compiler.build_identity import _build_element_fingerprint, _section_heading
 from tests.test_phases import _minimal_click_event
 
 

@@ -369,7 +369,7 @@ def _auth_missing(workflow: Any) -> bool:
 
 def _released_runs_failing(workflow: Any) -> bool:
     """The last three runs of this released workflow on this computer all failed. Never raises."""
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     try:
         return cr.recently_failing(cr.home(), str(getattr(workflow, "slug", "") or ""))
@@ -404,9 +404,9 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     # The thread file is read and folded once: the screen asks for the lifecycle after every new
     # chat item, so reading it per helper made the cost grow with the length of the chat.
     items = _thread_items(workflow.id)
-    from conxa_compile import submit_pending
+    from conxa_compile.packaging import submit_pending
 
-    from conxa_compile import release_state
+    from conxa_compile.packaging import release_state
 
     released = release_state.is_released(workflow.id)
     flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id),

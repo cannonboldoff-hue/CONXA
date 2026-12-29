@@ -541,7 +541,7 @@ def test_semantic_description_patch_rejects_empty():
 @pytest.mark.parametrize("kind", ["if_present", "try_dismiss", "wait_for_one_of"])
 def test_an_inserted_branch_step_is_pointed_at_its_source_element_without_being_refused(kind):
     from conxa_compile.editor.copilot_proposals import identity_patch_from_source
-    from conxa_compile.editor.workflow_mutations import _new_manual_step
+    from conxa_compile.editor.mutation_common import _new_manual_step
     from conxa_compile.policy.bundle import get_policy_bundle
 
     source = {"target": {"primary_selector": "internal:role=link[name=\"report.pdf\"i]", "fallback_selectors": []},

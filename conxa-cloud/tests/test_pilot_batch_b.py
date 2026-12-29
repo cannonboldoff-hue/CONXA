@@ -11,10 +11,11 @@ import pytest
 from conxa_compile.compiler import first_row
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.compiler.upload_binding import PICKED_FILES, remember_picked_paths
-from conxa_compile.conversation import clarify, replay
+from conxa_compile.conversation import answering, clarify, page_evidence, replay
 from conxa_compile.conversation import timeline_understanding as tu
 from conxa_compile.editor.copilot_proposals import gate_structural_proposals
-from conxa_compile.editor.workflow_mutations import bind_first_row, inputs_a_run_needs
+from conxa_compile.editor.parameterize import bind_first_row
+from conxa_compile.editor.input_mutations import inputs_a_run_needs
 from conxa_core.config import settings
 from conxa_core.studio_sync_files import allowed_path
 
@@ -67,17 +68,17 @@ def test_always_the_same_file_is_offered_only_when_its_place_is_known(tmp_path, 
     pick = remember_picked_paths(folder, [str(file)])
     doc, q = _upload_question({"file_pick": {"pick_id": pick}}, "picked")
     assert [c["id"] for c in q["choices"]] == ["input", "fixed"] and "“a.txt”" in q["title"]
-    ops = clarify.plan_answer(q, {"choice": "fixed"}, doc)[0]
+    ops = answering.plan_answer(q, {"choice": "fixed"}, doc)[0]
     assert ops[0]["op"] == "send_recorded_file" and ops[0]["recorded_file"] == f"picked/{pick}"
     assert "docs" not in json.dumps([q, ops]) and not allowed_path("workflow", f"session/{PICKED_FILES}")   # the path never syncs
     assert [c["id"] for c in _upload_question({"file_pick": {"pick_id": "1"}}, "picked")[1]["choices"]] == ["input"]   # file gone
 
 
 def test_the_path_is_in_neither_the_workflow_nor_the_package_and_only_this_computer_fills_it(tmp_path, monkeypatch):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.compiler.upload_binding import recorded_file_values
-    from conxa_compile.editor.workflow_mutations import merge_skill_inputs, recorded_file_input
-    from conxa_compile.skill_package_builder_saved_skill import _merge_saved_inputs_with_execution_placeholders
+    from conxa_compile.editor.input_mutations import merge_skill_inputs, recorded_file_input
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _merge_saved_inputs_with_execution_placeholders
 
     here, other = tmp_path / "here", tmp_path / "other"
     file = tmp_path / "private" / "a.txt"
@@ -106,7 +107,7 @@ def test_the_path_is_in_neither_the_workflow_nor_the_package_and_only_this_compu
     (current / "manifest.json").write_text(json.dumps({"name": "Send"}), encoding="utf-8")
     (current / "inputs.json").write_text(json.dumps({"inputs": packed}), encoding="utf-8")
     sent = []
-    monkeypatch.setattr("conxa_compile.runtime_tool.call_runtime_tool", lambda _d, tool, args, **_k: sent.append(args["inputs"]) or {})
+    monkeypatch.setattr("conxa_compile.packaging.runtime_tool.call_runtime_tool", lambda _d, tool, args, **_k: sent.append(args["inputs"]) or {})
     call = cr.call_tool(tmp_path / "c", tmp_path / "d")
     run = {"skill": "send", "workspace_id": "org", "inputs": {name: ""}}
 
@@ -171,8 +172,8 @@ def test_words_seen_as_a_list_option_before_it_was_picked_prove_nothing(monkeypa
     monkeypatch.setattr(sn, "read_dom_snapshot", lambda _s, h: {"a": "<p>Case</p>", "b": "<p>Case</p><li>Escalated</li><b>Case saved</b>"}[h])
     doc = _doc(*[{"action": a} for a, _t, _h in acts])
     doc["meta"]["source_session_id"] = "s1"
-    assert clarify.step_where_words_appear(doc, "escalated") == clarify.ALREADY_SHOWN
-    assert clarify.step_where_words_appear(doc, "case saved") != clarify.ALREADY_SHOWN
+    assert page_evidence.step_where_words_appear(doc, "escalated") == page_evidence.ALREADY_SHOWN
+    assert page_evidence.step_where_words_appear(doc, "case saved") != page_evidence.ALREADY_SHOWN
 
 
 def test_what_was_really_picked_stands_beside_the_summary():
@@ -230,7 +231,7 @@ def test_only_answers_that_all_said_no_are_asked_again(monkeypatch, first, asks_
 # ── PG-22: the recorded option, when the typed text stays as recorded ────────────────────────
 
 def test_a_fixed_text_and_a_known_option_are_found_by_the_options_own_words():
-    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _follow_typed_pick
 
     def built(typed):
         steps = [{"action": "type", "value": typed},
@@ -386,7 +387,7 @@ def test_a_step_that_cannot_be_undone_never_follows_the_first_row():
 
 
 def test_a_built_click_judged_impossible_to_undo_never_becomes_an_address():
-    from conxa_compile.editor.workflow_mutations import _address_step
+    from conxa_compile.editor.parameterize import _address_step
 
     def link(reversible):
         return {"action": "click", "identity_bundle": {"fingerprint": {"tag": "a", "role": "link"}},
@@ -412,7 +413,7 @@ def test_the_open_question_offers_it_and_a_bound_row_settles_it():
     q = clarify.not_variable_question(value, keys, doc, BINDING)
     assert [c["id"] for c in q["choices"]] == ["first_row", "fixed"] and "sorted" in q["choices"][0]["detail"]
     assert [c["id"] for c in clarify.not_variable_question(value, keys, doc)["choices"]] == ["fixed"]
-    ops, receipt = clarify.plan_answer(q, {"choice": "first_row"}, doc)
+    ops, receipt = answering.plan_answer(q, {"choice": "first_row"}, doc)
     assert ops[0]["op"] == "bind_first_row" and receipt == "Always the first row of the list"
     assert not clarify.not_variable_settled(q, doc)
     assert clarify.not_variable_settled(q, bind_first_row(doc, 0, BINDING))

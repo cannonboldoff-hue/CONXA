@@ -20,9 +20,9 @@ from conxa_core.storage.json_store import read_skill, write_skill  # noqa: E402
 from conxa_core.storage.workflow_store import get_workflow, save_workflow, set_workflow_test_result  # noqa: E402
 from conxa_compile.conversation import clarify_store, runtime_state, thread_store as ts  # noqa: E402
 from conxa_compile.conversation.lifecycle import lifecycle_for_workflow  # noqa: E402
-from handlers import test_flow  # noqa: E402
+from handlers import autofix_flow, test_flow  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
-from handlers.workflows import (  # noqa: E402
+from handlers.test_run import (  # noqa: E402
     _app_layer_supports,
     _drive_runtime_pauses,
     _extract_fork_pause,
@@ -1041,7 +1041,7 @@ def test_a_secret_test_input_is_hidden_on_the_card_and_never_saved(env, monkeypa
     assert ran[0]["user_password"] == "ZzDummyPw!8812"                       # the run gets the real value
     thread = str(ts.load(f"wf:{wf.id}", limit=200)["items"])
     assert "ZzDummyPw" not in thread                                         # the thread keeps only a mask
-    assert test_flow.last_test_inputs(get_workflow(wf.id))["user_password"] == "ZzDummyPw!8812"   # this session only
+    assert autofix_flow.last_test_inputs(get_workflow(wf.id))["user_password"] == "ZzDummyPw!8812"   # this session only
 
 
 def test_test_again_after_a_restart_asks_for_the_secret_instead_of_running_without_it(env, monkeypatch):
@@ -1057,9 +1057,10 @@ def test_test_again_after_a_restart_asks_for_the_secret_instead_of_running_witho
     write_skill("skill_t1", doc)
     set_workflow_test_result(wf.id, status="failed", inputs={"po_number": "PO-1", "user_password": "ZzDummyPw!8812"})
     monkeypatch.setattr(test_flow, "_secret_test_inputs", {})                      # Studio restarted
+    monkeypatch.setattr(autofix_flow, "_secret_test_inputs", {})                      # Studio restarted
     ran: list = []
     monkeypatch.setattr(b, "_tf_run_test", lambda *a, **k: ran.append(a) or "passed")
-    inputs = test_flow.last_test_inputs(get_workflow(wf.id))
+    inputs = autofix_flow.last_test_inputs(get_workflow(wf.id))
     assert "user_password" not in inputs
     b._tf_background(wf.id, inputs, True, True)
     assert ran == []                                                              # nothing ran without the password
@@ -1072,11 +1073,11 @@ def test_test_again_after_a_restart_asks_for_the_secret_instead_of_running_witho
 
 
 def test_no_just_do_it_lets_the_test_run_past_that_step_and_the_card_says_so(env):
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import clarify, step_naming
     from conxa_core.storage.json_store import read_skill
 
     b, wf, _out = env
-    keys = clarify.step_keys(clarify._steps(read_skill("skill_t1")))
+    keys = clarify.step_keys(step_naming._steps(read_skill("skill_t1")))
     clarify_store.save(wf.id, {"questions": [
         {"id": f"confirm:{keys[2]}", "kind": "confirm", "status": "answered", "step_keys": [keys[2]], "answer": {"choice": "no"}},
         {"id": f"confirm:{keys[1]}", "kind": "confirm", "status": "answered", "step_keys": [keys[1]], "answer": {"choice": "yes"}},
@@ -1121,7 +1122,7 @@ def test_a_failed_send_keeps_the_approval_and_is_retried_after_the_next_sync(env
     assert [p["version"] for p in sent] == ["1.0.0"]
     assert lifecycle_for_workflow(get_workflow(wf.id))["note"] == "Approved · waiting for release"
     # BUG-02: once the admin releases it, a sync says so; sending a new version puts it back to waiting.
-    from conxa_compile import release_state
+    from conxa_compile.packaging import release_state
 
     live = {"workflows": {wf.id: {"latest_version": "1.0.0", "live_version": "1.0.0"}}}
     release_state.replace(release_state.from_submissions(live, [(wf.id, wf.slug)]))

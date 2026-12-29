@@ -31,3 +31,14 @@ if (process.env.CONXA_TEST_PANEL) {
   const get = engine.getCachedBrowser;
   engine.getCachedBrowser = async (...a) => { const r = await get(...a); return r && r.context ? { ...r, hostOwned: true } : r; };
 }
+
+// CONXA_TEST_SLOW_SAVE: saving the new sign-in takes this many ms longer, so a test can press Stop while it runs.
+if (process.env.CONXA_TEST_SLOW_SAVE) {
+  const engine = require("../../app/browser");
+  const save = engine.saveReAuthState;
+  engine.saveReAuthState = async (...a) => {
+    process.stderr.write("TEST_SAVE_STARTED\n");
+    await new Promise((r) => setTimeout(r, Number(process.env.CONXA_TEST_SLOW_SAVE)));
+    return save(...a);
+  };
+}

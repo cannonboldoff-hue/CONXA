@@ -158,7 +158,7 @@ def classify_dialog(ctx: Any) -> str:
     return DECISION
 
 
-# Surface classes (docs/Popup-and-State-Handling.md §3). Least to most cautious: when a surface fits
+# Surface classes (docs/archive/MDs/Popup-and-State-Handling.md §3). Least to most cautious: when a surface fits
 # several, the later one wins. ``native`` is outside the order: a browser alert/confirm/prompt has
 # its own dialog_accept/dialog_dismiss step and is never answered through a button click.
 NOTICE = "notice"
@@ -296,7 +296,7 @@ def _find_runs(steps: list[SkillStep]) -> list[tuple[int, int]]:
 
 def _relax_dialog_assertions(steps: list[SkillStep], container: str) -> None:
     """The step that opened the dialog carries a required "dialog is present" assertion
-    (build.py::_build_assertions). With a fork, "no dialog appeared" is a valid outcome, so that
+    (build_checks.py::_build_assertions). With a fork, "no dialog appeared" is a valid outcome, so that
     assertion must not fail the run."""
     if not container:
         return

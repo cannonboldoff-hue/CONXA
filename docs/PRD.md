@@ -1,16 +1,15 @@
 # Conxa — Product Requirements Document
 
-**Version:** 4.0 (plain-language business edition, 2026-12-06)
+**Version:** 4.1 (plain-language business edition, 2026-12-06; status labels brought up to date 2026-12-28)
 **Owner:** Conxa
-**Based on:** [`Positioning-Local-First.md`](Positioning-Local-First.md), the owner's decisions of 2026-12-05.
-**Technical version:** [`docs/archive/PRD-2026-12-06-v3.1.md`](archive/PRD-2026-12-06-v3.1.md). It has the exact rules, mechanisms and build status. Engineers should read that one and `TRD.md`.
+**Based on:** [`archive/design/Positioning-Local-First.md`](archive/design/Positioning-Local-First.md), the owner's decisions of 2026-12-05.
+**How it is built:** [`TRD.md`](TRD.md).
 
 This document says what Conxa is, who pays for it, and why. It is written for anyone in the company,
 not only engineers.
 
 **Labels used in this document:**
 - **Ready** — customers can use it today.
-- **Being built** — decided, but not finished.
 - **Open questions** are only in section 16.
 
 ---
@@ -151,7 +150,7 @@ often what gets a product through their security review.
 3. It is a simple or medium task (section 8 explains the levels).
 4. The company cares about keeping its data in-house.
 5. Logging in to the website does not ask for a new one-time code every single time.
-6. The office uses Windows computers. (Mac is being built and is not yet tested on a real Mac.)
+6. The office uses Windows computers. (Mac is built and not yet tested on a real Mac.)
 
 ### Who we do not sell to
 
@@ -168,7 +167,7 @@ often what gets a product through their security review.
 
 | Person | What they do | What they get |
 |---|---|---|
-| **Admin** (one per company, often the owner or IT lead) | Decides who gets which tasks, approves every new or changed task, chooses which AI the company uses, sees the full record | Control and peace of mind, without technical work |
+| **Admin** (usually one per company, often the owner or IT lead) | Decides who gets which tasks, approves every new or changed task, chooses which AI the company uses, sees the full record | Control and peace of mind, without technical work |
 | **Author** (anyone the admin allows) | Teaches Conxa a task by doing it once, answers its questions, tests it, sends it to the admin | Their own tedious work goes away, and the whole team benefits |
 | **Staff** | See the tasks for their team, press Run, fill a short form, upload a spreadsheet, or ask in chat | Hours back every week, with no training needed |
 
@@ -187,14 +186,14 @@ These are our selling points. Each one is a business result.
 | 2 | **Client data stays on the company's computers** | Meets client and legal expectations (including India's DPDP Act, 2023). Makes security reviews short. | Ready |
 | 3 | **The company chooses its own AI** | A company can use Conxa's AI, its own AI account, or an AI on its own computers. Conxa never switches to its own AI without the admin's say. | Ready |
 | 4 | **Anyone can teach a task** | No developers, no consultants, no IT project. The person who does the work today automates it today. | Ready |
-| 5 | **It asks instead of making mistakes** | A wrong filing or payment costs far more than a pause. Conxa stops and asks when unsure. | Partly ready. Asking on every kind of doubt is being built. |
+| 5 | **It asks instead of making mistakes** | A wrong filing or payment costs far more than a pause. Conxa stops and asks when unsure. | Ready for pop-ups, unclear choices and changed buttons. Anything else stops the task. |
 | 6 | **It copes with small website changes on its own** | A renamed button or moved menu does not stop the work or need a call to support. | Ready for many changes. The list grows every week. |
-| 7 | **A fix is made once and reaches everyone** | When a website changes, one person fixes the task and every computer gets the fix after the admin approves it. | Ready by re-teaching. Fixing with AI help is being built. |
+| 7 | **A fix is made once and reaches everyone** | When a website changes, one person fixes the task and every computer gets the fix after the admin approves it. | Ready, by re-teaching or with AI help |
 | 8 | **Easy roll-out to the whole office** | One download for everyone. New staff get their team's tasks automatically. People who leave lose access automatically. | Ready |
 | 9 | **A full record of who did what** | Who taught, approved and ran each task, when, and whether it worked. Nobody can change the record. Useful for audits and clients. | Ready |
 | 10 | **Works alongside the person** | Runs on a normal 8 GB office laptop while the person keeps working. Never takes over the screen. | Mostly ready. Not yet measured on a real 8 GB laptop. |
-| 11 | **Hundreds of rows from one spreadsheet** | Upload a list of 48 clients and the task runs once for each, with a results sheet at the end. No row is ever done twice. | Ready. Scheduled lists are being built. |
-| 12 | **Unlimited runs at a fixed price** | Using it more never costs more, so teams automate freely instead of rationing. | Pricing proposed (section 12) |
+| 11 | **Hundreds of rows from one spreadsheet** | Upload a list of 48 clients and the task runs once for each, with a results sheet at the end. No row is ever done twice. | Ready, scheduled lists too |
+| 12 | **Unlimited runs at a fixed price** | Using it more never costs more, so teams automate freely instead of rationing. | Ready (section 12) |
 
 ### Why competitors cannot easily copy this
 
@@ -299,14 +298,14 @@ plain words, and you fix it in minutes." We always back this with the measured n
 | Situation | A person started the task | The task was scheduled |
 |---|---|---|
 | A pop-up asks a question Conxa was not taught | Asks the person | Stops and shows a notice on that computer |
-| Two options look equally right | Asks the person (being built) | Stops and shows a notice |
-| A step no longer works because the website changed | Offers the two choices below (being built) | Stops and shows a notice |
+| Two options look equally right | Asks the person | Stops and shows a notice |
+| A step no longer works because the website changed | Offers the two choices below | Stops and shows a notice |
 | The website itself is down or showing errors | Stops: "The website is having a problem. Try again later." | Same |
 
 **Conxa never answers an important question on anyone's behalf.** Examples: "Confirm payment?"
 "Overwrite existing record?"
 
-### The two ways to fix a broken task (being built)
+### The two ways to fix a broken task
 
 When a step fails because the website changed, Conxa asks the person:
 
@@ -316,8 +315,7 @@ When a step fails because the website changed, Conxa asks the person:
 **Option 1, let AI fix it:**
 1. The AI finishes today's run, so the person's work gets done.
 2. What the AI did is saved as normal steps, so future runs need no AI.
-3. The fix goes to the admin. The admin approves it, or has chosen to approve fixes for that task
-   automatically.
+3. The fix goes to the admin. Nobody else gets it until the admin approves it.
 4. Every computer gets the fix.
 5. The record shows that an AI made the fix, who allowed it, and who approved it.
 
@@ -410,9 +408,9 @@ says publicly as of December 2026. Check them before any customer sees this tabl
   - **AI help**: chat, spreadsheet reading and AI fixes.
 - **A company that uses its own AI** uses none of our AI allowance.
 
-### Proposed plans
+### Plans
 
-Not yet decided. Prices are in INR, before GST.
+Live on the website. Prices are in INR, before GST.
 
 | | Trial | Office | Company | Business | Enterprise |
 |---|---|---|---|---|---|
@@ -507,8 +505,8 @@ protections.
    AI.
 3. Chat runs on the computer itself on computers with 12 GB of memory or more.
 4. If someone is watching, Conxa asks. If nobody is, it stops safely.
-5. A task fixed by AI goes to the admin for approval. The admin may approve a trusted task's fixes
-   automatically.
+5. A task fixed by AI goes to the admin for approval, every time. (Automatic approval was dropped on
+   2026-12-07.)
 6. Chat never sees what a task read or produced.
 7. Once a person confirms how a spreadsheet's columns match a task, Conxa remembers it.
 
@@ -526,11 +524,10 @@ protections.
 
 ### Still open
 
-1. **Plans and prices** (section 12): accept, change or reject.
-2. **Which built-in chat AI** ships first.
-3. **Using customer data to improve Conxa's AI:** the consent policy. A lawyer must check it against
+1. **Plans and prices** (section 12) are live; the first customers will show whether to keep them.
+2. **Using customer data to improve Conxa's AI:** the consent policy. A lawyer must check it against
    the DPDP Act, 2023 first.
-4. **Scheduled tasks on websites that log people out:** how they stay logged in with nobody present.
+3. **Scheduled tasks on websites that log people out:** how they stay logged in with nobody present.
 
 ---
 

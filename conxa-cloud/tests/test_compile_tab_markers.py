@@ -7,11 +7,8 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile.compiler.build import (
-    _build_tab_context,
-    _insert_start_navigate_step,
-    _insert_tab_markers,
-)
+from conxa_compile.compiler.build import _build_tab_context
+from conxa_compile.compiler.start_and_tabs import _insert_start_navigate_step, _insert_tab_markers
 from conxa_compile.compiler.choice import collapse_choice_group_runs
 from conxa_compile.compiler.date_picker import collapse_date_picker_runs
 from conxa_compile.compiler.step_anchors import _tab_signature, _target_key

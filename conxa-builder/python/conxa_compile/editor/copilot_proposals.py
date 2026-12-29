@@ -36,23 +36,16 @@ from conxa_compile.editor.describe import describe_step
 from conxa_compile.editor.overlay_identity import bundle_from_descriptor
 from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.step_path import StepPathError, get_nested_step, is_best_effort_body, parse_nested_step_path, steps_of
+from conxa_compile.editor.mutation_common import _new_manual_step
 from conxa_compile.editor.workflow_mutations import (
-    _new_manual_step,
-    delete_branch_step,
-    flatten_fork_to_recorded_option,
-    insert_branch_step,
-    make_table_loop,
-    merge_skill_inputs,
-    names_input,
-    parameterize_click_text,
-    parameterize_literal,
-    reorder_branch_steps,
-    replace_string_literals_in_skill_document,
-    set_date_offset,
-    set_fork_policy,
-    set_loop_table,
+    delete_branch_step, insert_branch_step, reorder_branch_steps, restore_archived_step,
+)
+from conxa_compile.editor.popup_mutations import flatten_fork_to_recorded_option, set_fork_policy
+from conxa_compile.editor.loop_mutations import make_table_loop, set_loop_table
+from conxa_compile.editor.input_mutations import merge_skill_inputs, names_input
+from conxa_compile.editor.parameterize import (
+    parameterize_click_text, parameterize_literal, replace_string_literals_in_skill_document, set_date_offset,
     click_to_address,
-    restore_archived_step,
 )
 from conxa_compile.policy.bundle import get_policy_bundle
 
@@ -63,15 +56,8 @@ class ProposalError(Exception):
         self.message = message
 
 
-def _steps_of(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    skills = doc.get("skills") if isinstance(doc, dict) else None
-    block0 = skills[0] if isinstance(skills, list) and skills and isinstance(skills[0], dict) else {}
-    steps = block0.get("steps")
-    return steps if isinstance(steps, list) else []
-
-
 def _resolve_step(doc: dict[str, Any], step_key: str) -> tuple[int, dict[str, Any]] | None:
-    steps = _steps_of(doc)
+    steps = steps_of(doc)
     for i, key in enumerate(step_keys(steps)):
         if key == step_key:
             return i, steps[i]
@@ -118,7 +104,7 @@ def gate_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> list[dict[s
     dropped, never shown with an error — a malformed field name from the model is not the
     reviewer's problem to see."""
     policy = get_policy_bundle().data
-    steps = _steps_of(doc)
+    steps = steps_of(doc)
     out: list[dict[str, Any]] = []
     for raw in raw_proposals:
         if not isinstance(raw, dict):
@@ -287,7 +273,7 @@ def gate_overlay_proposals(
     (deterministic) or `compiler/second_opinion.py::build_try_dismiss_from_hint` (the ONE
     sanctioned try_dismiss builder — this is its third caller) — the model never writes one.
     """
-    keys = step_keys(_steps_of(doc))
+    keys = step_keys(steps_of(doc))
     overlays_by_id = {
         str(o.get("overlay_id")): o for o in (observed_overlays or [])
         if isinstance(o, dict) and o.get("overlay_id")
@@ -539,7 +525,7 @@ def _check_words(a: dict[str, Any]) -> str:
         return f"the box holds {_said(a.get('expected'))}"
     if kind == "url_pattern":
         # The address the way a person reads it; the pattern itself stays behind "Show exact change" (T-UX-32).
-        from conxa_compile.conversation.clarify import _address_from_pattern
+        from conxa_compile.conversation.step_naming import _address_from_pattern
 
         shown = _address_from_pattern(str(a.get("expected") or a.get("target") or ""))
         return f"the right page opens ({shown[:60]})" if shown else "the right page opens"
@@ -873,7 +859,7 @@ def _text_check_edit(doc: dict[str, Any], after_step_key: str | None, fields: di
     """The raw ``validation.assertions`` edit that puts a text check's words on the step it would follow (the last
     step when it would go at the end), keeping that step's other checks. [] when there are no words to look for."""
     words = str(fields.get("check_text") or "").strip()
-    keys = step_keys(_steps_of(doc))
+    keys = step_keys(steps_of(doc))
     key = after_step_key or (keys[-1] if keys else None)
     resolved = _resolve_step(doc, key) if key else None
     if str(fields.get("check_kind") or "").strip().lower() != "text" or not words or resolved is None:
@@ -888,11 +874,11 @@ def _typed_value_edits(doc: dict[str, Any], literal: str, name: str, why: str, r
     """Raw `value` field edits for every type / fill step whose typed text holds ``literal``: the literal
     becomes ``{{name}}`` and the rest of the text stays as typed."""
     token = "{{%s}}" % name
-    keys = step_keys(_steps_of(doc))
+    keys = step_keys(steps_of(doc))
     return [
         {"step_key": key, "field": "value", "patch": str(step.get("value")).replace(literal, token), "why": why,
          "evidence_refs": refs}
-        for key, step in zip(keys, _steps_of(doc))
+        for key, step in zip(keys, steps_of(doc))
         if isinstance(step, dict) and action_name(step).lower() in ("type", "fill")
         and isinstance(step.get("value"), str) and literal in step["value"]
     ]

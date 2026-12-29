@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "
 
 import pytest  # noqa: E402
 from conxa_compile.conversation import failure_summary as fs  # noqa: E402
-from conxa_compile.conversation.clarify import _assertion_words  # noqa: E402
+from conxa_compile.conversation.workflow_summary import _assertion_words  # noqa: E402
 from conxa_compile.conversation.plain_words import plain_ok, plain_or  # noqa: E402
 from conxa_compile.editor.copilot_proposals import _plain_why, field_words  # noqa: E402
 from conxa_core.models.prose_binding import say_text  # noqa: E402

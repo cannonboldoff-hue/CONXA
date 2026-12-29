@@ -269,7 +269,7 @@ def test_no_month_name_format_for_a_date_range():
 
 def test_a_month_name_box_needs_an_engine_that_knows_it():
     """An older engine writes "ddd" literally and reads its own text back as proof."""
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     def caps(fmt):
         return execution_capabilities([{"type": "date_pick", "handler_hints": {

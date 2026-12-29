@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -408,3 +409,43 @@ def test_sync_stops_when_the_cloud_keeps_not_answering(world):
         _counting(world, "a", calls, fail_after_manifest=True).run()
     assert refused.value.code == "cloud_unreachable"
     assert len(calls) == 4  # the list, then three tries
+
+
+def test_the_sync_record_is_written_only_when_a_bundle_changes(world, monkeypatch):
+    """435 rewrites of a 506 KB record per sync, and each one a chance to meet the screen reading it."""
+    wid, _gid = _make_workflow(world)
+    world.sync("a")
+    writes = []
+    real = StudioSync._save_state
+    monkeypatch.setattr(StudioSync, "_save_state", lambda self, state: (writes.append(1), real(self, state)))
+    world.sync("a")
+    assert writes == []
+    save_workflow(get_workflow(wid).model_copy(update={"name": "Quote 2"}))
+    world.sync("a")
+    assert len(writes) == 1
+
+
+def test_a_sync_record_another_program_holds_for_a_moment_does_not_end_the_sync(world, monkeypatch):
+    """Windows refuses to replace a file that is open, and the Publish page reads this one while a sync runs."""
+    wid, _gid = _make_workflow(world)
+    real, held = Path.replace, []
+
+    def replace(self, target):
+        if self.name == "state.json.tmp" and len(held) < 2:
+            held.append(1)
+            raise PermissionError(13, "Access is denied")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    result = world.sync("a")
+    assert len(held) == 2 and not result["failed"], result
+    assert f"workflow:{wid}" in json.loads((settings.data_dir / "sync" / "state.json").read_text(encoding="utf-8"))
+
+
+def test_one_bundle_read_alone_is_the_same_as_in_the_whole_list(world):
+    wid, gid = _make_workflow(world)
+    (settings.data_dir / "answer_memory.json").write_text("{}", encoding="utf-8")
+    everything = local_bundles("u_sam")
+    assert set(everything) == {f"group:{gid}", f"workflow:{wid}", "private:u_sam"}
+    for bundle_id, bundle in everything.items():
+        assert local_bundles("u_sam", bundle_id) == {bundle_id: bundle}

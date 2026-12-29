@@ -1,4 +1,4 @@
-"""compiler/build.py::_build_assertions must keep a value_equals assertion's `expected`
+"""compiler/build_checks.py::_build_assertions must keep a value_equals assertion's `expected`
 templated ({{binding}}) when the step's own value is templated, instead of overwriting it
 with the literal recorded DOM readback. runtime/app/assertions.js interpolates `expected`
 against the CURRENT run's inputs — a literal recorded string never expands, so it would
@@ -8,7 +8,7 @@ and fail every run whose inputs differ from the recording (mega-workflow investi
 
 from __future__ import annotations
 
-from conxa_compile.compiler.build import _build_assertions
+from conxa_compile.compiler.build_checks import _build_assertions
 from conxa_core.models.skill_spec import ValidationBlock
 
 

@@ -1,6 +1,6 @@
 # Confirmed bugs
 
-Open bugs from the live test rounds. Started in round 6 (2026-12-12, app 1.2.25, dashboard 747e066); this file did not exist before. Full steps and evidence: `docs/Easy-and-Medium-Retest-Findings-2026-12-12-round6.md`.
+Open bugs from the live test rounds. Started in round 6 (2026-12-12, app 1.2.25, dashboard 747e066); this file did not exist before. Full steps and evidence: `docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-12-round6.md`.
 
 | ID | Severity | Status | Problem |
 |---|---|---|---|
