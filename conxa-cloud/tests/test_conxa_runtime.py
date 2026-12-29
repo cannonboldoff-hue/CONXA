@@ -448,6 +448,29 @@ class TestStageRuntimePayload:
         assert current.is_dir()
         assert current.resolve() == version_dest.resolve()
 
+    def test_an_unchanged_keytar_is_not_copied_over_the_loaded_one(self, tmp_path: Path) -> None:
+        """A background scheduler has keytar.node loaded, and Windows then refuses the copy (WinError 32)."""
+        runtime_dir = self._make_runtime_dir(tmp_path / "deps")
+        dest = tmp_path / "out"
+        dest.mkdir()
+
+        from conxa_compile.conxa_runtime import stage_runtime_payload
+        stage_runtime_payload(dest, runtime_dir, None)
+
+        real = shutil.copy2
+
+        def held(source, target, *args, **kwargs):
+            if Path(target).name == "keytar.node":
+                raise PermissionError(32, "being used by another process")
+            return real(source, target, *args, **kwargs)
+
+        with patch("shutil.copy2", held):
+            stage_runtime_payload(dest, runtime_dir, None)
+
+        (runtime_dir / "keytar.node").write_bytes(b"a newer keytar")
+        stage_runtime_payload(dest, runtime_dir, None)
+        assert (dest / "keytar.node").read_bytes() == b"a newer keytar"
+
     def test_version_json_records_both_versions(self, tmp_path: Path) -> None:
         import json as _json
         runtime_dir = self._make_runtime_dir(tmp_path / "deps", "runtime-v2.0.0")

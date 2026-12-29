@@ -325,6 +325,71 @@ def test_a_run_stopped_while_waiting_for_sign_in_says_so_and_reports_the_wait():
     assert result["ok"] is False and result["kind"] == "stopped_by_person"
 
 
+_HANDOVER = {"conxa/handover": {"step_index": 2, "waiting": "popup", "run_id": "r_1"}}
+
+
+def _follow_a_parked_popup(monkeypatch, status_at):
+    """A run parked for the person, followed on a clock that only ``sleep`` moves. ``status_at(seconds)`` is the engine."""
+    clock = [0.0]
+    monkeypatch.setattr(cr.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(cr.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    calls: list[str] = []
+    heard: list[tuple[str, list[str], str]] = []
+
+    def call(tool, args):
+        calls.append(tool)
+        assert len(calls) < 3000, "the run is followed for ever"
+        if tool == "execute_skill":
+            return _text("Execution paused at step 3 for a hand-over (run_id: r_1).", _meta=_HANDOVER)
+        if tool == "get_execution_status":
+            return _text(json.dumps({"run_id": "r_1", **status_at(clock[0])}))
+        return _text('{"cancelled": true}')
+
+    result = cr.run_workflow(call, "w", "s", {}, on_wait=lambda *a: heard.append(a))
+    return result, calls, heard, clock[0]
+
+
+def _still_parked(ended_at: str = "a") -> dict:
+    return {"state": "paused", "summary": "Execution paused at step 3 for a hand-over", "pause": _HANDOVER, "ended_at": ended_at}
+
+
+def test_a_parked_run_nobody_finishes_is_ended_after_its_time(monkeypatch):
+    result, calls, heard, seconds = _follow_a_parked_popup(monkeypatch, lambda _: _still_parked())
+    assert 1800 <= seconds <= 1810
+    assert heard == [("r_1", [], "your_part")]
+    assert calls[-1] == "cancel_execution" and calls.count("cancel_execution") == 1
+    assert result["ok"] is False
+    assert result["reason"] == result["message"] == (
+        "Nobody finished the step on the page in time, so the run was stopped. "
+        "Something may already have been done on the page, so check the app before you run it again.")
+
+
+def test_a_parked_run_the_engine_closed_first_never_just_says_try_again(monkeypatch):
+    """The engine's own 30 minutes end about a second before the app's, so this is the usual ending."""
+    closed = {"state": "failed", "summary": "The run waited for a person and was closed before it finished. "
+              "Something may already have been done on the page, so check the app before you run it again."}
+    result, _, _, _ = _follow_a_parked_popup(monkeypatch, lambda s: closed if s >= 1799 else _still_parked())
+    assert result["ok"] is False and result["reason"] == closed["summary"]
+
+
+def test_stop_on_a_parked_run_says_it_did_not_finish(monkeypatch):
+    stopped = {"state": "cancelled", "summary": "Execution cancelled while it waited for a person."}
+    result, _, _, _ = _follow_a_parked_popup(monkeypatch, lambda s: stopped if s >= 60 else _still_parked())
+    assert result["kind"] == "stopped_by_person"
+    assert result["reason"] == "You stopped this run before it finished."
+
+
+def test_a_second_wait_gets_its_own_full_time(monkeypatch):
+    def status_at(seconds):
+        if seconds >= 40 * 60:
+            return {"state": "completed", "summary": "Done. 3 steps"}
+        return _still_parked("a" if seconds < 29 * 60 else "b")
+
+    result, calls, heard, _ = _follow_a_parked_popup(monkeypatch, status_at)
+    assert result["ok"] is True
+    assert heard == [("r_1", [], "your_part")] and "cancel_execution" not in calls
+
+
 def test_a_could_not_confirm_note_with_no_unproven_step_still_gives_the_person_something_to_tick():
     from handlers.test_run import unproven_steps
 

@@ -6,10 +6,10 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 114 | PG-56, PG-33, PG-35, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), 63 (built parts, 2026-12-28), RETEST-R4 (2026-12-11) |
+| BUILD — Build Studio | 117 | BUILD-133, BUILD-134, BUILD-135, PG-56, PG-33, PG-35, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), 63 (built parts, 2026-12-28), RETEST-R4 (2026-12-11) |
 | EXEC — Execution & Recovery | 46 | PG-22, PG-60, PG-42b, RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06), MD-48b (2026-12-25) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
-| RT — Runtime | 21 | PG-45b, PG-51b, PG-04, PG-09, RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
+| RT — Runtime | 22 | RT-22, PG-45b, PG-51b, PG-04, PG-09, RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
 | PROD — Product | 7 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3), 11 (built parts, 2026-12-06), 17 (built parts, 2026-12-06) |
 | ARCH — Architecture | 3 | ARCH-1, 2, 3 |
 | MCP — MCP | 1 | MCP-4 |
@@ -25,11 +25,11 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | APP — App sign-ins | 2 | APP-1, 2 |
 | DASH — Dashboard | 4 | DASH-1, 2, 3, 4 |
 | DOC — Documentation | 1 | DOC-5 |
-| **Total** | **253** | |
+| **Total** | **257** | |
 
 ---
 
-## BUILD — Build Studio (114 done)
+## BUILD — Build Studio (117 done)
 
 ### PG-56 — A last name was labelled as the middle name
 **Resolved:** 2026-12-27. Wording only: the built step, its check and its input all point at the "Last Name" box, so no value could go into the wrong box. OrangeHRM's three name boxes share one caption ("Employee Full Name"), both model calls were shown only that caption, and the video called the box "Middle Name". Each box's own grey text now goes along (`hint` in the understanding rows, `field_hint` in the review call), and both prompts say to name the box by it. Test: `test_merge_timeline.py::test_boxes_under_one_caption_keep_their_own_grey_text`. Not seen live.
@@ -1247,6 +1247,15 @@ The owner chose to compare long words before every step that acts, not only one 
 - **Category:** Builder
 - **Resolution:** The understanding names where signing in ends; code checks it and the run opens that page without asking (`before_task.py`). Also one sign-in card per site, a page copy at Finish, `email` outside sign-in pages, video descriptions no longer one step early, and a proof refusal that names its step. Live check still open (TODO BUILD-129).
 
+### BUILD-133 — A sync failed on a rename, and repeated work it did not need
+**Resolved:** 2026-12-29. Windows refuses to replace a file another thread has open: the Publish page reads `sync/state.json` while a sync rewrites it. The replace is tried again for 5 s, the record is written only when a bundle changed (it was written 435 times a sync), and one bundle is read alone (`local_bundles(user, only)`) instead of all 415. Tests in `test_studio_sync.py`. Not seen live; how much of the 60-160 s sync time was this is not measured.
+
+### BUILD-134 — "Expecting value: line 1 column 1" while something was being saved
+**Resolved:** 2026-12-29. The file store's write empties the file first, and another thread read it then. Reads, writes and deletes in `conxa_core/db.py` now take one lock (file store only, one process). Test: `test_db_concurrent_files.py`. Not seen live.
+
+### BUILD-135 — keytar.node was copied over a loaded one (WinError 32 at first start)
+**Resolved:** 2026-12-29. A re-stage now leaves an unchanged `keytar.node` alone, as it already did the program file (`conxa_runtime.py::stage_runtime_payload`). Test: `test_conxa_runtime.py`. Not seen live.
+
 ## EXEC — Execution & Recovery (46 done)
 
 ### PG-22 — A contact suggestion stopped the run instead of being picked
@@ -1954,7 +1963,7 @@ https://claude.ai/code/artifact/eb3fdd7c-d73e-46fa-b146-18c8e491829c
 
 ---
 
-## RT — Runtime (21 done)
+## RT — Runtime (22 done)
 
 ### PG-04 — A link that opens in the same tab and takes about 3 seconds or more to answer fails at the click
 **Resolved:** 2026-12-25. The click was made; the wait for the page it opens was counted against the click's own 2.5 s limit. `locators.js::clickFirst` now waits for that page up to the page-load limit (60 s) and never clicks again. Test: `runtime/test/unit/test_slow_page_click.js`. Not seen live in the app.
@@ -2120,6 +2129,9 @@ Every recovery stage writes a `recovery_attempt` line with stage, ok, duration a
 **Resolved:** 2026-11-29 — each bad-value stop names its own cause; upload inputs get Choose file and Choose folder (`45704537`).
 (2) Studio's headline for other bad-input stops is still the one sentence "One of the values given for this test isn't one this step can use." (accurate for the folder-to-single-file refusal; check the rest).
 (3) UI notes from the WF-14 handoff: no Browse button for a file input on the Test inputs card, nothing says a folder works for many files, the proof question offers the page's own count text as a check.
+
+### RT-22 — Stop did not end a paused run, and the app followed it for ever
+**Resolved:** 2026-12-29. The engine now records a paused run whose page is closed as cancelled or failed, and disarms its "Done" (`run_registry.js::endPaused`, `server.js::_discardPark`; the hand-over parks also keep `pauseRunId`). The app gives each parked hand-over 30 minutes and then ends it, never starting over (`computer_runtime.py::_outcome`). Tests: `integration_stop_parked_run.js`, `test_run_registry_auth.js`, `test_computer_runtime.py`. The check that stops a sign-in resume after a Stop has no test. Not tried in the app.
 
 ### RT-APPFILES-1 — `page_status.js` and `fault_classify.js` missing from the app-layer file list
 **Resolved:** 2026-11-29 — confirmed: both are listed and `node check_app_layer_files.js` passes (93 modules).

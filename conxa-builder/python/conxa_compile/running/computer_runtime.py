@@ -721,21 +721,29 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
         return {**out, "kind": str(kind)} if kind and not out["ok"] else out
     if on_wait:
         on_wait(str(waiting["run_id"]), [str(n) for n in waiting.get("apps") or []], parked_for)
-    # shortcut: a parked hand-over is followed for 30 minutes; a longer wait reads as not finished.
-    deadline = time.monotonic() + 1800
+    # shortcut: each parked hand-over is followed for 30 minutes, the time the engine keeps its page; then the run is ended.
+    pause_id: Any = object()
+    deadline = 0.0
     while True:
         try:
             status = json.loads(_text(call("get_execution_status", {"run_id": waiting["run_id"], "wait_seconds": 30})))
         except ValueError:
             status = {}
         state = status.get("state")
-        if state == "paused" and "conxa/handover" in (status.get("pause") or {}) and time.monotonic() < deadline:
-            time.sleep(2)   # still waiting for the person: a paused run answers at once, so do not spin
-            continue
+        handed_over = state == "paused" and "conxa/handover" in (status.get("pause") or {})
+        if handed_over:
+            if status.get("ended_at") != pause_id:   # a new wait gets its own full time
+                pause_id, deadline = status.get("ended_at"), time.monotonic() + 1800
+            if time.monotonic() < deadline:
+                time.sleep(2)   # still waiting for the person: a paused run answers at once, so do not spin
+                continue
         if state not in ("running", "awaiting_auth"):
             if on_wait and parked_for == "waiting":
                 on_wait(str(waiting["run_id"]), [], str(state or "failed"))
             message = str(status.get("summary") or "The run could not be followed.")
+            if handed_over:
+                message = ("Nobody finished the step on the page in time, so the run was stopped. "
+                           "Something may already have been done on the page, so check the app before you run it again.")
             lost = status.get("sign_in") if isinstance(status.get("sign_in"), dict) else None
             if lost is None and message.startswith("Authentication failed"):
                 lost = {}   # an older engine records no sign-in failure; its words are all there is
@@ -744,7 +752,7 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
                 # one that cannot be asked is closed, so its parked page never keeps the next run waiting (BUG-29).
                 pause = status.get("pause") if isinstance(status.get("pause"), dict) else {}
                 text = message if "run_id:" in message else f"{message} (run_id: {waiting['run_id']})"
-                if pause:
+                if pause and not handed_over:   # a hand-over out of time is closed below, never followed again
                     paused_at = {"content": [{"type": "text", "text": text}], "_meta": pause}
                     reply = say_yes(paused_at) if say_yes else paused_at
                     if reply is not paused_at or (attended and ask):
@@ -755,8 +763,9 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
                 except Exception:  # noqa: BLE001 — the parked page also closes by itself after its wait
                     pass
             out: dict[str, Any] = {"ok": state == "completed", "message": message}
-            if state == "cancelled":   # the person pressed Stop while the run waited for a sign-in
-                out.update(kind="stopped_by_person", reason="You stopped this run before it started.")
+            if state == "cancelled":   # the person pressed Stop while the run waited for a person
+                out.update(kind="stopped_by_person", reason="You stopped this run before it finished."
+                           if message.startswith("Execution cancelled") else "You stopped this run before it started.")
             elif state == "failed" and lost is not None:
                 # No step_index: it was refused at the sign-in, not part-way through.
                 out.update(kind="sign_in", apps=[str(n) for n in waiting.get("apps") or []])
@@ -764,6 +773,8 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
                 out["reason"] = (_NO_WINDOW if lost.get("launch_failed") else
                                  "The sign-in was not finished, so the run did not start."
                                  if lost.get("not_started") or lost.get("step_index") is None else _SIGNED_OUT)
+            elif handed_over or message.startswith("The run waited for a person"):   # run_registry.js::endPaused
+                out["reason"] = message   # "try again" alone could do a step twice
             elif not out["ok"]:   # never leave the card without a reason (BUG-01)
                 out.update(_changed(message) or {
                     "reason": "The run stopped before it finished. Try again; if it happens again, tell your admin."})

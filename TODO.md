@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/archive/design/P
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 12 |
-| PILOT — P1 · Should fix | Before pilot | 90 |
-| PILOT — P2 · Verify live & polish | Before pilot | 26 |
+| PILOT — P1 · Should fix | Before pilot | 92 |
+| PILOT — P2 · Verify live & polish | Before pilot | 28 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 24 |
-| **Total** | | **191** |
+| **Total** | | **195** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -45,7 +45,7 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (90 items)
+## PILOT — P1: Should fix before the pilot (92 items)
 
 - **[Run] PG-59 Boxes with no linked label cannot be told apart (reopened 2026-12-27).** M. Blocks L1 OrangeHRM at the license number and street boxes. Safe stop. Using the words beside the box was built, reviewed three times and removed: the same words can stand beside another box (Billing folded away, Shipping's "Street 1" filled). Needs proof of which part of the page the box is in. **Done when:** L1 fills its boxes, and a page whose recorded part is gone stops.
 - **[Run] A box is filled by its linked label in the wrong part of the page (found in review, 2026-12-27).** M. WRONG RESULT, not a safe stop, in released code too. Recorded in Billing's "Street 1"; at run time Billing is folded away and Shipping has the only box with the linked label "Street 1", under the same heading: that one is filled, and the run says it passed. **Done when:** a test page like that stops or asks, and ordinary forms still run.
@@ -170,9 +170,17 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Input shield and focus (EXEC-59, BUILD-94, RT-10 leftovers).** The test-browser shield was checked only with a fake window and an Electron spike: check at a real Studio that the real mouse and keyboard are swallowed, the hint shows on a click, the shield never covers the pane after a run, and hand-offs feel right. `page.bringToFront()` (`tabs.js`, `agent_span.js`, `fresh_look.js`) makes the app steal focus from other apps mid-test in a host panel: skip it there (Positioning §15: never take focus). The Studio window minimizes itself in long sessions; cause not found.
 
+- **[Release] BUILD-137 A cloud that comes back empty by mistake clears a computer's workflows [DECISION].** S. Seen 2026-12-29 in dev: a test cloud read an empty store, and one sync moved all 407 synced workflows into `data/sync/quarantine`, with nothing said. `studio_sync.py::_one` treats "not in the cloud's list" as "access removed". The files survive, but the app has no way to put them back. **Done when:** a sync whose list has lost most of what this computer had asks or stops first, and a person whose access really was removed still loses the workflows.
+
+- **[Run] EXEC-77 A run can hang while saved website data is put back, and Stop is not heard [DECISION].** S. Seen once 2026-12-29: 848 s, with the machine at 99% CPU. Before a run, `browser.js::_seedStorageState` sends the run's page to every website with saved data, one after another, with no overall time limit, and Stop is read only when steps start. Why the page froze is not known; the retry took 2.5 s. A time limit would make the run fall back to its own browser window (`host_browser_fallback`), a visible change, so the owner decides. **Done when:** the owner has chosen, and if a limit, the seeding is raced against it and the run's cancel flag.
+
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/archive/testing-history/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (26 items)
+## PILOT — P2: Verify live and polish (28 items)
+
+- **[Run] EXEC-78 "Done" pressed on a waiting popup without answering it ends the run.** S. Seen 2026-12-29: the run fails with "a popup is open and needs an answer" and does not wait again; the card shows only the general sentence. **Done when:** the run waits again, or the card says the popup still needs an answer.
+
+- **[Release] BUILD-136 Old workflows of a removed group fail at every sync.** S. Seen 2026-12-29: 21 test workflows in deleted groups are refused each time ("Your admin removed this group"), so the "couldn't be synced" note returns after every sync. **Done when:** a sync with nothing but these says nothing went wrong, and the local work is still there.
 
 - **[Tests] The parallel Python run sometimes crashes a worker (2026-12-24).** S. "Windows fatal exception" / "worker crashed" on a different test each time, also on a clean copy of `3d04e568`. Likely the event-loop threads that each test `Backend` object leaves behind: stop them when the test ends. Also give `test_an_early_automatic_check_is_silent_and_not_repeated_on_the_same_page` a longer wait than 0.1 s.
 

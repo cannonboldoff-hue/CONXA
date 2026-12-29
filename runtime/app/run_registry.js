@@ -138,6 +138,17 @@ function recordResult(runId, { skill, status, summary, pause, sign_in }) {
   if (_recent.length > RECENT_MAX) _recent = _recent.slice(-RECENT_MAX);
 }
 
+// A paused run whose page is closed for good (Stop, nobody answered in time, another run took its place) can never go
+// on: say how it ended, so whoever follows it by id stops waiting.
+function endPaused(runId, reason) {
+  const paused = _recent.find((r) => r.run_id === runId && r.status === "paused");
+  if (!paused) return;
+  recordResult(runId, reason === "cancelled"
+    ? { skill: paused.skill, status: "cancelled", summary: "Execution cancelled while it waited for a person." }
+    : { skill: paused.skill, status: "failed", summary: "The run waited for a person and was closed before it finished. "
+      + "Something may already have been done on the page, so check the app before you run it again." });
+}
+
 const _textOf = (res) => ((res && res.content) || []).filter((c) => c && c.type === "text").map((c) => c.text).join("\n");
 // A run that stopped to wait for an answer (span, popup, hand-over, a step still working, a test
 // guard) ended its call without failing.
@@ -187,6 +198,6 @@ function _resetAuth() {
 
 module.exports = {
   MAX_CONCURRENT_RUNS, begin, end, get, list, count, requestCancel,
-  beginAwaitingAuth, endAwaitingAuth, isAuthCancelled, listAwaitingAuth, findAwaiting, recordResult, listRecent, status, _resetAuth,
+  beginAwaitingAuth, endAwaitingAuth, isAuthCancelled, listAwaitingAuth, findAwaiting, recordResult, endPaused, listRecent, status, _resetAuth,
   resultStatus, recordCallResult,
 };

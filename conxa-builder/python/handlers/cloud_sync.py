@@ -149,7 +149,7 @@ class CloudSyncMixin:
         bundle = f"workflow:{_safe_id(payload.get('workflow_id'), 'workflow_id')}"
         sync = self._studio_sync()
         known = sync._state().get(bundle)
-        mine = local_bundles(sync.user_id).get(bundle)
+        mine = local_bundles(sync.user_id, bundle).get(bundle)
         saved = bool(known and mine and {p: _sha(r) for p, r in mine["files"].items()} == known.get("local"))
         from conxa_compile.conversation import runtime_state
 

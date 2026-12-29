@@ -144,3 +144,20 @@ test("a hand-over pause that names the run id reads back as paused, then the sel
   assert.strictEqual(reg.recordCallResult("r_ho", "s", t("Done. URL: https://x"), { continuation: true }), true);
   assert.strictEqual(reg.status("r_ho").state, "completed", "the same id now reads as finished");
 });
+
+test("endPaused: a paused run whose page is closed reads back as cancelled or failed; anything else is left alone", () => {
+  const paused = (id) => reg.recordCallResult(id, "s", t(`Execution paused at step 3. (run_id: ${id})`, { "conxa/handover": { step_index: 2 } }));
+  paused("r_stop");
+  paused("r_ttl");
+  reg.recordResult("r_done", { skill: "s", status: "completed", summary: "Done." });
+  reg.endPaused("r_stop", "cancelled");
+  reg.endPaused("r_ttl", "ttl");
+  reg.endPaused("r_done", "cancelled");
+  reg.endPaused("nope", "cancelled");
+  assert.strictEqual(reg.status("r_stop").state, "cancelled");
+  assert.match(reg.status("r_stop").summary, /^Execution cancelled/);
+  assert.strictEqual(reg.status("r_stop").pause, undefined);
+  assert.strictEqual(reg.status("r_ttl").state, "failed");
+  assert.strictEqual(reg.status("r_done").state, "completed");
+  assert.strictEqual(reg.status("nope"), null);
+});
