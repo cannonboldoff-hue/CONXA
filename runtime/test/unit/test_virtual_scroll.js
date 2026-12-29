@@ -6,6 +6,7 @@
 // matching test_entity_scope.js's style.
 
 const test = require("node:test");
+const path = require("path");
 const assert = require("node:assert");
 
 const { maybeScrollForVirtualization } = require("../../app/resolution");
@@ -118,12 +119,19 @@ test("pass cap: stops attempting once CONXA_VIRTUAL_SCROLL_MAX_PASSES is reached
   assert.strictEqual(advanced, false);
 });
 
+// resolution.js and its parts: the values read at load time live in the parts.
+function dropResolution() {
+  delete require.cache[require.resolve("../../app/resolution")];
+  const dir = path.join(__dirname, "../../app/resolution") + path.sep;
+  for (const k of Object.keys(require.cache)) if (k.startsWith(dir)) delete require.cache[k];
+}
+
 test("kill switch: CONXA_VIRTUAL_SCROLL=0 disables scrolling entirely", async (t) => {
   process.env.CONXA_VIRTUAL_SCROLL = "0";
   t.after(() => { delete process.env.CONXA_VIRTUAL_SCROLL; });
   // Re-require after the env flip — run_config.js reads it at module-load time.
   delete require.cache[require.resolve("../../app/run_config")];
-  delete require.cache[require.resolve("../../app/resolution")];
+  dropResolution();
   const { maybeScrollForVirtualization: maybeScroll } = require("../../app/resolution");
 
   const root = fakeRootWithLocator(async () => ({ advanced: true }));
@@ -135,5 +143,5 @@ test("kill switch: CONXA_VIRTUAL_SCROLL=0 disables scrolling entirely", async (t
   assert.strictEqual(scrollState.passes, 0);
 
   delete require.cache[require.resolve("../../app/run_config")];
-  delete require.cache[require.resolve("../../app/resolution")];
+  dropResolution();
 });
