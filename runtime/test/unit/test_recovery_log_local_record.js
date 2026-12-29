@@ -69,7 +69,7 @@ test("BUILD-100: the steps that already sent data are read from the latest fresh
 test("detail that stays on this computer never appears in a tracker.emit call", () => {
   const localOnly = /\b(checks|tied|signals|candidates)\s*[:,}]/;
   const appDir = path.join(__dirname, "..", "..", "app");
-  for (const f of fs.readdirSync(appDir).filter((n) => n.endsWith(".js"))) {
+  for (const f of fs.readdirSync(appDir, { recursive: true }).filter((n) => n.endsWith(".js"))) {
     const src = fs.readFileSync(path.join(appDir, f), "utf8");
     for (const m of src.matchAll(/tracker\.emit\(\s*"[a-z_]+"\s*,\s*\{([^}]*)\}/g)) {
       assert.ok(!localOnly.test(m[1]), `${f}: tracker.emit carries local-only detail: ${m[0]}`);

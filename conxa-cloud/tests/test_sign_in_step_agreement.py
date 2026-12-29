@@ -5,34 +5,22 @@ runtime/test/fixtures/sign_in_step_cases.json; `still_signing_in` there is Studi
 from __future__ import annotations
 
 import json
-import textwrap
 from pathlib import Path
 
 import pytest
 
 from conxa_compile.sign_in import auth_learning
 
+from tests.runtime_source import app_source, js_function
 from tests.test_recorder_bridge_js import browser, page  # noqa: F401  (fixtures)
 
 ROOT = Path(__file__).resolve().parents[2] / "runtime"
 CASES = json.loads((ROOT / "test" / "fixtures" / "sign_in_step_cases.json").read_text(encoding="utf-8"))["cases"]
-_SRC = (ROOT / "app" / "page_scripts.js").read_text(encoding="utf-8")
-
-
-def _function(src: str) -> str:
-    start = src.index("function pauseSignProbe() {")
-    line_start = src.rindex("\n", 0, start) + 1
-    body = src[line_start:]
-    indent = start - line_start
-    end = body.index("\n" + " " * indent + "}\n") + indent + 2
-    return textwrap.dedent(body[:end])
-
-
-RUNTIME_FN = _function(_SRC)
+RUNTIME_FN = js_function(app_source("page_scripts"), "pauseSignProbe")
 
 
 def test_studio_embeds_the_runtime_rule_verbatim() -> None:
-    assert _function(auth_learning.PROBE_SCRIPT) == RUNTIME_FN
+    assert js_function(auth_learning.PROBE_SCRIPT, "pauseSignProbe") == RUNTIME_FN
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])

@@ -2,8 +2,6 @@
 // Doing again what a person did: when, on which page, and never twice.
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("fs");
-const path = require("path");
 const { click, popup, PAGE, run, bar, press, sigOf, waitBar } = require("../fixtures/learned_steps_page");
 
 test("Every time waits a few seconds for the popup and goes on without it", async () => {
@@ -70,7 +68,7 @@ test("a learned press that cannot be undone is not pressed again after the run w
   const back = await run(PAGE(html), [click("Send")], { watched: false, have, inputs: { __by_hand: first.inputs.__by_hand } });
   assert.deepStrictEqual(back.log, []);
   assert.ok(back.error);
-  const server = fs.readFileSync(path.join(__dirname, "../../app/server.js"), "utf8");
+  const server = require("../app_source")("server");
   assert.doesNotMatch(server, /__by_hand = true/);
 });
 

@@ -7,7 +7,7 @@
  * hang the call past the run's own EXECUTION_DEADLINE_MS watchdog, which is poll-based and
  * cannot interrupt a call it isn't awaiting between operations).
  *
- * Scans every runtime/app/*.js file except page_eval.js itself (the seam) and page_scripts.js
+ * Scans every .js file under runtime/app/ except page_eval.js itself (the seam) and page_scripts.js plus page_scripts/
  * (functions that run IN the page realm via evalOn/locator serialization — they call browser
  * DOM APIs, not Playwright's own .evaluate()/.count()) for a bare `.evaluate(`/`.count(` call.
  * A narrow allow-list covers identifier collisions that are not Playwright calls at all
@@ -82,7 +82,7 @@ function evalOnFunctionArgs(clean) {
 // An identifier is fine when this file bound it to page_scripts.js (`const script = ... pageScripts.x` or a destructured require).
 function fromPageScripts(clean, id) {
   const bound = new RegExp(String.raw`(?:const|let)\s+${id}\s*=[^;]*pageScripts\.`);
-  const imported = new RegExp(String.raw`\{[^}]*\b${id}\b[^}]*\}\s*=\s*(?:pageScripts|require\(["']\./page_scripts["']\))`);
+  const imported = new RegExp(String.raw`\{[^}]*\b${id}\b[^}]*\}\s*=\s*(?:pageScripts|require\(["'](?:\./|(?:\.\./)+)page_scripts(?:\.js)?["']\))`);
   return bound.test(clean) || imported.test(clean);
 }
 
@@ -100,7 +100,10 @@ function findInPageViolations(file, src) {
     });
 }
 
-const files = fs.readdirSync(root).filter((f) => f.endsWith(".js") && !EXCLUDE_FILES.has(f));
+const files = fs
+  .readdirSync(root, { recursive: true })
+  .map((f) => f.replace(/\\/g, "/"))
+  .filter((f) => f.endsWith(".js") && !EXCLUDE_FILES.has(f) && !f.startsWith("page_scripts/"));
 let violations = [];
 for (const f of files) {
   const src = fs.readFileSync(path.join(root, f), "utf8");

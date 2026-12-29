@@ -29,6 +29,7 @@ from conxa_compile.editor.workflow_mutations import (
 from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values, run_produced_names
 from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
+from tests.runtime_source import app_source  # noqa: E402
 
 CODE = "agent_span_cannot_directly_precede_a_destructive_step"
 
@@ -318,7 +319,7 @@ def test_the_span_limit_is_one_number_on_both_sides():
     """13.3: the runtime stops before the 6th free span; Studio warns with the same number."""
     from conxa_compile.editor.patch_gate import MAX_AGENT_SPANS_PER_RUN
 
-    run_js = (Path(__file__).resolve().parents[2] / "runtime" / "app" / "run.js").read_text(encoding="utf-8")
+    run_js = app_source("run")
     assert f"const MAX_AGENT_SPANS_PER_RUN = {MAX_AGENT_SPANS_PER_RUN};" in run_js and MAX_AGENT_SPANS_PER_RUN == 5
 
 

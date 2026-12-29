@@ -13,12 +13,12 @@ import pytest
 from conxa_compile.compiler.identity_bundle import _accessible_name
 from conxa_compile.compiler.stable_hash import compute_stable_hash, stable_hash_input
 
+from tests.runtime_source import app_source, js_function
 from tests.test_recorder_bridge_js import _events, _install_bridge, browser, page  # noqa: F401  (fixtures)
 
 ROOT = Path(__file__).resolve().parents[2] / "runtime"
 CASES = json.loads((ROOT / "test" / "fixtures" / "element_descriptor_cases.json").read_text(encoding="utf-8"))
-_SRC = (ROOT / "app" / "page_scripts.js").read_text(encoding="utf-8")
-_DESCRIPTOR_JS = _SRC[_SRC.index("function extractDescriptor(el)"): _SRC.index("// RAF-stable check")]
+_DESCRIPTOR_JS = js_function(app_source("page_scripts"), "extractDescriptor")
 
 
 def _sha(text: str) -> str:

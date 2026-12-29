@@ -369,7 +369,7 @@ test("a rewrite that lands after the run noted what it typed is a change (LFB-02
 });
 
 test("the run notes a typed box before it verifies or waits", () => {
-  const src = require("node:fs").readFileSync(require.resolve("../../app/run"), "utf8");
+  const src = require("../app_source")("run");
   const afterTyping = [...src.matchAll(/await executeStep\(page, step, state\.inputs, io2?\);\r?\n\s+await noteTypedBox\(ctx, state, step, page\);/g)];
   assert.strictEqual(afterTyping.length, 2, "the first try and the settle retry");
 });

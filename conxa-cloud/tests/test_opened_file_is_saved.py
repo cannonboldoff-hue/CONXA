@@ -25,6 +25,7 @@ from conxa_compile.conversation.plain_words import with_no_file_note
 from conxa_compile.recorder.session_common import _SAVE_OPEN_FILE_JS
 from conxa_compile.recorder.session import RecordingSession
 from conxa_core.models.skill_spec import SkillStep
+from tests.runtime_source import app_source
 
 REPORT = b"Scheme Code;NAV\r\n119551;10.5\r\n"
 STYLE = "<style>a,button{position:absolute;left:20px;width:160px;height:40px;display:block}</style>"
@@ -160,7 +161,7 @@ def test_nothing_that_is_not_a_saved_file_becomes_a_download(tmp_path, monkeypat
 
 
 def test_the_recorder_and_the_runtime_save_an_open_file_the_same_way():
-    source = (Path(__file__).resolve().parents[2] / "runtime" / "app" / "page_scripts.js").read_text(encoding="utf-8")
+    source = app_source("page_scripts")
     assert _SAVE_OPEN_FILE_JS in source
 
 

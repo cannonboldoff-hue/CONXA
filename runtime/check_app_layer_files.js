@@ -7,14 +7,17 @@
  * .github/workflows/build-runtime-app.yml and scripts/build-app-local.ps1 — and
  * verifies it two ways:
  *
- *   1. COVERAGE: every .js file in runtime/app/ is listed (except the repo-side
+ *   1. COVERAGE: every .js file in runtime/app/, subfolders included, is listed (except the repo-side
  *      CI guard tools in EXCLUDE). A new module dropped into app/ that isn't
  *      listed here would otherwise ship as "works in dev, MODULE_NOT_FOUND in
  *      production" — exactly how the sync_errors.js and run.js-seam gaps happened.
  *
- *   2. CLOSURE: every relative require("./x") found in a listed file resolves to
- *      another listed file. A shipped module requiring an unlisted one is a
- *      guaranteed load-time crash on the customer machine.
+ *   2. CLOSURE: every relative require("./x" or "../x") found in a listed file,
+ *      resolved from that file's folder, is another listed file inside app/. A
+ *      shipped module requiring an unlisted one is a guaranteed load-time crash on
+ *      the customer machine.
+ *
+ * Names are paths relative to app/, with forward slashes ("run/plan.js").
  *
  * Exits non-zero with a diff-style report if either check fails.
  */
@@ -54,7 +57,8 @@ for (const entry of manifest.files) {
 
 // ── 1. coverage: every app/*.js must be listed ────────────────────────────────
 const onDisk = fs
-  .readdirSync(APP_DIR)
+  .readdirSync(APP_DIR, { recursive: true })
+  .map((f) => f.replace(/\\/g, "/"))
   .filter((f) => f.endsWith(".js") && !EXCLUDE.has(f));
 for (const f of onDisk) {
   if (!listed.has(f)) {
@@ -66,15 +70,20 @@ for (const f of onDisk) {
 }
 
 // ── 2. closure: every ./require in a listed file must be listed too ──────────
-const REQ_RE = /require\(\s*["']\.\/([^"']+)["']\s*\)/g;
+const REQ_RE = /require\(\s*["'](\.\.?\/[^"']+)["']\s*\)/g;
 for (const name of listed) {
   const src = fs.readFileSync(path.join(APP_DIR, name), "utf8");
   let m;
   while ((m = REQ_RE.exec(src)) !== null) {
-    const target = m[1].endsWith(".js") ? m[1] : `${m[1]}.js`;
-    if (!listed.has(target)) {
+    const resolved = path.posix.join(path.posix.dirname(name), m[1]);
+    // host_bridge.js's guarded dev fallback: runtime/package.json is no module of the layer.
+    if (resolved === "../package.json") continue;
+    const target = resolved.endsWith(".js") ? resolved : `${resolved}.js`;
+    if (target.startsWith("../")) {
+      errors.push(`closure: ${name} requires "${m[1]}" which leaves runtime/app/`);
+    } else if (!listed.has(target)) {
       errors.push(
-        `closure: ${name} requires "./${m[1]}" but ${target} is NOT in app-layer-files.json`
+        `closure: ${name} requires "${m[1]}" but ${target} is NOT in app-layer-files.json`
       );
     }
   }

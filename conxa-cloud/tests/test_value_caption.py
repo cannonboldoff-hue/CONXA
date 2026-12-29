@@ -11,8 +11,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 from test_recorder_bridge_js import _action_events, _install_bridge, browser, page  # noqa: F401 -- pytest fixtures
+from tests.runtime_source import app_source  # noqa: E402
 
-PAGE_SCRIPTS = (Path(__file__).resolve().parents[2] / "runtime" / "app" / "page_scripts.js").read_text(encoding="utf-8")
+PAGE_SCRIPTS = app_source("page_scripts")
 _START = PAGE_SCRIPTS.index("function elementsCaptioned")
 ELEMENTS_CAPTIONED = PAGE_SCRIPTS[_START:PAGE_SCRIPTS.index("\n}\n", _START) + 2]
 

@@ -83,5 +83,5 @@ def test_runtime_codes_all_have_a_kind():
     import re, pathlib
     from app.services.failure_types import kind_of
     root = pathlib.Path(__file__).resolve().parents[2] / "runtime" / "app"
-    codes = {m for f in root.glob("*.js") for m in re.findall(r'fc: ?"([a-z_]+)"', f.read_text(encoding="utf-8"))}
+    codes = {m for f in root.rglob("*.js") for m in re.findall(r'fc: ?"([a-z_]+)"', f.read_text(encoding="utf-8"))}
     assert codes and [c for c in codes if kind_of(c) == "unknown"] == []

@@ -74,7 +74,11 @@ function stageEnv() {
     JSON.stringify(BROKEN_EXECUTION, null, 2));
   const appDest = path.join(conxaDir, "conxa-app");
   fs.mkdirSync(appDest, { recursive: true });
-  for (const f of APP_FILES) fs.copyFileSync(path.join(RUNTIME_ROOT, f), path.join(appDest, path.basename(f)));
+  for (const f of APP_FILES) {
+    const dest = path.join(appDest, f.replace(/^(app|host)\//, "")); // keeps app/run/x.js in run/
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(path.join(RUNTIME_ROOT, f), dest);
+  }
   fs.writeFileSync(path.join(appDest, "version.json"),
     JSON.stringify({ app_version: "app-vGATE", min_host: "host-v1.0.0", files: {} }));
   return { tmp, conxaDir, dataDir };

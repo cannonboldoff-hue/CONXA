@@ -33,7 +33,7 @@ test("the call that carries on after a pause is the only one that hears a downlo
 });
 
 test("the server takes the paused call's listeners over before it attaches its own", () => {
-  const src = require("fs").readFileSync(require.resolve("../../app/server.js"), "utf8");
+  const src = require("../app_source")("server");
   const body = src.slice(src.indexOf("_attachPageListeners = pageListeners("), src.indexOf('_context.on("page", _attachPageListeners)'));
   const takeOver = body.indexOf("_park.attachPageListeners.release().forEach(_attachPageListeners)");
   assert.ok(takeOver > 0 && takeOver < body.lastIndexOf("_attachPageListeners(page)"));

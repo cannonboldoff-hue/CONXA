@@ -10,8 +10,8 @@ import pytest
 from conxa_compile.running import computer_runtime as cr
 from handler_parts import MyWorkflows
 from handlers import my_workflows, run_chat_flow
+from tests.runtime_source import app_source
 
-ENGINE = Path(__file__).resolve().parents[2] / "runtime" / "app" / "server.js"
 GOAL = "Send the payment"
 CONFIRM = {"type": "agent_span", "goal": GOAL, "allowed": [], "answer": {"schema": {
     "type": "object", "properties": {"confirmed": {"type": "boolean", "enum": [True]}}, "required": ["confirmed"]}}}
@@ -102,5 +102,5 @@ def test_a_refusal_after_a_sign_in_wait_is_read_the_same_way():
 
 
 def test_the_app_and_the_engine_use_the_same_words():
-    source = ENGINE.read_text(encoding="utf-8")
+    source = app_source("server")
     assert f'err("{cr._CHANGED_BEFORE}")' in source and f'err("{cr._CHANGED_WHILE} ' in source

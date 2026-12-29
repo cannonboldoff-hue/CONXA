@@ -7,6 +7,7 @@ import pytest
 
 from conxa_compile.compiler.destructive_semantics import classify_consequence
 from conxa_compile.policy.bundle import get_default_policy_dict
+from tests.runtime_source import app_source
 
 
 def _click(label: str) -> dict:
@@ -50,15 +51,13 @@ def test_a_covered_click_is_not_blamed_on_the_page_responding():
 
 def test_an_answer_given_too_late_is_said_in_plain_words():
     """PG-18: a question answered after its page was closed read "Something went wrong at this step"."""
-    from pathlib import Path
-
     from conxa_compile.conversation.failure_summary import summarize
 
     said = "The question at step 2 waited too long for an answer, so the run ended there. Nothing was done after it asked."
     assert "waited too long for an answer" in summarize(said)
     assert "waited too long" in summarize("The pause before step 3 has expired or was never opened. Run the test again")
     # The run history keeps the runtime's own words, so those must be plain too.
-    server = (Path(__file__).parents[2] / "runtime" / "app" / "server.js").read_text(encoding="utf-8")
+    server = app_source("server")
     refused = server[server.index('event: "fork_resume_refused"'):][:2000]
     assert "waited too long for an answer" in refused and "without resume_from" not in refused
     # A hand-over or an AI part: the person or the AI may have acted on the page meanwhile, so nothing is claimed undone.

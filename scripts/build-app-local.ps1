@@ -72,6 +72,7 @@ foreach ($entry in $manifest.files) {
   $f = $entry.name
   $src = Join-Path $RuntimeDir "app\$f"
   $out = Join-Path $buildDir $f
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $out) | Out-Null
   # Flag sets mirror build-runtime-app.yml's "Obfuscate app JS files" step exactly;
   # per-profile rationale lives in app-layer-files.json's $comment.
   $obArgs = @($src, "--output", $out,

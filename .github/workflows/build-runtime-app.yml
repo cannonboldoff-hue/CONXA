@@ -117,6 +117,7 @@ jobs:
           $manifest = Get-Content app-layer-files.json -Raw | ConvertFrom-Json
           foreach ($entry in $manifest.files) {
             $f = $entry.name
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent "obfuscated/$f") | Out-Null
             $obArgs = @("app/$f", "--output", "obfuscated/$f",
               "--compact", "true",
               "--identifier-names-generator", "mangled",
@@ -158,18 +159,21 @@ jobs:
         run: |
           Remove-Item -Recurse -Force dist-app -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path dist-app
-          Copy-Item obfuscated/*.js dist-app/
-          Write-Output "Staged $((Get-ChildItem dist-app/*.js).Count) modules"
+          Copy-Item obfuscated/* dist-app/ -Recurse
+          Write-Output "Staged $((Get-ChildItem dist-app -Recurse -Filter *.js).Count) modules"
         shell: pwsh
 
       - name: Generate version.json and compute per-file SHA-256
         working-directory: runtime
         run: |
           $hashes = @{}
-          Get-ChildItem dist-app/*.js | ForEach-Object {
+          $distRoot = (Get-Item dist-app).FullName
+          Get-ChildItem dist-app -Recurse -Filter *.js | ForEach-Object {
+            # Keys are paths relative to the layer with "/" (run/plan.js), as app-layer-files.json names them.
+            $name = $_.FullName.Substring($distRoot.Length + 1).Replace('\', '/')
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            $hashes[$_.Name] = $hash
-            Write-Output "$($_.Name): $hash"
+            $hashes[$name] = $hash
+            Write-Output "${name}: $hash"
           }
           $meta = @{
             app_version  = $env:APP_VERSION

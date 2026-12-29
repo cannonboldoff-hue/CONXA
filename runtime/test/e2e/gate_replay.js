@@ -114,7 +114,11 @@ activateVersion(appRoot, GATE_VERSION, (versionDir) => {
       ...appManifest.files.map((f) => `app/${f.name}`),
       "host/bootstrap.js", "host/min_host_gate.js",
     ];
-    for (const f of APP_FILES) fs.copyFileSync(path.join(RUNTIME_ROOT, f), path.join(versionDir, path.basename(f)));
+    for (const f of APP_FILES) {
+      const dest = path.join(versionDir, f.replace(/^(app|host)\//, "")); // keeps app/run/x.js in run/
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(path.join(RUNTIME_ROOT, f), dest);
+    }
   }
   if (!fs.existsSync(path.join(versionDir, "version.json"))) {
     fs.writeFileSync(path.join(versionDir, "version.json"),
