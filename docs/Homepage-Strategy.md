@@ -327,7 +327,7 @@ flowchart LR
 | # | Section | Headline | The picture (moving) |
 |---|---|---|---|
 | 1 | Hero | Record a task once. Your AI repeats it. | A bill is filled in once; five steps appear; the AI repeats them, and a moved button is found by name |
-| 2 | The film | See the real app. | 26-second film of real screens, with five chapter thumbnails |
+| 2 | The film | See the real app. | The demo video, embedded from YouTube |
 | 3 | Pick your work | What do you repeat? | Tabs; a packet travels along the app chain |
 | 4 | When things change | Screens change. It doesn't guess. | Three repair scenes, one real quote, three safety scenes |
 | 5 | Compare | Same route, every run. | Wandering AI routes beside one straight route, then an icon table |
@@ -357,7 +357,7 @@ Label it "Illustration". On phones the three parts stack.
 
 ### 6.2 The film
 
-26 seconds, silent, plays on its own, with controls. 1 Record, 2 Answer, 3 Test with a list, 4 Run, 5 "Not sure? It stops." Scenes 1, 2, 3 and 5 use real app screens with practice data; scene 4 is drawn. A folded "The film in words" gives the same story as text. It can replace the old demo video once the screens are recaptured. Source: `docs/artifacts/homepage-v3/film/`.
+The YouTube demo "Conxa Demo: Show it Once" (about 2 minutes), embedded with YouTube's own controls. It plays only when the visitor presses play.
 
 ### 6.3 Pick your work
 
