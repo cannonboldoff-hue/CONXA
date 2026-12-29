@@ -34,8 +34,8 @@ test("the call that carries on after a pause is the only one that hears a downlo
 
 test("the server takes the paused call's listeners over before it attaches its own", () => {
   const src = require("../app_source")("server");
-  const body = src.slice(src.indexOf("_attachPageListeners = pageListeners("), src.indexOf('_context.on("page", _attachPageListeners)'));
-  const takeOver = body.indexOf("_park.attachPageListeners.release().forEach(_attachPageListeners)");
-  assert.ok(takeOver > 0 && takeOver < body.lastIndexOf("_attachPageListeners(page)"));
+  const body = src.slice(src.indexOf("r.attachPageListeners = pageListeners("), src.indexOf('r.context.on("page", r.attachPageListeners)'));
+  const takeOver = body.indexOf("r.park.attachPageListeners.release().forEach(r.attachPageListeners)");
+  assert.ok(takeOver > 0 && takeOver < body.lastIndexOf("r.attachPageListeners(r.page)"));
   assert.ok(!/\bpg\.on\(/.test(body), "a listener added past `on` would outlive its call");
 });
