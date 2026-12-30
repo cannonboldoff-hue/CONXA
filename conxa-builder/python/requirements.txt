@@ -15,6 +15,9 @@ lxml>=5.0.0
 imageio-ffmpeg>=0.5.1
 openpyxl>=3.1   # conxa_compile/running/run_list.py: running a workflow from an Excel list
 pypdf>=5   # conxa_compile/running/run_files.py: reading a PDF attached in chat
+onnxruntime>=1.17   # conxa_compile/running/chat_model.py: the small model that reads chat messages on this computer
+tokenizers>=0.15   # the same model's word pieces
+numpy>=1.26   # the same model's inputs
 websockets>=12.0   # recorder/screencast_video.py: raw CDP socket for in-panel recording video
 
 # OS credential storage — used by auth_service.py to store Clerk tokens securely

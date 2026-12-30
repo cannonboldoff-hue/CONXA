@@ -134,13 +134,13 @@ def once_if_asked(reply: dict[str, Any], message: str, now: float | None = None)
     """"Today at 11" is one run, not every day and not every year (T-BUG-10). The model is not told the date, so code
     puts it in: today, or tomorrow when the person said so."""
     said = f" {_words(message)} "
-    if reply.get("tool") != "schedule" or not re.search(r" (today|tonight|tomorrow|once) ", said) \
-            or re.search(r" (every|daily|weekly|monthly|each) ", said):
+    if reply.get("tool") != "schedule" or not re.search(r" (today|tonight|tomorrow|once|aaj|kal) ", said) \
+            or re.search(r" (every|daily|weekly|monthly|each|roz|har din) ", said):
         return reply
     parts = str(reply.get("cron") or "").split()
     if not (len(parts) == 5 and parts[0].isdigit() and parts[1].isdigit()):
         return reply
-    day = time.localtime((time.time() if now is None else now) + (86400 if " tomorrow " in said else 0))
+    day = time.localtime((time.time() if now is None else now) + (86400 if re.search(r" (tomorrow|kal) ", said) else 0))
     cron = f"{parts[0]} {parts[1]} {day.tm_mday} {day.tm_mon} *"
     return {**reply, "cron": cron, "when": when(cron, now)}
 
@@ -325,7 +325,7 @@ def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:
     picked = {"tool": tool, **picked}
     if tool == "schedule":
         cron = reply.get("cron")
-        if not valid_cron(cron):
+        if cron != "" and not valid_cron(cron):
             return help_
-        picked.update(cron=cron, when=when(cron))
+        picked.update(cron=cron, when=when(cron) if cron else "")   # "": no time was said, the guided schedule asks
     return picked

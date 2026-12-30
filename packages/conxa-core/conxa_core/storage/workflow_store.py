@@ -143,6 +143,7 @@ def create_workflow(
     owner_user_id: str = "local",
     group_id: str = "",
     task_description: str = "",
+    auto_name: bool = False,
 ) -> Workflow:
     import re
     from conxa_core.storage.group_store import ensure_default_group
@@ -157,6 +158,7 @@ def create_workflow(
         id=workflow_id,
         slug=fit_slug(slug_base, workflow_id[:8], "-"),
         name=name,
+        auto_name=auto_name,
         owner_user_id=owner_user_id,
         workspace_id=workspace_id,
         group_id=group_id or ensure_default_group(workspace_id).id,

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from conxa_compile.running import run_chat
+from conxa_compile.running import chat_model, run_chat
 
 FLOWS = [
     {"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "description": "ZZDESCRIPTION",
@@ -57,22 +57,9 @@ def test_asking_in_chat_only_proposes_and_runs_nothing(monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
     monkeypatch.setattr(cr, "call_tool", lambda *a: (_ for _ in ()).throw(AssertionError("nothing may run")))
 
-    class App(MyWorkflowsMixin):
-        asked = None
-
-        def _ask_running_ai(self, payload):
-            App.asked = payload
-            return {"tool": "run", "workflow": 1, "inputs": {"invoice": "INV-7"}}
-
-        def _running_ai(self):
-            return None
-
-        def _chat_is_local(self):
-            return False
-
-    got = App().cmd_run_chat({"message": "pay INV-7"}, "1")
-    assert got["reply"]["tool"] == "run" and got["goes_to"] == "Conxa's AI"
-    assert "pay INV-7" in json.dumps(App.asked)
+    got = MyWorkflowsMixin().cmd_run_chat({"message": "pay invoice INV-7"}, "1")
+    assert (got["reply"]["tool"], got["reply"]["inputs"]) == ("run", {"invoice": "INV-7"})
+    assert got["goes_to"] == "this computer"
 
 
 def test_a_confirmed_schedule_is_created_by_the_engine(monkeypatch, tmp_path):
@@ -160,31 +147,6 @@ def test_a_schedule_for_a_day_that_never_comes_is_not_offered():
         assert run_chat.valid_cron(cron), cron
 
 
-def test_chat_when_the_ai_is_down_says_so_in_plain_words(monkeypatch, tmp_path):
-    from conxa_compile.running import computer_runtime as cr
-    from handler_parts import MyWorkflows as MyWorkflowsMixin
-    from handlers.protocol import _CommandError
-    from services.llm_proxy_client import ProxyUnavailable
-
-    monkeypatch.setattr(cr, "home", lambda: tmp_path)
-    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
-
-    class App(MyWorkflowsMixin):
-        def _ask_running_ai(self, payload):
-            raise ProxyUnavailable("Cloud LLM proxy stream ended without a result (llm_all_providers_failed)")
-
-        def _running_ai(self):
-            return None
-
-        def _chat_is_local(self):
-            return False
-
-    with pytest.raises(_CommandError) as err:
-        App().cmd_run_chat({"message": "pay INV-7"}, "1")
-    assert err.value.code == "ai_unavailable" and err.value.message.startswith("The AI is not answering right now.")
-    assert "proxy" not in err.value.message and "LLM" not in err.value.message
-
-
 def test_every_date_in_a_file_is_a_list_not_a_timetable():
     flows = [{"name": "QA r6 Date"}]
     assert run_chat.match_name("Run QA r6 Date for every date in this file", flows) == 0
@@ -227,20 +189,12 @@ def test_chat_never_proposes_a_look_alike_of_a_named_workflow(monkeypatch, tmp_p
     monkeypatch.setattr(cr, "home", lambda: tmp_path)
     monkeypatch.setattr(cr, "installed_workflows", lambda d: _TWINS)
 
-    class App(MyWorkflowsMixin):
-        def _ask_running_ai(self, payload):
-            return answer
-
-        def _running_ai(self):
-            return None
-
-        def _chat_is_local(self):
-            return False
+    monkeypatch.setattr(chat_model, "answer", lambda message, flows: answer)
 
     message = "Run QA-EZ-W1 latest release file 20261218205023"
     if answer["tool"] == "run_many":
         message += " then search repos"
-    reply = App().cmd_run_chat({"message": message}, "1")["reply"]
+    reply = MyWorkflowsMixin().cmd_run_chat({"message": message}, "1")["reply"]
     assert [r["skill"] for r in reply.get("runs", [reply])] == (["new", "short"] if answer["tool"] == "run_many" else ["new"])
 
 

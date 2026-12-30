@@ -79,6 +79,8 @@ class Workflow(BaseModel):
     id: str
     slug: str
     name: str
+    # True while the name is a temporary one, so the build may replace it and never one a person chose.
+    auto_name: bool = False
     owner_user_id: str = "local"
     workspace_id: str = ""
     group_id: str = ""

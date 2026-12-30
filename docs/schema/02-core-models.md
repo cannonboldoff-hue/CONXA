@@ -13,6 +13,7 @@ class Workflow(BaseModel):
     id: str                    # UUID-like, e.g. "wf_abc123"
     slug: str                  # URL-safe workflow name, e.g. "expense-submit"
     name: str                  # Display name
+    auto_name: bool            # True while the name is a temporary one the build may replace; any rename clears it
     owner_user_id: str         # Clerk user ID or "local"
     workspace_id: str          # Clerk org ID or "ws_local"
     group_id: str              # Owning WorkflowGroup — see 2.2. Every workflow has exactly one.

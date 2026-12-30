@@ -421,18 +421,6 @@ def set_chat_flag(chat_id: str, field: str, value: bool) -> dict[str, Any] | Non
     return hit
 
 
-def set_auto_title(chat_id: str, title: str) -> dict[str, Any] | None:
-    """A made-up title; never replaces one the person typed."""
-    title = title.strip()[:80]
-    chats = list_chats()
-    hit = next((c for c in chats if c.get("id") == chat_id), None)
-    if hit and title and not hit.get("title_locked"):
-        hit["title"] = title
-        _write_index(chats)
-        return hit
-    return None
-
-
 def rename_chat(chat_id: str, title: str) -> dict[str, Any] | None:
     title = title.strip()[:80]
     if not title:

@@ -14,7 +14,7 @@ export function OfflineBanner() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <StatusGlyph kind="fail" label="Offline" />
         <span className="font-medium text-[var(--text-primary)]">You’re offline</span>
-        <span className="text-[var(--text-secondary)]">Compiling and chat wait until Conxa Cloud is back.</span>
+        <span className="text-[var(--text-secondary)]">Compiling waits until Conxa Cloud is back.</span>
         <span className="ml-auto flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
             What still works
@@ -24,7 +24,7 @@ export function OfflineBanner() {
       </div>
       {open && (
         <p className="mt-1.5 pl-5 text-xs text-[var(--text-meta)]">
-          Recording, Human Edit and tests that run on this computer keep working. Anything you start that needs the cloud is
+          Chat, recording, Human Edit and tests that run on this computer keep working. Anything you start that needs the cloud is
           held, not lost, and goes ahead once the connection returns.
         </p>
       )}
@@ -89,7 +89,7 @@ export function ConnectionDot() {
   const label =
     engine === 'stopped' ? 'Engine stopped — the local engine that records and compiles has quit'
     : engine === 'restarting' ? 'Engine restarting — the local engine is starting again'
-    : cloud === 'offline' ? 'Offline — Conxa Cloud can’t be reached; compiling and chat wait'
+    : cloud === 'offline' ? 'Offline — Conxa Cloud can’t be reached; compiling waits'
     : cloud === 'unknown' ? 'Connecting to Conxa Cloud…'
     : 'Connected — the local engine is running and Conxa Cloud is reachable'
   return (

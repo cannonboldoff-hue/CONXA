@@ -48,6 +48,10 @@ _bootstrap_pkg.configure_playwright_browsers_path()
 # repo .env from a piped-stdin context. The handlers.* imports below transitively
 # import conxa_compile.recorder.session and conxa_core.storage.workflow_store, so
 # this ordering also pre-warms those modules.
+#
+# chat_model brings in numpy and onnxruntime, whose native libraries hang while loading if another thread is blocked
+# reading stdin, so it must be here too. Its model file is read only when the first chat message comes.
+from conxa_compile.running import chat_model as _chat_model  # noqa: E402, F401
 from handlers.protocol import _CommandError, _write  # noqa: E402
 from handlers.session import SessionMixin  # noqa: E402
 from handlers.compile import CompileMixin  # noqa: E402

@@ -1,12 +1,11 @@
 """Shell redesign: chat rows (pin, archive, locked titles, mode), chat history staying on the computer, and the
-run chat saving its turns without changing what the model is sent."""
+run chat saving its turns."""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
-import time
 
 import pytest
 
@@ -30,9 +29,7 @@ def test_pin_archive_and_rename_lock():
     assert ts.set_chat_flag(chat["id"], "archived", True)["archived"] is True
     with pytest.raises(ValueError):
         ts.set_chat_flag(chat["id"], "title", True)
-    assert ts.set_auto_title(chat["id"], "Pay invoices")["title"] == "Pay invoices"
     ts.rename_chat(chat["id"], "Mine")
-    assert ts.set_auto_title(chat["id"], "Robot title") is None
     ts.touch_chat(chat["id"], title="Another")
     assert ts.list_chats()[0]["title"] == "Mine" and ts.list_chats()[0]["title_locked"] is True
 
@@ -76,31 +73,21 @@ FLOWS = [{"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "descripti
 
 def _app(monkeypatch, asked):
     from conxa_compile.running import computer_runtime as cr
-    from handlers import my_workflows, run_chat_flow
+    from conxa_compile.running import chat_model
     from handler_parts import MyWorkflows as MyWorkflowsMixin
 
     monkeypatch.setattr(cr, "home", lambda: settings.data_dir)
     monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
-    monkeypatch.setattr(my_workflows, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
-    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
 
-    class App(MyWorkflowsMixin):
-        def _ask_running_ai(self, payload, task="run_chat"):
-            asked.setdefault(task, []).append(json.dumps(payload, sort_keys=True))
-            if task == "chat_title":
-                return {"title": "  Pay *an* invoice. "}
-            return {"tool": "run", "workflow": 1, "inputs": {"invoice": "INV-7"}}
+    def answer(message, flows):
+        asked.setdefault("run_chat", []).append(message)
+        return {"tool": "run", "workflow": 1, "inputs": {"invoice": "INV-7"}, "sure": True}
 
-        def _running_ai(self):
-            return None
-
-        def _chat_is_local(self):
-            return False
-
-    return App()
+    monkeypatch.setattr(chat_model, "answer", answer)
+    return MyWorkflowsMixin()
 
 
-def test_run_chat_saves_both_turns_names_the_chat_and_sends_the_model_the_same(monkeypatch):
+def test_run_chat_saves_both_turns_and_names_the_chat_after_the_first_message(monkeypatch):
     asked: dict = {}
     app = _app(monkeypatch, asked)
     chat = ts.create_chat("New chat", "run")
@@ -111,15 +98,8 @@ def test_run_chat_saves_both_turns_names_the_chat_and_sends_the_model_the_same(m
     assert [i["kind"] for i in items] == ["user_message", "assistant_message"]
     assert items[1]["reply"]["tool"] == "run"
     assert saved["item_id"] == items[1]["id"] and unsaved["item_id"] is None   # which request "Auto approve" may start (MD-46)
-    for _ in range(50):
-        if asked.get("events"):
-            break
-        time.sleep(0.05)
-    assert ts.list_chats()[0]["title"] == "Pay an invoice"
-    assert asked["chat_title"] == [json.dumps({"user_text": "pay INV-7 please"}, sort_keys=True)]
-    assert asked["events"][0]["phase"] == "chat_title"
     app.cmd_run_chat({"message": "second", "chat_id": chat["id"]}, "3")
-    assert len(asked["chat_title"]) == 1  # only the first reply names the chat
+    assert ts.list_chats()[0]["title"] == "pay INV-7 please"   # the first message names the chat
 
 
 def test_private_bundle_carries_no_chats_and_ignores_old_copies():
@@ -232,14 +212,14 @@ def test_run_again_from_a_failed_line_stays_in_that_chat_with_the_values_used(mo
     assert reply["inputs"] == {"q": "moon"} and reply["missing"] == ["p"]
 
 
-def test_a_message_is_kept_when_conxa_closes_before_the_ai_answers(monkeypatch):
+def test_a_message_is_kept_when_conxa_closes_before_it_is_answered(monkeypatch):
     """BUG-55: the chat came back empty, because nothing was written until the answer arrived."""
     app = _app(monkeypatch, [])
 
     def closed(*_a, **_k):
         raise SystemExit
 
-    app._ask_running_ai = closed
+    monkeypatch.setattr("conxa_compile.running.chat_model.answer", closed)
     chat = ts.create_chat("New chat", "run")
     with pytest.raises(SystemExit):
         app.cmd_run_chat({"message": "pay INV-7", "chat_id": chat["id"]}, "1")

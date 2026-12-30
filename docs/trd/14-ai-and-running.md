@@ -142,13 +142,12 @@ OpenAI-compatible address, which covers provider keys, a company gateway, Azure 
   (`<home>/ai_capabilities.json`) for that address and model only. Chat asks for its exact reply shape
   (`run_chat.SCHEMA`) only from a model that passed; anything else gets plain JSON, and `run_chat.read` still checks every field.
 - **Chat menu** (`conxa_compile/running/run_chat.py`): `list`, `status`, `run`, `run_many` (2 to 5 runs in the order said, each checked like a single run; one entry is just a run), `schedule`, `help`. `run_chat.sequence` finds every named step of a "then" line in code, so a weak model that kept only the first is not trusted (BUG-46). Running them is the renderer's `store/runQueue.ts`: one at a time, stop and ask on a failure, a press for a run that cannot be undone, never started by Auto approve.
-- **Chat on each computer** (`services/local_ai.py`, the Running AI setting's `chat_local` + `chat_fallback`). On a computer
+- **Chat on each computer: no longer used by chat** (chat is always read on the computer now, §14.12; the setting still stops attached files from being read when its fallback is `none`) (`services/local_ai.py`, the Running AI setting's `chat_local` + `chat_fallback`). On a computer
   with 11.5 GiB or more, a pinned llama.cpp server (release `b13019`) and a pinned model file are downloaded once into
   `<home>/local_ai/`, each checked against its pinned sha256 (a mismatch is deleted, never run). The server listens on
   127.0.0.1 only, starts on the first question and stops after 5 idle minutes. A computer that cannot run it uses the Running
   AI above (`chat_fallback: running_ai`, the default) or has no chat (`none`); the person is told why. Pick the model with
   `scripts/local_model_bakeoff.py`, then pin it in `MODEL`.
-- **Chat names.** The first message of a run chat is also sent to the Running AI (task `chat_title`) to name the chat. Not made when the model on this computer is ready to answer. While it is not ready, the title request still goes to the Running AI, even with no fallback allowed (`chat_fallback: none`): an open bug, `TODO.md` LFB-CHAT-TITLE.
 - **Which AI did it.** The app reports `POST /api/v1/audit/ai-jobs {job, source: conxa|company|gateway|local, model, calls,
   workflow_id}` (names and counts only; calls of one job within 30 s become one line). The audit trail shows them as `ai_job`.
 - **Alerts and consent:** `GET/PUT /api/v1/workspace/ai/alerts` (admin), see §14.11 and §14.14b.
@@ -277,20 +276,23 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 - **Attached files** (`conxa_compile/running/run_files.py`). `run_chat {files}` never puts them in the model's message. Code offers: one `.csv`/`.tsv`/`.xlsx` runs once per row; up to three images, PDFs or text files can be read (`run_files_read {workspace_id, skill, files}`, one call per file, values that disagree are dropped); the paths fill the workflow's upload field when it has exactly one. Refused when the admin keeps chat on this computer with no fallback. The app's "Auto approve" switch does the presses itself, never for a workflow with `ask_first` (a step that cannot be undone, an `agent_span`, a `call_workflow`, or unreadable steps) and never for a schedule. A start nobody pressed is sent with `auto`, and `my_workflow_run` judges it again under the lock by the installed version: unless `ask_first` is exactly `false` it answers `needs_press`, nothing runs, and the card waits for the press.
 - **Watched released runs ask before a step that cannot be undone** (owner), except one its author answered "No, just go ahead" for (owner): the build marks that step `run_without_asking` in `execution.json` and the engine does not pause before it, for anyone who runs the workflow. Chat's "Auto approve" still waits for the person's Run press. `computer_runtime.run_workflow` sends `_pause_before_irreversible` when the person started the run and may be asked (`attended and ask`); the engine parks before the first `destructive` step (`run.js`, RT-9 guard) and the app answers with an `ask` of "Yes, go ahead" / "No, stop here". "Yes" resumes with `_guard_release`; "No" calls `cancel_execution`. The parked step is held in `_GUARD_PENDING`, so a popup answer can never release it. Scheduled runs, triggered runs, list rows and dry runs never send the argument. A "confirm before" step the author put in is put to the person the same way ("Please confirm"). A failed run's result carries `reason`, one plain sentence from `failure_summary.summarize`.
-- **Menu.** The Running AI answers with one JSON object: `list`, `status`, `run`, `run_many`, `schedule` or `help` (task `run_chat`,
-  JSON mode). `conxa_compile/running/run_chat.py::read` accepts only that: a real workflow number, real input names, a five-field
-  schedule. Anything else is `help`. Every sentence the person reads is written by code.
-- **Code checks the model's pick** (`run_chat.named_wins`). A workflow said by its whole name beats another pick or `help`.
-  Such a pick made over `help` or over another workflow, and a chat's own workflow chosen on "run this", is marked
-  `overrode`: it waits for the person's press, never "Auto approve" (owner). A value that may have been cut short
-  (`run_chat.cut_values`) is named on the card and also waits. A practice workflow named in the message is answered by
-  code: it is never sent to a model.
-- **What is sent** (`run_chat.payload`, built field by field): workflow numbers and names, input names, whether
-  the last 5 runs finished and when, and the person's message (up to 1,000 characters). Never a run's reply, a description or a form value. A sensitive
-  input is never taken from chat; the form asks for it.
+- **Read on the computer.** `conxa_compile/running/chat_model.py` answers each message with no AI service and no network. A
+  61 MB bundled model (`running/small_model/`, a cut-down GLiNER2, Apache 2.0, on `onnxruntime`) finds the words that name a
+  workflow and the values for its inputs, exactly as typed. Code does the rest: the timetable (`cron_of`), "A, then B", and
+  questions about past runs or the list of workflows. The model file is read on the first message (about 4 s, about 130 MB of
+  memory), then a message takes under a second. `backend.py` imports it on the main thread: its native libraries can hang
+  while loading if another thread is blocked reading stdin.
+- **Menu.** The answer is `list`, `status`, `run`, `run_many`, `schedule` or `help`, and `run_chat.py::read` accepts only that:
+  a real workflow number, real input names, a five-field schedule. A schedule whose time or day was not said has an empty
+  `cron`, and the guided schedule asks. Anything else is `help`. Every sentence the person reads is written by code.
+- **When a pick may run by itself.** `sure` is true only when every word of the message is the workflow's name, a value, an
+  input's name or a filler, and no other workflow fits the same words. Otherwise the reply carries `overrode` and "Auto
+  approve" leaves it for the person ("don't run X", "delete X", two look-alikes). A value that may have been cut short
+  (`run_chat.cut_values`) is named on the card and also waits. A sensitive input is never taken from chat.
 - **Nothing happens from the model.** `run` and `schedule` fill in the ordinary form; the person's button does it. The
   Scheduled list shows each schedule with Remove.
-- **Billing and routing.** Company Running AI: called from the computer. Conxa's: `usage_class=running_ai` (§14.4).
+- **Billing and routing.** Chat messages cost nothing. Older installed apps still send task `run_chat` to the proxy
+  (`usage_class=running_ai`, no machine slot).
 - **Scheduler.** The packaged engine starting itself must empty `PKG_EXECPATH` (`scheduler_daemon.selfSpawnEnv`), and the
   host exe must bundle the vendored MCP **client** (`host/_pkg_stubs.js`). Without both, scheduled runs never fire. The
   app starts the scheduler when a schedule exists; it is registered to start at computer sign-in for the app's own

@@ -2733,6 +2733,8 @@ A watched run puts a popup decision to the person in the app and continues from 
 **Resolved:** 2026-12-05
 Chat box on My workflows with a fixed menu (list, status, run, schedule) checked by code, never sent run results (tested), says where messages go; schedules listed and removable. Fixed: the packaged engine could not start the scheduler.
 
+**Chat titles (LFB-CHAT-TITLE, resolved 2026-12-30).** A new chat is named after the first words of its first message, on the computer; the title request to the Running AI is gone, so nothing is sent when the admin keeps chat on the computer.
+
 ### LF-8 — Running from a list: built parts
 **Resolved:** 2026-12-05; 2026-12-06
 CSV or Excel list per workflow, saved column match, AI suggestion on request, all rows checked first, one at a time with stop, never repeated after a crash, results file; AI-suggested and confirmed date and number readings (currency marks and Indian grouping read); stop at once on a website fault; scheduled lists from a folder.

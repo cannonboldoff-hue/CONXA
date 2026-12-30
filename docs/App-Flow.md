@@ -66,17 +66,18 @@ A practice workflow is installed on this computer only and never reaches the clo
 
 ## 4. Build a workflow in one conversation
 
-**New workflow** asks for a name, then who may run it. A name belongs to one workflow at a time; an archived one does not hold it (the archived one becomes "name (archived)"). From then on the workflow has one conversation (`/w/<id>`), where the person is told what happened and what to do next. The group page and Human Edit stay as places to work.
+**New workflow** asks only who may run it, and not even that when the person may build in one group or came from a group page: they press **Start recording**. Conxa names the workflow when it is built; until then it is “New workflow 30 Dec 14:05”, and it can be renamed from the sidebar's “…” menu. A name from a chat draft is kept if it is free. A name belongs to one workflow at a time; an archived one does not hold it (the archived one becomes "name (archived)"). From then on the workflow has one conversation (`/w/<id>`), where the person is told what happened and what to do next. The group page and Human Edit stay as places to work.
 
 ```mermaid
 flowchart LR
-    N[New workflow chat<br/>name · group] --> S{App signed in<br/>for the group?}
+    N[New workflow chat<br/>group, only if there is a choice] --> S{App signed in<br/>for the group?}
     S -- no --> SI[Sign-in card<br/>browser panel]
     S -- yes --> R
     SI --> R[Recording card<br/>live rows · Pause · Changes each run?]
     R -- Finish --> C[Compile card<br/>real stages · queued · out of credits]
     R -- Discard / browser closed --> R2[Record again · Save N actions]
-    C --> U[Understanding check<br/>task vs. recording · values that change each run]
+    C --> NM[Name it<br/>only a workflow made without a name]
+    NM --> U[Understanding check<br/>task vs. recording · values that change each run]
     U --> Q[Clarify questions<br/>one at a time, every one must be answered]
     Q --> SUM[Summary card]
     SUM --> T[Test inputs]
@@ -336,7 +337,7 @@ Computers pick up a release or a rollback at their next sync. The release screen
 5. The last 50 runs are kept (Chat can say how recent ones went; there is no list on the page). They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.
 6. If a run failed or its result is wrong, **Report this problem** opens a report with that run's log. The person reads it, removes what should not leave, and presses **Send report**; it goes to the Conxa team by email. What the run read off the page is never in it. Typed values are hidden when the report is made from the run's own card.
 
-**Chat.** On My workflows a person can type what they want. The app shows what their workflows are, how recent runs went, or the filled-in form to run or schedule one; their button does it. A line under the box says whose AI gets the message. Scheduled workflows are listed with a Remove button.
+**Chat.** On My workflows a person can type what they want. The app shows what their workflows are, how recent runs went, or the filled-in form to run or schedule one; their button does it. The message is read on this computer and sent to no AI. If no time was said, the schedule asks for it. Scheduled workflows are listed with a Remove button.
 
 **A line of runs in chat**. A message that names two or more workflows one after another ("run A, then B, then C", at most 5; the same workflow may repeat with another value) becomes one card listing them, with a form for what each still needs and one "Run in this order" button. They run one at a time on this computer (`store/runQueue.ts`): the next starts only after the one before it finished well. A failure or Stop ends the line and asks "Carry on with the next one?"; nothing carries on by itself. A workflow that cannot be undone waits for the person's own press. "Auto approve" never starts a line. A single run started while another is going also waits its turn and says so.
 

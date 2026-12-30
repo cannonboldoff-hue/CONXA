@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/archive/design/P
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 12 |
-| PILOT — P1 · Should fix | Before pilot | 94 |
+| PILOT — P1 · Should fix | Before pilot | 93 |
 | PILOT — P2 · Verify live & polish | Before pilot | 28 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 24 |
-| **Total** | | **197** |
+| **Total** | | **196** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -45,10 +45,9 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (94 items)
+## PILOT — P1: Should fix before the pilot (93 items)
 
 - **[Release] CLOUD-PRINCIPAL Six cloud routes skip the removed-person and employee-email checks (found in review, not run, 2026-12-29).** S. `GET /workflows`, `/workflows/skill-packs`, `/workflows/skill-packs/current`, `/workflows/{id}`, `GET /telemetry/runtimes` and `POST /telemetry/runtimes/revoke` call `saas.principal_from_request` instead of `deps.current_principal`. **Done when:** a removed person gets `401 account_revoked` and an employee's browser sign-in gets `403 employee_email` on all six, with a test.
-- **[Run] LFB-CHAT-TITLE Naming a chat can send its first message to the Running AI when the admin keeps chat on the computer (found in review, not run, 2026-12-29).** S. With `chat_local` on and `chat_fallback: none`, while the local model is not ready the chat answer is refused correctly, but `run_chat_flow.py::_auto_title` still asks for a title: it only checks `_chat_is_local()`, which is false until the model is ready. Breaks "nothing falls back without the admin's say". **Done when:** with those settings and no local model, a new chat sends nothing, and a test proves it.
 - **[Run] PG-59 Boxes with no linked label cannot be told apart (reopened 2026-12-27).** M. Blocks L1 OrangeHRM at the license number and street boxes. Safe stop. Using the words beside the box was built, reviewed three times and removed: the same words can stand beside another box (Billing folded away, Shipping's "Street 1" filled). Needs proof of which part of the page the box is in. **Done when:** L1 fills its boxes, and a page whose recorded part is gone stops.
 - **[Run] A box is filled by its linked label in the wrong part of the page (found in review, 2026-12-27).** M. WRONG RESULT, not a safe stop, in released code too. Recorded in Billing's "Street 1"; at run time Billing is folded away and Shipping has the only box with the linked label "Street 1", under the same heading: that one is filled, and the run says it passed. **Done when:** a test page like that stops or asks, and ordinary forms still run.
 - **[Run] Live retest of the fixes for PG-22 and PG-60 (2026-12-27).** S. Tests only so far. Restart, then run L3 (Salesforce contact) as it is. L1 (OrangeHRM) must offer no name box for the birth date; it still stops there (PG-59). **Done when:** L3 picks the contact, and a watched L3 with no recorded contact in the list asks which row.

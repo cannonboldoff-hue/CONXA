@@ -108,7 +108,8 @@ function LegalGate({ children }: { children: React.ReactNode }) {
 function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSignOut: () => void }) {
   const q = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 })
 
-  if (q.isPending) return <SplashScreen />
+  // Offline, every screen that mounts asks again: only the first ask waits, or the app would sit here for good.
+  if (q.isPending && !q.errorUpdateCount) return <SplashScreen />
   const removed = (q.error as { code?: string } | null)?.code === 'account_revoked' || q.data?.status === 'revoked'
   const noAccess = !!q.data && allowedModes(q.data).length === 0
   const notInvited = (q.error as { code?: string } | null)?.code === 'not_invited' || (q.data?.status === 'none' && !q.data?.is_admin)
