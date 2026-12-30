@@ -10,8 +10,11 @@ FLOW = {"inputs": [{"name": "pan"}, {"name": "returns"}, {"name": "password", "s
 
 
 def test_a_spreadsheet_is_a_list_few_files_are_read_and_many_are_only_paths():
-    out, values = run_files.plan(["a.xlsx"], FLOW, {})
+    out, values = run_files.plan(["a.xlsx"], {**FLOW, "file_inputs": []}, {})
     assert out["list"] == "a.xlsx" and "read" not in out
+    # a workflow that takes a file gets the spreadsheet as that file (owner, 2026-12-30)
+    out, values = run_files.plan(["a.xlsx"], FLOW, {})
+    assert "list" not in out and values["returns"] == "a.xlsx"
     out, values = run_files.plan(["a.pdf", "b.png"], FLOW, {})
     assert out["read"] and out["upload"] and json.loads(values["returns"]) == ["a.pdf", "b.png"]
     many = [f"{n}.pdf" for n in range(21)]

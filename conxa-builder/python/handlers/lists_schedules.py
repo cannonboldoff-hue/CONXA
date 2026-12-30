@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from pathlib import Path
@@ -10,6 +11,8 @@ from typing import Any
 
 from handlers.protocol import _CommandError, _safe_id
 from handlers.my_workflows import _ACTIVE, _LOCK, _busy, _log_sink
+
+logger = logging.getLogger(__name__)
 
 
 _ARRIVAL_CRON = "*/5 * * * *"
@@ -200,11 +203,33 @@ class ListsSchedulesMixin:
     def cmd_list_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read the file and match columns from what is already known: the person's earlier choice, then the same
         names, then close names and what is inside the columns. Nothing is sent anywhere."""
-        from conxa_compile.running import list_match, run_list
+        from conxa_compile.running import chat_model, list_match, run_files, run_list
 
         flow, headers, rows = self._list_target(payload)
-        saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
-        match, how, known = list_match.code_match(headers, rows, flow["inputs"], saved)
+        from_folder = Path(str(payload.get("path") or "")).parent.name == run_files.FOLDER_LISTS
+        if from_folder:   # the size-and-date column is never a choice for a field
+            headers = [h for h in headers if h != run_files.VERSION_COLUMN]
+            rows = [{h: r[h] for h in headers} for r in rows]
+        saved = {} if from_folder else _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
+        if from_folder:   # Conxa wrote this list itself: its columns are the field names, and nothing is guessed
+            match = {f["name"]: f["name"] for f in flow["inputs"] if f["name"] in headers}
+            how, known = dict.fromkeys(match, "name"), False
+        else:
+            match, how, known = list_match.code_match(headers, rows, flow["inputs"], saved)
+        # What code could not match, the small model on this computer may suggest. It is asked once for a file and a
+        # workflow, not again after every answer.
+        guesses: dict[str, str] = {}
+        unmatched = [f for f in flow["inputs"] if f["name"] not in match]
+        free = [h for h in headers if h not in match.values()]
+        if not known and not from_folder and unmatched and free and rows:
+            key = json.dumps([flow["workspace_id"], flow["skill"], headers, rows[0]])
+            cache = self.__dict__.setdefault("_column_guesses", {})
+            try:
+                if key not in cache:
+                    cache[key] = chat_model.columns(free, rows[0], unmatched)
+                guesses = cache[key]
+            except Exception:  # no model on this computer: the person is simply asked
+                logger.warning("column suggestion failed", exc_info=True)
         # What the person picked in the conversation wins; "" means the field is not in the list.
         picks = payload.get("match") if isinstance(payload.get("match"), dict) else {}
         for name in [f["name"] for f in flow["inputs"] if f["name"] in picks]:
@@ -215,6 +240,9 @@ class ListsSchedulesMixin:
                 for other in [f for f, c in match.items() if c == column and f != name and how.get(f) in ("similar", "values")]:
                     del match[other], how[other]   # a guess gives way to the person's own pick
                 match[name], how[name] = column, "saved"
+        for name, column in guesses.items():
+            if name not in match and name not in picks and column not in match.values():
+                match[name], how[name] = column, "model"
         # How a file writes its dates is decided from that file and the recording, never from an earlier file (BUG-53).
         saved_readings = {f: r for f, r in (saved.get("readings") or {}).items() if r.get("kind") != "date"}
         # A saved reading never follows its field to another column.
@@ -226,10 +254,11 @@ class ListsSchedulesMixin:
             sha = run_list._sha(path)   # row numbers belong to this very file
         except run_list.ListError as exc:
             raise _CommandError("list_problem", str(exc)) from exc
-        return {"headers": headers, "rows": len(rows), "lines": run_list.line_numbers(path), "sha": sha,
+        return {"from_folder": from_folder, "headers": headers, "rows": len(rows), # A folder list's rows are known by their file's name, here as in the counts.
+                "lines": [Path(r[headers[0]]).name for r in rows] if from_folder else run_list.line_numbers(path), "sha": sha,
                 "sample": rows[:3], "match": match,
-                "matched_by": "saved" if known else "names",
-                # "saved", "name" (sure), or "similar" / "values" (a guess the person should look at).
+                "matched_by": "saved" if known or from_folder else "names",   # a folder list asks about no optional field
+                # "saved", "name" (sure), or "similar" / "values" / "model" (a guess the person should look at).
                 "how": how,
                 "warnings": list_match.warnings(rows, match, flow["inputs"]),
                 "readings": readings,
@@ -277,10 +306,12 @@ class ListsSchedulesMixin:
     def cmd_list_start(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Check every row, then write the list down. Nothing runs until the first step."""
         from conxa_compile.running import computer_runtime as cr
-        from conxa_compile.running import run_list
+        from conxa_compile.running import run_files, run_list
 
         flow, headers, rows = self._list_target(payload)
         match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
+        if Path(str(payload.get("path"))).parent.name == run_files.FOLDER_LISTS:
+            match = {name: column for name, column in match.items() if column != run_files.VERSION_COLUMN}
         readings = run_list.read_readings(payload.get("readings"), flow["inputs"])
         skip, overrides = self._list_choices(payload, rows, flow["inputs"])
         problems = run_list.check(rows, match, flow["inputs"], readings, skip, overrides)
@@ -294,10 +325,11 @@ class ListsSchedulesMixin:
                                         steps_sha=flow.get("steps_sha"), confirm_goals=flow.get("confirm_goals") or [])
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
-        saved = _saved_matches()
-        saved[f"{flow['workspace_id']}:{flow['skill']}"] = {"headers": headers, "match": match, "readings": readings}
-        cr.home().mkdir(parents=True, exist_ok=True)
-        (cr.home() / _MATCHES).write_text(json.dumps(saved), encoding="utf-8")
+        if Path(str(payload.get("path"))).parent.name != run_files.FOLDER_LISTS:   # a folder's list says nothing about the person's own files
+            saved = _saved_matches()
+            saved[f"{flow['workspace_id']}:{flow['skill']}"] = {"headers": headers, "match": match, "readings": readings}
+            cr.home().mkdir(parents=True, exist_ok=True)
+            (cr.home() / _MATCHES).write_text(json.dumps(saved), encoding="utf-8")
         return {**batch.summary(), "problems": []}
 
     def cmd_list_schedule(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:

@@ -6,6 +6,8 @@ from __future__ import annotations
 import csv
 import json
 
+from pathlib import Path
+
 import pytest
 
 from conxa_compile.running import run_list
@@ -495,3 +497,231 @@ def test_a_date_that_reads_both_ways_with_nothing_recorded_is_named_as_unclear(m
     flow["inputs"][0]["date_order"] = "MDY"
     got = app.cmd_list_open(who, "2")
     assert got["unclear"] == {} and got["readings"]["date"] == {"kind": "date", "order": "MDY"}
+
+
+def test_the_model_only_suggests_what_code_could_not_match(monkeypatch, tmp_path):
+    from conxa_compile.running import chat_model
+
+    app, _ = _app(monkeypatch, tmp_path, [])
+    app._ask_running_ai = lambda *a: pytest.fail("columns never go to an AI service")
+    asked = []
+    monkeypatch.setattr(chat_model, "columns", lambda headers, row, fields: asked.append(headers) or {f["name"]: "Ref" for f in fields if f["name"] == "invoice_number"})
+    path = _csv(tmp_path, "Ref,Amount,Password\nINV-1,5,x\n")
+    who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
+    got = app.cmd_list_open(who, "1")
+    assert got["match"]["invoice_number"] == "Ref" and got["how"]["invoice_number"] == "model"
+    assert asked == [["Ref"]]   # only the column code could not match
+    assert app.cmd_list_open({**who, "match": {"invoice_number": ""}}, "2")["how"].get("invoice_number") is None
+
+
+def test_a_sheet_is_the_upload_when_the_workflow_takes_a_file_and_a_folder_is_one_row_each(tmp_path):
+    from conxa_compile.running import run_files, run_list
+
+    sheet = _csv(tmp_path, "a\n1\n")
+    takes_file = {"inputs": [{"name": "document"}], "file_inputs": ["document"]}
+    out, values = run_files.plan([str(sheet)], takes_file, {})
+    assert "list" not in out and out["upload"] and values["document"] == str(sheet)
+    assert run_files.plan([str(sheet)], {"inputs": [{"name": "amount"}]}, {})[0]["list"] == str(sheet)
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    for name in ("b, 2.pdf", "a.pdf", ".hidden"):
+        (folder / name).write_text("x")
+    found = run_files.folder_files(folder)
+    count = len(found)
+    path = run_files.folder_list(folder, run_files.folder_rows(found, "document", {"month": "May"}), tmp_path / "lists")
+    headers, rows = run_list.read_table(Path(path))
+    assert count == 2 and headers == ["document", "month", "File version"]
+    assert [Path(r["document"]).name for r in rows] == ["a.pdf", "b, 2.pdf"] and rows[0]["month"] == "May"
+
+
+def test_a_folder_that_cannot_be_used_says_why(monkeypatch, tmp_path):
+    from conxa_compile.running import computer_runtime as cr
+    from conxa_compile.running import run_list
+    from handlers.run_chat_flow import RunChatMixin
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "home")
+    folder = tmp_path / "in"
+    (folder / "inner").mkdir(parents=True)
+
+    def ask(flow, inputs):
+        reply = {"tool": "run", "workspace_id": "w", "skill": "up", "inputs": dict(inputs), "missing": []}
+        RunChatMixin()._folder_runs(folder, flow, reply)
+        return reply["files"]
+
+    takes = {"inputs": [{"name": "document"}, {"name": "month"}], "file_inputs": ["document"]}
+    assert "does not upload" in ask({"inputs": [{"name": "month"}], "file_inputs": []}, {})["note"]
+    assert "more than one" in ask({"inputs": [{"name": "a"}, {"name": "b"}], "file_inputs": ["a", "b"]}, {})["note"]
+    assert "month" in ask(takes, {})["note"]
+    assert "no files" in ask(takes, {"month": "May"})["note"]
+    (folder / "a.pdf").write_text("x")
+    (folder / "Thumbs.db").write_text("x")
+    got = ask(takes, {"month": "May"})
+    assert got["rows"] == 1 and "inside" in got["note"]
+    monkeypatch.setattr(run_list, "MAX_ROWS", 0)
+    assert "at most" in ask(takes, {"month": "May"})["note"]
+
+
+def _folder_app(monkeypatch, tmp_path, inputs, said=None):
+    """A workflow that uploads ``document``, the chat model answering with ``said``, and every step counted."""
+    from conxa_compile.running import chat_model
+    from conxa_compile.running import computer_runtime as cr
+    from handlers.run_chat_flow import RunChatMixin
+
+    flow = {"workspace_id": "w", "skill": "up", "name": "Upload bill", "inputs": inputs,
+            "file_inputs": ["document"], "ask_first": False}
+    app, sent = _app(monkeypatch, tmp_path, [{"content": [{"type": "text", "text": "Done."}]}] * 20)
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [flow])
+    monkeypatch.setattr(chat_model, "answer", lambda message, flows: {"tool": "run", "workflow": 1, "inputs": said or {}, "sure": True})
+    monkeypatch.setattr(chat_model, "columns", lambda *a: pytest.fail("nothing is guessed for Conxa's own list"))
+    chat = RunChatMixin()
+    chat._save_run_turn = lambda *a: lambda reply: "item"
+    chat._running_ai = lambda: None
+
+    def attach(*paths):
+        return chat.cmd_run_chat({"message": "run Upload bill", "files": [str(p) for p in paths]}, "1")["reply"]
+
+    def run_all(listed):
+        who = {"path": listed, "workspace_id": "w", "skill": "up"}
+        opened = app.cmd_list_open(who, "2")
+        assert opened["from_folder"]
+        batch = app.cmd_list_start({**who, "match": opened["match"]}, "3")
+        assert batch["problems"] == []
+        for _ in range(batch["remaining"]):
+            app.cmd_list_step({"batch_id": batch["batch_id"]}, "4")
+        ran = [Path(s["inputs"]["document"]).name for s in sent]
+        sent.clear()
+        return ran
+
+    return attach, run_all
+
+
+def test_a_folder_attached_again_never_sends_a_file_twice(monkeypatch, tmp_path):
+    # An upload field whose name looks like a PAN field: the path is still typed exactly as it is.
+    inputs = [{"name": "document", "label": "PAN card", "file": True}, {"name": "client", "optional": True}]
+    attach, run_all = _folder_app(monkeypatch, tmp_path, inputs, {"client": "Sharma"})
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    for name in ("May  bill.pdf", "May bill.pdf"):
+        (folder / name).write_text(name)
+    reply = attach(folder)
+    listed = reply["files"]["list"]
+    assert Path(listed).read_text(encoding="utf-8-sig").count("Sharma") == 2   # an optional value is kept
+    assert run_all(listed) == ["May  bill.pdf", "May bill.pdf"]   # two names that differ by one space
+
+    again = attach(folder)["files"]
+    assert "already tried" in again["note"] and "list" not in again
+    (folder / "c.pdf").write_text("c")
+    more = attach(folder)["files"]
+    assert more["rows"] == 1 and "2 of these 3 files were already tried" in more["note"] and run_all(more["list"]) == ["c.pdf"]
+    (folder / "c.pdf").write_text("c, corrected")
+    assert run_all(attach(folder)["files"]["list"]) == ["c.pdf"]   # a changed file is a new one
+
+
+def test_two_folder_lists_opened_before_either_ran_still_send_each_file_once(monkeypatch, tmp_path):
+    attach, run_all = _folder_app(monkeypatch, tmp_path, [{"name": "document", "file": True}])
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    (folder / "a.pdf").write_text("a")
+    first = attach(folder)["files"]["list"]
+    (folder / "b.pdf").write_text("b")
+    second = attach(folder)["files"]["list"]
+    assert first != second   # the older list is not written over
+    assert run_all(second) == ["a.pdf", "b.pdf"]
+    assert run_all(first) == []
+
+
+def test_a_spreadsheet_for_a_workflow_that_takes_a_file_waits_for_the_press(monkeypatch, tmp_path):   # owner, 2026-12-30
+    attach, _ = _folder_app(monkeypatch, tmp_path, [{"name": "document", "file": True}])
+    for name, waits in (("bills.xlsx", True), ("bills.CSV", True), ("bill.pdf", False)):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+        reply = attach(tmp_path / name)
+        assert reply["inputs"]["document"].endswith(name) and reply["missing"] == []   # the card is filled
+        assert bool(reply.get("overrode")) is waits, name
+
+
+def test_a_password_said_in_chat_is_used_and_a_missing_file_uses_nothing(monkeypatch, tmp_path):
+    inputs = [{"name": "document", "file": True}, {"name": "password", "sensitive": True}]
+    attach, run_all = _folder_app(monkeypatch, tmp_path, inputs, {"password": "hunter2"})
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    (folder / "a.pdf").write_text("a")
+    reply = attach(folder / "a.pdf", tmp_path / "gone.pdf")
+    assert "gone.pdf" in reply["files"]["note"] and "upload" not in reply["files"] and "document" not in reply["inputs"]
+    assert reply["keep"] == [str(folder / "a.pdf")]
+    assert run_all(attach(folder)["files"]["list"]) == ["a.pdf"]
+
+
+def test_starting_over_does_not_forget_and_other_details_are_said(monkeypatch, tmp_path):
+    said = {"client": "Sharma"}
+    attach, run_all = _folder_app(monkeypatch, tmp_path, [{"name": "document", "file": True}, {"name": "client", "optional": True}], said)
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    (folder / "a.pdf").write_text("a")
+    listed = attach(folder)["files"]["list"]
+    run_all(listed)
+    run_list.open_batch(tmp_path / "home" / "lists", Path(listed), "w", "up",
+                        {"document": "document", "client": "client"}, restart=True)   # "Start over", then nothing run
+    assert "already tried" in attach(folder)["files"]["note"]
+    said.pop("client")
+    assert "run before with other details" in attach(folder)["files"]["note"]
+
+
+def test_a_changed_file_is_not_sent_and_a_folder_list_asks_nothing_about_its_own_columns(monkeypatch, tmp_path):
+    attach, run_all = _folder_app(monkeypatch, tmp_path, [{"name": "document", "file": True}, {"name": "client", "optional": True}])
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    (folder / "a.pdf").write_text("a")
+    (folder / "b.pdf").write_text("b")
+    listed = attach(folder)["files"]["list"]
+    from handler_parts import MyWorkflows
+
+    opened = MyWorkflows().cmd_list_open({"path": listed, "workspace_id": "w", "skill": "up"}, "1")
+    assert opened["headers"] == ["document"] and opened["matched_by"] == "saved"
+    (folder / "a.pdf").write_text("a, corrected")
+    assert run_all(listed) == ["b.pdf"]
+    results = next((tmp_path / "Downloads").glob("bills - results*.csv")).read_text(encoding="utf-8-sig")
+    assert "File version" not in results and "the file changed" in results
+    assert run_all(attach(folder)["files"]["list"]) == ["a.pdf"]
+
+
+def test_the_model_answer_is_dropped_when_unsure_or_claimed_twice(monkeypatch):
+    from conxa_compile.running import chat_model
+
+    class Fake:
+        def candidates(self, text, labels):
+            at = lambda value: (text.index(value), text.index(value) + len(value))
+            return {"a": [(.9, *at("one"))], "b": [(.9, *at("two")), (.85, *at("one"))],
+                    "c": [(.4, *at("two"))], "d": [(.9, *at("two"))], "e": [(.9, *at("six"))], "f": [(.9, *at("six"))]}
+
+    monkeypatch.setattr(chat_model, "_loaded", lambda: Fake())
+    got = chat_model.columns(["X", "Y", "Z"], {"X": "one", "Y": "two", "Z": "six"}, [{"name": n} for n in "abcdef"])
+    assert got == {"a": "X", "d": "Y"}   # b: too close to call; c: too weak; e and f: one column
+
+
+def test_a_folder_that_drops_stops_the_list_and_a_returned_file_can_run(monkeypatch, tmp_path):
+    attach, run_all = _folder_app(monkeypatch, tmp_path, [{"name": "document", "file": True}])
+    folder = tmp_path / "bills"
+    folder.mkdir()
+    (folder / "a.pdf").write_text("a")
+    (folder / "b.pdf").write_text("b")
+    listed = attach(folder)["files"]["list"]
+    batch = lambda: run_list.open_batch(tmp_path / "home" / "lists", Path(listed), "w", "up", {"document": "document"})
+    away = tmp_path / "away"
+    folder.rename(away)
+    got = batch().step(lambda v: pytest.fail("nothing to send"))
+    assert "cannot reach the folder" in got["stopped"] and got["remaining"] == 2 and got["changed"] == 0
+    away.rename(folder)
+    (folder / "a.pdf").rename(tmp_path / "a.pdf")   # one file gone for a moment
+    assert batch().step(lambda v: {"ok": True, "message": "Done."})["changed"] == 1
+    (tmp_path / "a.pdf").rename(folder / "a.pdf")
+    assert run_all(attach(folder)["files"]["list"]) == ["a.pdf"]
+
+
+def test_the_results_file_holds_no_password(tmp_path):
+    path = tmp_path / "people.csv"
+    path.write_text("who,secret\nasha,Zed#41\n", encoding="utf-8")
+    batch = run_list.open_batch(tmp_path / "j", path, "w", "s", {"user": "who", "pw": "secret"},
+                                inputs=[{"name": "user"}, {"name": "pw", "sensitive": True}])
+    batch.step(lambda values: {"ok": True})
+    out = (tmp_path / "people - results.csv").read_text(encoding="utf-8-sig")
+    assert "asha" in out and "Zed#41" not in out

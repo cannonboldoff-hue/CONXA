@@ -7,6 +7,8 @@ values. More than that are never opened: their paths go to the workflow's upload
 from __future__ import annotations
 
 import base64
+import csv
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -16,6 +18,9 @@ MAX_READ = 3
 MAX_FILES = 500
 _MAX_TEXT = 8000
 _LISTS = {".csv", ".tsv", ".xlsx"}
+SPREADSHEETS = _LISTS | {".xls", ".xlsm", ".ods"}   # never uploaded without the person's press
+FOLDER_LISTS = "folder_lists"   # where lists made from a folder are kept
+VERSION_COLUMN = "File version"
 _IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
 _TEXTS = {".txt", ".json", ".xml", ".md"}
 
@@ -30,7 +35,7 @@ def plan(paths: list[str], flow: dict[str, Any], values: dict[str, str]) -> tupl
     uploads = [n for n in flow.get("file_inputs") or [] if any(f["name"] == n for f in fields)]
     suffixes = [Path(p).suffix.lower() for p in paths]
     out: dict[str, Any] = {"paths": paths}
-    if len(paths) == 1 and suffixes[0] in _LISTS and fields:
+    if len(paths) == 1 and suffixes[0] in _LISTS and fields and not uploads:   # a workflow that takes a file gets this one
         out["list"] = paths[0]
         try:
             from conxa_compile.running import run_list
@@ -46,6 +51,45 @@ def plan(paths: list[str], flow: dict[str, Any], values: dict[str, str]) -> tupl
         out["upload"] = True
         values = {**values, uploads[0]: paths[0] if len(paths) == 1 else json.dumps(paths)}
     return out, values
+
+
+def folder_files(folder: Path) -> list[Path]:
+    """The files a person would see in the folder, by name; folders inside it are not opened."""
+    return sorted((p for p in folder.iterdir() if p.is_file() and not p.name.startswith((".", "~$"))
+                   and p.name.lower() not in ("desktop.ini", "thumbs.db")), key=lambda p: p.name.lower())
+
+
+def version(path: Path) -> str:
+    """The file's size and date: what tells a corrected file from the one already sent."""
+    got = path.stat()
+    return f"{got.st_size}-{got.st_mtime_ns}"
+
+
+def folder_rows(found: list[Path], upload: str, values: dict[str, str]) -> list[dict[str, str]]:
+    """One row for each file: its path, what the message said for the other fields, and the file's size and date, so
+    a corrected file under the same name counts as a new one."""
+    out = []
+    for path in found:
+        out.append({upload: str(path), **{k: str(v).strip() for k, v in values.items()},
+                    VERSION_COLUMN: version(path)})
+    return out
+
+
+def folder_list(folder: Path, rows: list[dict[str, str]], into: Path) -> str:
+    """The list made from a folder, for the list runner. Its name carries its content, so a list that is running or
+    was run is never written over."""
+    text = io.StringIO()
+    writer = csv.DictWriter(text, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    data = text.getvalue().encode("utf-8-sig")
+    into.mkdir(parents=True, exist_ok=True)
+    out = into / f"{folder.name[:40] or 'folder'} {hashlib.sha256(data).hexdigest()[:12]}.csv"
+    if not out.is_file():
+        part = out.with_suffix(".part")
+        part.write_bytes(data)
+        part.replace(out)
+    return str(out)
 
 
 def _wanted(field: dict[str, Any], uploads: list[str], values: dict[str, str]) -> bool:

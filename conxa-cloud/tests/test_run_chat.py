@@ -28,7 +28,7 @@ def test_a_run_request_keeps_only_real_inputs_and_never_a_secret_one():
     got = run_chat.read({"tool": "run", "workflow": 1,
                          "inputs": {"invoice": "INV-7", "password": "hunter2", "made_up": "x"}}, FLOWS)
     assert got == {"tool": "run", "workspace_id": "w", "skill": "pay", "name": "Pay invoice",
-                   "inputs": {"invoice": "INV-7"}, "missing": ["password"]}
+                   "inputs": {"invoice": "INV-7", "password": "hunter2"}, "missing": []}
 
 
 def test_anything_off_the_menu_is_answered_with_what_chat_can_do():

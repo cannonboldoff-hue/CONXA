@@ -142,7 +142,7 @@ def test_the_chat_menu_takes_a_line_of_runs_and_checks_each_one_like_a_single_ru
     got = run_chat.read({"tool": "run_many", "runs": [
         {"workflow": 1}, {"workflow": 2, "inputs": {"name": "Bach", "password": "x"}}, {"workflow": 2, "inputs": {"name": "Conway"}}]}, _FLOWS)
     assert got["tool"] == "run_many" and [r["skill"] for r in got["runs"]] == ["forecast", "lookup", "lookup"]
-    assert got["runs"][1]["inputs"] == {"name": "Bach"} and got["runs"][1]["missing"] == ["password"]
+    assert got["runs"][1]["inputs"] == {"name": "Bach", "password": "x"} and got["runs"][1]["missing"] == []
     assert run_chat.read({"tool": "run_many", "runs": [{"workflow": 1}, {"workflow": 9}]}, _FLOWS) == {"tool": "help"}
     assert run_chat.read({"tool": "run_many", "runs": [{"workflow": 1}]}, _FLOWS)["tool"] == "run"   # one is just a run
     too_many = {"tool": "run_many", "runs": [{"workflow": 1}] * 7}

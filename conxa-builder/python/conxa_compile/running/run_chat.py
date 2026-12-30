@@ -204,11 +204,11 @@ def _pick(entry: Any, workflows: list[dict[str, Any]]) -> dict[str, Any] | None:
     flow = workflows[number - 1]
     given = entry.get("inputs") if isinstance(entry.get("inputs"), dict) else {}
     fields = flow.get("inputs") or []
-    # A password never comes from chat: it would have been sent to the model. The form asks for it.
+    # A password said in chat is taken too (owner, 2026-12-30): chat is read on this computer and kept there as plain text.
     values = {
         i["name"]: str(given[i["name"]])
         for i in fields
-        if not i.get("sensitive") and isinstance(given.get(i["name"]), (str, int, float)) and str(given[i["name"]]).strip()
+        if isinstance(given.get(i["name"]), (str, int, float)) and str(given[i["name"]]).strip()
     }
     return {
         "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],

@@ -32,6 +32,8 @@ def kind_of(field: dict[str, Any] | None) -> str:
         return "text"
     if field.get("sensitive"):
         return "secret"
+    if field.get("file"):
+        return "file"   # a path: changing one letter or space points at another file
     if str(field.get("format") or "").startswith("date"):
         return "date"
     words = set(re.findall(r"[a-z]+", f"{field.get('name') or ''} {field.get('label') or ''}".lower()))
@@ -41,7 +43,7 @@ def kind_of(field: dict[str, Any] | None) -> str:
 def tidy(value: str, field: dict[str, Any] | None) -> str:
     """The cell with only meaning-safe changes made."""
     kind = kind_of(field)
-    if kind == "secret":
+    if kind in ("secret", "file"):
         return value
     text = " ".join(value.translate(_INVISIBLE).translate(_SPACES).split())
     if kind in ("pan", "gstin"):
@@ -69,7 +71,7 @@ def problem(value: str, field: dict[str, Any] | None) -> str | None:
     if kind == "id" and _SHORT_FORM.fullmatch(value):
         return "was shortened by Excel (like 1.2E+11); format the column as Text and enter it again"
     pattern = (field or {}).get("pattern")
-    if pattern and kind != "secret":
+    if pattern and kind not in ("secret", "file"):
         try:
             if not re.search(str(pattern), value):
                 return "is not in the form this field expects"

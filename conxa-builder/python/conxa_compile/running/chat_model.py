@@ -96,7 +96,7 @@ def cron_of(text: str) -> str:
 # ── which workflow, with what ────────────────────────────────────────────────
 
 def _labels(flow: dict[str, Any]) -> dict[str, str]:
-    """What each input is called to the model -> its real name. A password is never looked for in a message."""
+    """What each input is called to the model -> its real name. A password is never given to the model: code reads it (``_passwords``)."""
     out: dict[str, str] = {}
     for field in flow.get("inputs") or []:
         if not field.get("sensitive"):
@@ -106,14 +106,73 @@ def _labels(flow: dict[str, Any]) -> dict[str, str]:
     return out
 
 
+PASSWORD_WORDS = r"(?:password|passwd|pwd|passcode|pin)"
+# What may follow a password for it to be read: the end, a comma, or the next part of the request.
+_AFTER = r"(?=[,;.]?\s*$|[,;]\s|\s+(?:and|for|with|user|username|on|then|to|please|starting|from|password|passwd|pwd|passcode|pin)\b)"
+_NOT_A_PASSWORD = {"my", "the", "is", "usual", "same", "for", "of", "to", "and", "with", "field", "reset", "change", "policy", "expired"}
+
+
+def _passwords(message: str, flow: dict[str, Any]) -> tuple[dict[str, str], str]:
+    """The passwords ``message`` says plainly ("password Hunter@2", "pin: 4411"), exactly as typed, and the message with
+    them blanked out. A model cuts them short and makes them up, so code reads them; anything unclear is left for the form.
+    A word of letters only is read just when it is quoted or follows ":" or "=": "password please" is not a password."""
+    secret = [f for f in flow.get("inputs") or [] if f.get("sensitive")]
+    name = str(flow.get("name") or "")
+    found: dict[str, str] = {}
+    for field in secret:
+        words = {str(field.get("label") or "").strip(), field["name"].replace("_", " "), field["name"]} - {""}
+        keys = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+        if len(secret) == 1:   # with two, "password" alone does not say which
+            # "pin" is also a postal code: it means the secret only when the secret field is called that.
+            keys += "|password|passwd|pwd" + "".join(
+                f"|{w}" for w in ("pin", "passcode") if any(re.search(rf"(?i)\b{w}\b", x.replace("_", " ")) for x in words))
+        looked = re.sub(re.escape(name), lambda m: " " * len(m.group()), message, flags=re.I) if name else message
+        hits = []   # (match, value)
+        for m in re.finditer(rf"""(?<!\w)(?i:{keys})(?!\w)\s*(?:(?i:is)\s+|([:=])\s*)?(?:"([^"]+)"|'([^']+)'|(\S+?){_AFTER})""", looked):
+            mark, double, single, bare = m.groups()
+            if double or single or (bare.lower() not in _NOT_A_PASSWORD and (mark or not bare.isalpha())):
+                hits.append((m, double or single or bare))
+        if len({value for _, value in hits}) == 1:
+            found[field["name"]] = hits[0][1]
+            for m, _ in hits:
+                message = message[:m.start()] + " " * (m.end() - m.start()) + message[m.end():]
+    return found, message
+
+
 def fill(message: str, flow: dict[str, Any], taken: str = "") -> dict[str, str]:
     """The values for ``flow`` that ``message`` says, exactly as typed. ``taken``: words that name the workflow."""
+    said, message = _passwords(message, flow)
     labels = _labels(flow)
     if not labels:
-        return {}
+        return said
     at = message.lower().find(taken.lower()) if taken else -1
     found = _loaded().extract(message, list(labels), (at, at + len(taken)) if at >= 0 else None)
-    return {labels[label]: value for label, value in found.items() if value.strip()}
+    return {**{labels[label]: value for label, value in found.items() if value.strip()}, **said}
+
+
+def columns(headers: list[str], row: dict[str, str], fields: list[dict[str, Any]]) -> dict[str, str]:
+    """The model's guess at which column fills each field, from one row. Only ever a suggestion the person confirms: it
+    is often confidently wrong, above all when the file has no column for a field. Unsure fields are left out."""
+    text, spans = "", []
+    for header in headers[:30]:
+        value = (row.get(header) or "").strip()[:80]
+        text += f"{', ' if text else ''}{header}: {value}"
+        spans.append((len(text) - len(value), len(text), header))
+    labels = {str(f.get("label") or f["name"]).replace("_", " "): f["name"] for f in fields}
+    if not text or not labels:
+        return {}
+    got = {}
+    for label, found in _loaded().candidates(text, list(labels)).items():
+        best: dict[str, float] = {}
+        for score, start, end in found:
+            for first, last, header in spans:
+                if first <= start and end <= last:
+                    best[header] = max(best.get(header, 0.0), score)
+        top = sorted(best.items(), key=lambda pair: -pair[1])[:2]
+        if top and top[0][1] >= .5 and (len(top) == 1 or top[0][1] - top[1][1] >= .15):
+            got[labels[label]] = top[0][0]
+    # Two fields claiming one column: not sure of either.
+    return {name: column for name, column in got.items() if list(got.values()).count(column) == 1}
 
 
 def _all_accounted_for(message: str, flow: dict[str, Any], inputs: dict[str, str]) -> bool:
@@ -123,6 +182,9 @@ def _all_accounted_for(message: str, flow: dict[str, Any], inputs: dict[str, str
     for value in sorted(inputs.values(), key=len, reverse=True):
         rest = rest.replace(value.lower(), " ", 1)
     known = toks(flow["name"]) + [w for label in _labels(flow) for w in toks(label)]
+    for field in flow.get("inputs") or []:
+        if field.get("sensitive") and field["name"] in inputs:
+            known += toks(f"{field.get('label') or ''} {field['name']} password passwd pwd passcode pin")
     return all(word in STOP or word in run_chat._FILLER or any(_t(word, k) >= .9 for k in known)
                for word in re.findall(r"\w+", rest))
 

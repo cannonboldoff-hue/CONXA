@@ -406,6 +406,8 @@ def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
             orders = out[-1].pop("date_orders", {})
             out[-1]["inputs"] = [{**i, "date_order": orders[i.get("name")]} if i.get("name") in orders else i
                                  for i in out[-1]["inputs"]]
+            out[-1]["inputs"] = [{**i, "file": True} if i.get("name") in out[-1]["file_inputs"] else i
+                                 for i in out[-1]["inputs"]]
     return out
 
 

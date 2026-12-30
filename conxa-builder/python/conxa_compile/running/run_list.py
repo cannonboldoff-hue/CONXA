@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import functools
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from conxa_compile.running import list_clean
+from conxa_compile.running.run_files import FOLDER_LISTS, VERSION_COLUMN, version
 
 MAX_ROWS = 2000
 _MAX_BYTES = 10 * 1024 * 1024
@@ -24,7 +26,7 @@ _FAILURES_IN_A_ROW = 3
 # A failure that every later row would meet too: the website is down or slow, the sign-in is gone, this person
 # may not do it. The list stops at once instead of after three rows.
 _WHOLE_LIST_FAULTS = {"fault:network", "fault:auth_expired", "fault:no_permission", "fault:rate_limited"}
-_SECRET_HEADER = re.compile(r"pass|secret|token|pin\b|cvv|otp", re.I)
+_SECRET_HEADER = re.compile(r"pass|pwd|secret|token|pin\b|mpin|cvv|otp|credential|log ?in.?key|api.?key", re.I)
 
 
 class ListError(ValueError):
@@ -172,7 +174,7 @@ def values(row: dict[str, str], match: dict[str, str], readings: dict[str, dict[
 def field_defs(inputs: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
     """The few things about each field that tidying and checking need; kept in the journal so a run resumed later
     (or a scheduled one) treats every row the same way."""
-    keep = ("name", "label", "format", "pattern", "sensitive")
+    keep = ("name", "label", "format", "pattern", "sensitive", "file")
     return {f["name"]: {k: f[k] for k in keep if f.get(k)} for f in inputs or []}
 
 
@@ -399,6 +401,14 @@ class Batch:
             state.setdefault(str(n), {"state": "skipped", "details": "Left out by you."})
         self.data["overrides"] = {n: v for n, v in (overrides or {}).items() if n not in state}
 
+    def mark_before(self, rows: list[dict[str, str]]) -> None:
+        """A file another folder list already started is left out. Kept apart from "left out by you", which a new
+        check of the list may take back."""
+        before = tried(self.journal.parent, self.data["workspace_id"], self.data["skill"], but=self.journal)
+        for n, row in enumerate(rows, 1):
+            if str(n) not in self.data["rows"] and frozenset(row.items()) in before:
+                self.data["rows"][str(n)] = {"state": "before", "details": "Already run before."}
+
     def _save(self) -> None:
         self.journal.parent.mkdir(parents=True, exist_ok=True)
         _write(self.journal, json.dumps(self.data))
@@ -409,6 +419,8 @@ class Batch:
         return {
             "batch_id": self.id, "total": self.data["total"], "done": states.count("done"),
             "failed": states.count("failed"), "skipped": states.count("skipped"), "remaining": self.data["total"] - len(rows),
+            # Folder lists only: not run because another list had sent the file, or because it changed since.
+            "before": states.count("before"), "changed": states.count("changed"),
             # Started and never finished: Conxa closed under it. It may or may not have happened.
             "failed_rows": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "failed"),
             "unknown": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "started"),
@@ -426,8 +438,28 @@ class Batch:
         """Run the next row. ``stopped`` says why the list should not go on, or is None."""
         headers, rows = self._rows()
         state = self.data["rows"]
+        if Path(self.data["path"]).parent.name == FOLDER_LISTS:
+            self.mark_before(rows)   # another list may have run since this one was checked
+            for n, row in enumerate(rows, 1):   # a file changed since it was attached is not the one agreed to
+                if str(n) in state:
+                    continue
+                file = Path(row[headers[0]])
+                try:
+                    changed = version(file) != row.get(VERSION_COLUMN)
+                except OSError as exc:
+                    # A drive or folder that dropped is not a changed file: nothing is written off, the list just waits.
+                    if not (isinstance(exc, FileNotFoundError) and file.parent.is_dir()):
+                        self._save()
+                        return {**self.summary(), "row": None, "ok": False, "stopped": f"Stopped before {file.name}: Conxa cannot "
+                                "reach the folder. Check the folder or drive, then continue."}
+                    changed = True
+                if not changed:
+                    break
+                state[str(n)] = {"state": "changed", "details": "Changed or removed after you attached the folder. Attach it again."}
         number = next((n for n in range(1, len(rows) + 1) if str(n) not in state), None)
         if number is None:
+            self._write_results(headers, rows)
+            self._save()
             return {**self.summary(), "row": None, "ok": True, "stopped": None}
         state[str(number)] = {"state": "started"}
         self._save()   # before the run: whatever happens next, this row is not run again
@@ -487,26 +519,33 @@ class Batch:
 
     def _write_results(self, headers: list[str], rows: list[dict[str, str]]) -> None:
         words = {"done": "finished", "failed": "did not finish", "started": "not known: check by hand",
-                 "skipped": "left out by you"}
+                 "skipped": "left out by you", "before": "already run before", "changed": "not run: the file changed"}
         lines: list[str] = []
 
         class _Out:
             write = staticmethod(lines.append)
 
+        source = Path(self.data["path"])
+        folder = source.parent.name == FOLDER_LISTS
+        if folder:   # the file's size and date are Conxa's own bookkeeping
+            headers = [h for h in headers if h != VERSION_COLUMN]
+        # A results file gets passed around: no password in it.
+        secret = {self.data["match"].get(name) for name, f in (self.data.get("fields") or {}).items() if f.get("sensitive")}
+        headers = [h for h in headers if h not in secret]
         out = csv.writer(_Out())
         out.writerow([*(_safe_cell(h) for h in headers), "Conxa result", "Conxa details"])
         for n, row in enumerate(rows, 1):
             got = self.data["rows"].get(str(n), {})
             out.writerow([*(_safe_cell(row[h]) for h in headers), words.get(got.get("state"), "not run"), _safe_cell(got.get("details", ""))])
-        source = Path(self.data["path"])
         beside = Path(self.data["results_dir"]) if self.data.get("results_dir") else source.parent
-        name = f"{source.stem} - results.csv"
+        stem = source.stem.rsplit(" ", 1)[0] if folder else source.stem   # without the code in a folder list's name
+        name = f"{stem} - results.csv"
         if self.data.get("results_dir"):
             # A shared folder (Downloads): take a free name once, then keep rewriting that one.
             name, n = self.data.get("results_name") or name, 1
             while not self.data.get("results_name") and (beside / name).exists():
                 n += 1
-                name = f"{source.stem} - results ({n}).csv"
+                name = f"{stem} - results ({n}).csv"
         written = []
         for target in (beside / name, self.journal.with_suffix(".csv")):   # the person's copy, then Conxa's own
             try:
@@ -543,6 +582,38 @@ def _sha(path: Path) -> str:
         raise ListError("The file is no longer there.") from exc
 
 
+@functools.lru_cache(maxsize=256)
+def _folder_table(path: str) -> tuple[list[str], list[dict[str, str]]]:
+    """A folder list is never written over (its name carries its content), so one reading of it is enough."""
+    return read_table(Path(path))
+
+
+def _started(data: dict[str, Any]) -> list[tuple[dict[str, str], str]]:
+    """The rows of one journal whose file may have been sent, with how each ended."""
+    rows = _folder_table(data["path"])[1]
+    got = [(rows[int(n) - 1], r["state"]) for n, r in data["rows"].items() if r["state"] in ("started", "done", "failed")]
+    return got + [(row, state) for row, state in data.get("earlier", [])]
+
+
+def tried(root: Path, workspace_id: str, skill: str, but: Path | None = None) -> dict[frozenset[tuple[str, str]], str]:
+    """Every row of a folder list this workflow has started before, finished or not: a file that may have been sent
+    is never sent again by attaching its folder another time."""
+    out: dict[frozenset[tuple[str, str]], str] = {}
+    for journal in root.glob("*.json") if root.is_dir() else []:
+        if journal == but:
+            continue
+        try:
+            data = json.loads(journal.read_text(encoding="utf-8"))
+            if (data["workspace_id"], data["skill"]) != (workspace_id, skill) or Path(data["path"]).parent.name != FOLDER_LISTS:
+                continue
+            for row, state in _started(data):
+                if out.get(frozenset(row.items())) != "done":
+                    out[frozenset(row.items())] = state
+        except (ListError, OSError, ValueError, KeyError, TypeError, IndexError):
+            continue
+    return out
+
+
 def cut_off(root: Path) -> list[str]:
     """One line for each list Conxa was closed in the middle of, said once (T-BUG-51, T-UX-14): what finished and which
     row to check by hand. Call only when no list can be running (at start)."""
@@ -576,17 +647,27 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
     readings = readings or {}
     key = json.dumps([sha, workspace_id, skill, sorted(match.items()), sorted((k, sorted(v.items())) for k, v in readings.items())])
     journal = root / f"{hashlib.sha256(key.encode()).hexdigest()[:16]}.json"
+    folder = path.parent.name == FOLDER_LISTS
+    earlier: list[tuple[dict[str, str], str]] = []
+    if folder and restart and journal.is_file():   # starting over must not forget what was already sent
+        earlier = _started(Batch.load(root, journal.stem).data)
     if journal.is_file() and not restart:
         batch = Batch.load(root, journal.stem)
         batch.data["path"] = str(path)
+        # A file that was not there last time is looked at again: ``step`` checks it just before it would run.
+        batch.data["rows"] = {n: r for n, r in batch.data["rows"].items() if r["state"] != "changed"}
     else:
-        _headers, rows = read_table(path)
+        headers, rows = read_table(path)
         batch = Batch(journal, {"path": str(path), "file_sha": sha, "workspace_id": workspace_id, "skill": skill,
                                 "match": match, "readings": readings, "fields": field_defs(inputs), "lines": line_numbers(path),
                                 "total": len(rows), "rows": {}})
+        if folder:   # a person knows these rows by their file's name, not by a row number
+            batch.data.update(lines=[Path(row[headers[0]]).name for row in rows], earlier=earlier)
     if results_dir:
         batch.data["results_dir"] = str(results_dir)   # else beside the list (the watched-folder schedule moves it with the list)
     batch.data.update(steps_sha=steps_sha, confirm_goals=list(confirm_goals))
     batch.set_choices(set(skip), overrides)
+    if folder:
+        batch.mark_before(read_table(path)[1])
     batch._save()
     return batch
