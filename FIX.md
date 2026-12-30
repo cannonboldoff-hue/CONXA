@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Chat no longer offers the opposite of what you asked — 2026-12-30**
+Typing "cancel invoice 4411" could offer the workflow that creates an invoice. When you ask to cancel, delete, approve or close something, Chat now only offers a workflow that does that, and otherwise says it did not catch it.
+— 2026-12-30
+
+**Chat keeps working in the next version people install — 2026-12-30**
+Chat reads your message with a ready-made part that other people make. A new version of that part came out, and with it Chat stopped on every message. The next version of Conxa would have picked it up by itself. Conxa now stays on the version that works.
+— 2026-12-30
+
+**The harder-task test instructions are clearer and no longer use a payment site — 2026-12-30**
+The first version leaned on a payment service and asked for some things Conxa is known not to do. The instructions now use HubSpot instead, so no test makes a payment. They also separate a wrong result, which must be fixed, from a safe stop, which is only written down. Nothing has been tested yet.
+— 2026-12-30
+
+**Instructions for testing harder tasks are written — 2026-12-30**
+Conxa had been tried on easy and medium tasks, but there was no plan for harder ones, such as tasks across two websites or ones where a person must step in. A ready-to-use set of instructions now covers 18 such cases. Nothing has been tested yet.
+— 2026-12-30
+
 **The research folder was tidied — 2026-12-30**
 Old plans and reports that described Conxa as it was months ago sat beside useful research, which made it easy to trust the wrong page. They are removed, and what is left is grouped by subject with a short guide. Nothing you see in Conxa changes.
 — 2026-12-30

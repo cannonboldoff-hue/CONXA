@@ -10,6 +10,8 @@ for k,vs in {"create":"banana bana banao bnao banane make generate prepare raise
  "import":"","export":"","verify":"verification","upload":"","record":"likhna"}.items():
     SYN[k]={k}
     for v in vs.split(): SYN.setdefault(v,set()).add(k)
+# Asking for one of these never means a workflow that does something else: "cancel invoice" is not "Create invoice".
+NEVER_ANOTHER={"cancel","delete","approve","close"}
 STOP=set("the a an of for to in ka ki ke ko karna karne karni kar kr karo kro krna do de dena hai h wala wali wale workflow flow wf run chalao chala please plz me mein se aur and krdo kardo na bhai".split())
 JOIN=re.compile(r"\b(check|sign|log|follow|walk|roll|back|set|pick|drop|punch|clock)[ -]?(in|out|up|off)\b")   # "check in" is one word, not "check"
 @lru_cache(20000)
@@ -45,6 +47,9 @@ def by_prompt(prompt,names,idf,need=.62):
         r.append((sum(h*idf(y) for h,y in zip(hit,w))/max(1e-6,sum(idf(y) for y in w)) if sum(h>0 for h in hit)>=min(2,len(w)) else 0.0,n))
     r.sort(reverse=True); ok=r[0][0]>=need and (len(r)<2 or r[0][0]-r[1][0]>=.1)
     return (r[0][1] if ok else None),r[0][0],(r[1][1] if len(r)>1 else None)
+def other_action(text,name):
+    """does the text ask to cancel, delete, approve or close, and the workflow does not?"""
+    b=toks(name); return any(SYN.get(x,set())&NEVER_ANOTHER and not any(_t(x,y)>=.9 for y in b) for x in toks(text))
 def match_workflow(mention,names,min_score=.42,prompt=None,fallback=True):
     """-> (best name or None, score, runner-up). A weak or tied mention is settled by the words of the whole prompt."""
     idf=_idf(names)

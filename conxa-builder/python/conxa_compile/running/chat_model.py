@@ -13,7 +13,7 @@ from typing import Any
 # Imported by backend.py on the main thread: loading these from a request thread while stdin is being read can hang.
 from conxa_compile.running import run_chat
 from conxa_compile.running.small_model.conxa_extract import ConxaExtractor
-from conxa_compile.running.small_model.conxa_match import STOP, _t, toks
+from conxa_compile.running.small_model.conxa_match import STOP, _t, other_action, toks
 
 _FOLDER = Path(__file__).parent / "small_model"
 _THREADS = 2   # an ordinary laptop stays usable while it thinks
@@ -199,6 +199,8 @@ def _pick(message: str, workflows: list[dict[str, Any]], said: str | None = None
         return None
     index = names.index(got["workflow"])
     flow = workflows[index]
+    if other_action(got["mention"] or message, flow["name"]) and run_chat.match_name(message, workflows, running=True) != index:
+        return None
     inputs = fill(said, flow, got["mention"])
     # "Create repo X" with six "create repo" workflows fits each of them: only a name said in full settles that.
     sure = "closest_other" not in got and _all_accounted_for(said, flow, inputs) and (

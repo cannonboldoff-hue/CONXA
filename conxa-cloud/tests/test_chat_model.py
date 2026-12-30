@@ -90,6 +90,20 @@ def test_words_that_fit_two_workflows_wait_for_a_press():
     assert chat_model.answer("run W7b create repo", flows) == {"tool": "run", "workflow": 2, "inputs": {}, "sure": True}
 
 
+OFFICE = [{"workspace_id": "w", "skill": n, "name": n, "inputs": [{"name": i} for i in inputs]} for n, inputs in {
+    "Pay invoice": ["invoice_number", "amount"], "Create Invoice": ["customer_name", "amount"],
+    "Send reminder": ["customer", "note"], "Delete user": ["user_name"], "Download GST Return": ["month"]}.items()]
+
+
+@pytest.mark.parametrize("message", ["cancel invoice 4411", "delete invoice 88", "approve invoice 4411", "user guide please", "invoice"])
+def test_another_action_is_never_offered_instead(message):
+    assert _ask(message, OFFICE)["tool"] == "help"
+
+
+def test_the_same_action_in_other_words_is_still_offered():
+    assert _ask("remove user ravi", OFFICE)["name"] == "Delete user"
+
+
 def test_two_workflows_with_one_name_are_never_picked_between():
     twins = [{"workspace_id": w, "skill": "s", "name": "Pay an invoice", "inputs": []} for w in ("a", "b")]
     assert _ask("pay an invoice", twins) == {"tool": "help"}
