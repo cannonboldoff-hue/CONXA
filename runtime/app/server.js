@@ -61,6 +61,7 @@ let gracefulShutdown;
 let _handleTool;
 let _skillToolDefinitions;
 let _toolDefinitions;
+let SERVER_INSTRUCTIONS;
 let loadSkillIndexFromCache;
 let startStartupSync;
 let setServer;
@@ -74,6 +75,7 @@ try {
   require("./runs/target_hosts"); require("./runs/call_workflow"); require("./tracker"); require("./page/tabs"); require("./runs/policy_gate");
   ({ _handleTool } = require("./server/handle_tool"));
   ({ _skillToolDefinitions, _toolDefinitions } = require("./server/tool_list"));
+  ({ SERVER_INSTRUCTIONS } = require("./server/tool_defs"));
   ({ loadSkillIndexFromCache } = require("./server/skill_index"));
   ({ startStartupSync } = require("./server/startup"));
   ({ setServer } = require("./server/reenter"));
@@ -87,7 +89,7 @@ loadSkillIndexFromCache();
 // ─── 8. MCP server ────────────────────────────────────────────────────────────
 const server = new Server(
   { name: "conxa", version: RUNTIME_VERSION },
-  { capabilities: { tools: { listChanged: true } }, instructions: require("./server/tool_defs").SERVER_INSTRUCTIONS }
+  { capabilities: { tools: { listChanged: true } }, instructions: SERVER_INSTRUCTIONS }
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: _toolDefinitions() }));

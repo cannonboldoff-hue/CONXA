@@ -7,6 +7,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { execFile } = require("child_process");
 const { pack } = require("../../pack_app_layer");
 
 const RUNTIME = path.join(__dirname, "..", "..");
@@ -24,20 +25,36 @@ const temp = (t) => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };
-const listed = (sources) => Object.keys(sources).map((name) => ({ name, profile: "default" }));
-
-test("the real app layer: every folder that has an entry file is gone, and the entries export what the source exports", (t) => {
-  // Inside runtime/, so a packed file finds the host modules the source does.
+// The shipped layer, written inside runtime/, so a packed file finds the host modules the source does.
+function realLayer(t) {
   const dir = fs.mkdtempSync(path.join(RUNTIME, "test", ".packed-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const packed = pack(files);
+  write(dir, Object.fromEntries(packed.map((f) => [f.name, f.source])));
+  fs.writeFileSync(path.join(dir, "package.json"), "{}");
+  return { dir, packed };
+}
+// Runs node until it ends (it does when its input ends; the time limit ends it otherwise). No network, no browser.
+function start(t, args, input = "") {
+  const home = temp(t);
+  const env = { ...process.env, CONXA_DIR: path.join(home, "install"), CONXA_DATA_DIR: path.join(home, "data"),
+    CONXA_API_URL: "http://127.0.0.1:1", CONXA_SKIP_SELF_UPDATE: "1", CONXA_DEV_RUNTIME_VERSION: "0.0.0-dev" };
+  return new Promise((resolve) => {
+    const child = execFile(process.execPath, args, { env, timeout: 30000 }, (e, stdout) =>
+      resolve({ code: e ? e.code : 0, stdout, log: fs.readFileSync(path.join(home, "data", "logs", "runtime.log"), "utf8") }));
+    child.stdin.on("error", () => {}); // it may end before it reads
+    child.stdin.end(input);
+  });
+}
+const listed = (sources) => Object.keys(sources).map((name) => ({ name, profile: "default" }));
+
+test("the real app layer: every folder that has an entry file is gone, and the entries export what the source exports", (t) => {
+  const { dir, packed } = realLayer(t);
   const names = packed.map((f) => f.name);
   for (const entry of ["run", "server", "handlers", "browser", "resolution", "page_scripts"]) {
     assert.ok(names.includes(`${entry}.js`));
     assert.deepStrictEqual(names.filter((n) => n.startsWith(`${entry}/`)), []);
   }
-  write(dir, Object.fromEntries(packed.map((f) => [f.name, f.source])));
-  fs.writeFileSync(path.join(dir, "package.json"), "{}");
   for (const entry of ["run", "handlers", "browser", "resolution", "page_scripts"]) {
     const source = require(`../../app/${entry}`), joined = require(path.join(dir, entry));
     assert.deepStrictEqual(Object.keys(joined), Object.keys(source));
@@ -73,4 +90,38 @@ test("a folder that cannot be joined safely stops the build", (t) => {
   refuse({ "a.js": 'require("./a/one");', "a/one.js": 'require("../a");' }, /its own entry file/);
   const mixed = write(temp(t), { "a.js": "", "a/one.js": "" });
   assert.throws(() => pack([{ name: "a.js", profile: "default" }, { name: "a/one.js", profile: "in-page" }], mixed), /different profiles/);
+});
+
+test("the joined server starts, answers over stdio and lists the tools the source's server lists", async (t) => {
+  const { dir } = realLayer(t);
+  const ask = [
+    { id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } } },
+    { method: "notifications/initialized" },
+    { id: 2, method: "tools/list", params: {} },
+  ].map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n").join("");
+  const [joined, source] = await Promise.all([path.join(dir, "server.js"), path.join(RUNTIME, "app", "server.js")].map(async (entry) => {
+    const { stdout, log } = await start(t, [entry], ask);
+    const replies = stdout.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const answer = (id) => (replies.find((m) => m.id === id) || assert.fail(`${entry} did not answer ${id}: ${log}`)).result;
+    return { hello: answer(1), tools: answer(2).tools };
+  }));
+  assert.ok(source.tools.some((tool) => tool.name === "execute_skill"));
+  assert.deepStrictEqual(joined, source);
+});
+
+test("a damaged file the server loads at start-up ends it with exit 1 and says so in the log", async (t) => {
+  const server = path.join(RUNTIME, "app", "server.js");
+  const inTry = fs.readFileSync(server, "utf8").match(/\ntry \{([^]*?)\n\} catch/)[1];
+  const names = new Set([...inTry.matchAll(/require\("(\.\/[^"]+)"\)/g)].map((m) => m[1]).concat("./server/tool_defs"));
+  names.delete("./browser"); // loaded earlier too, before the log is open: node itself ends the process
+  assert.ok(names.size > 10);
+  // The file is damaged only in the started process: node is given broken text in place of it.
+  const damage = `const M = require("module"), load = M._extensions[".js"], [, bad, server] = process.argv;
+    M._extensions[".js"] = (m, file) => file === bad ? m._compile("const x = {;", file) : load(m, file);
+    require(server);`;
+  await Promise.all([...names].map(async (name) => {
+    const { code, log } = await start(t, ["-e", damage, path.join(RUNTIME, "app", `${name}.js`), server]);
+    assert.match(log, /"msg":"runtime_bootstrap_failed"/, name);
+    assert.strictEqual(code, 1, name);
+  }));
 });

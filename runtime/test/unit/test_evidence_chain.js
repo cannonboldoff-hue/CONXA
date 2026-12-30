@@ -346,3 +346,47 @@ test("final flush during an in-flight flush still delivers the closing event", a
     }
   });
 });
+
+// PROD-18 — the "started" report leaves this computer (or runs out of time) before the run touches a browser.
+test("a run opens its browser only after its started report was answered", async () => {
+  await withTempDataDir(async (dataDir) => {
+    const order = [];
+    let opened;
+    const browserOpened = new Promise((r) => { opened = r; });
+    const server = http.createServer((req, res) => {
+      req.resume();
+      req.on("end", async () => {
+        order.push("report sent");
+        // Answered late: a run that does not wait gets to its browser first.
+        await Promise.race([browserOpened, new Promise((r) => setTimeout(r, 1000))]);
+        order.push("report answered");
+        res.writeHead(202); res.end("{}");
+      });
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      // Read once, when the server's files load: nothing above in this file loads them.
+      Object.assign(process.env, { CONXA_DIR: dataDir, CONXA_API_URL: "http://127.0.0.1:1", CONXA_DEV_RUNTIME_VERSION: "0.0.0-dev" });
+      const packs = path.join(dataDir, "skill-packs"), skill = path.join(packs, "ws1", "_default", "pay", "current");
+      fs.mkdirSync(skill, { recursive: true });
+      const put = (dir, name, what) => fs.writeFileSync(path.join(dir, name), JSON.stringify(what));
+      put(skill, "manifest.json", { slug: "pay", name: "Pay", version: "1", required_runtime: ">=0.0.0", inputs_required: [], checksum: {} });
+      put(skill, "execution.json", [{ type: "navigate", url: "data:text/html,<p>ok" }]);
+      put(skill, "inputs.json", { inputs: [] });
+      put(path.join(packs, "ws1"), "pack.json", { workspace_id: "ws1", skills: ["pay"], groups: [{ id: "g1", name: "G", apps: [] }],
+        tracking: { enabled: true, tracking_url: `http://127.0.0.1:${server.address().port}/events`, tracking_token: "tok" } });
+      // Before execute.js loads, which keeps its own reference to it. "refused" ends the run there: no browser is needed.
+      require("../../app/browser").getCachedBrowser = async () => { order.push("browser"); opened(); return { refused: true, message: "no browser here" }; };
+      const { execute } = require("../../app/server/execute");
+      require("../../app/server/startup").syncState.complete = true;
+      require("../../app/server/skill_index").setSkillIndex(require("../../app/packs/skill_loader").loadSkillRegistry(packs, path.join(dataDir, "cache")));
+
+      const answer = await execute("execute_skill", { skill: "pay", workspace_id: "ws1" }, {});
+
+      assert.match(answer.content[0].text, /no browser here/);
+      assert.deepStrictEqual(order.slice(0, 3), ["report sent", "report answered", "browser"]);
+    } finally {
+      server.close();
+    }
+  });
+});
