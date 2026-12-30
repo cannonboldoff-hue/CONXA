@@ -88,13 +88,13 @@ When a test runs with **Show browser** on, the inspector folds to its thin strip
 
 ## 4. Conxa app: Chat tab
 
-**Chat tab.** New chat, My workflows, My applications, Schedule, then Pinned and Chats (each row has Pin, Rename, Archive; no Delete). A chat answers in plain words and can propose a workflow with its fields filled in; only the person's Run or Schedule it button acts. The box has an attach button and an Ask for approval / Auto approve switch (Auto approve presses Run itself unless something cannot be undone); a reply with attachments offers Run for every row or Read these files. Chats made before the tabs keep opening as planning chats.
+**Chat tab.** New chat, My workflows, My applications, Schedule, then Pinned and Chats (each row has Pin, Rename, Archive; no Delete). A chat answers in plain words and can propose a workflow with its fields filled in; only the person's Run or Schedule it button acts. The box has an attach button and an Ask for approval / Auto approve switch (Auto approve presses Run itself unless something cannot be undone, a password was taken from the message or a spreadsheet would be uploaded); files attached and not sent stay with their own chat until Conxa closes, and a chat's name never shows a typed password; a reply with attachments offers Run for every row or Read these files. Chats made before the tabs keep opening as planning chats.
 
 ### 4.1 My workflows (`MyWorkflowsPage.tsx`, route `/my-workflows`)
 
 **List rows**: a wide list (`max-w-6xl`). Each row has the name, two lines of description (full text on hover) and **Schedule**, **Run from list** (only with fields) and **Run**, each opening the workflow's chat. The name is not a link: the single-workflow page was removed on 2026-12-28 and its old address goes to this page. The page scrolls with no scrollbar. While the first download runs, the grey rows say "Getting your workflows… The first time can take a minute."; Sync now pressed meanwhile waits for that same download. Every download also reloads My applications, which keeps the sign-in states it already knows.
 
-**My workflows.** A searchable list; each row has Schedule, Run from list and Run. Running shows a live log in plain words in the chat, with Details under it; a popup question shows all choices equally, with Stop this run. Run opens the workflow's chat with the input card. Schedule and Run from list open the same chat with a guided conversation (§2.9a). "Auto approve" is on by default: a chat request with every required input starts by itself, except when a step cannot be undone; a file is read automatically only if the person switched it on themselves. A run started inside a chat that works needs no further press: its browser closes at once and the chat keeps a short summary written by code (name, saved files, warnings); a failed one keeps its steps and Done. Only one run at a time: another workflow's Run is disabled with a link to the open one.
+**My workflows.** A searchable list; each row has Schedule, Run from list and Run. Running shows a live log in plain words in the chat, with Details under it; a popup question shows all choices equally, with Stop this run. Run opens the workflow's chat with the input card. Schedule and Run from list open the same chat with a guided conversation (§2.9a). "Auto approve" is on by default: a chat request with every required input starts by itself, except when a step cannot be undone, the message held a password or a spreadsheet would be uploaded; a file is read automatically only if the person switched it on themselves. A run started inside a chat that works needs no further press: its browser closes at once and the chat keeps a short summary written by code (name, saved files, warnings); a failed one keeps its steps and Done. Only one run at a time: another workflow's Run is disabled with a link to the open one.
 
 What the admin shared with this person, run on this computer. Opening the page (and **Refresh**) signs the computer in and downloads. Each workflow is a card with its inputs (passwords hidden), a **Run** button, and a plain result line; the engine's own message is behind that line. A result also lists any saved files and warnings. There is no list of past runs on this page (removed 2026-12-28). A run in chat keeps its steps under its summary line. A person with run permission and no Builder seat sees only this page, with **Sign out** beside Refresh. Asking during a run comes later (LF-6). The app is called **Conxa** on screen since 2026-12-05; older mentions of "Build Studio" in this brief mean the same app.
 
@@ -135,12 +135,14 @@ boxes and **Use this**, **Leave this row out**, **Leave all N rows out**, **Chec
 "This runs X N times. Shall I start?" with **Yes, run N rows**. Running is a card with the counts and **Stop after this row**;
 rows already run say so and offer **Start this list over**, which asks again.
 
+**Attach a folder** (chat, beside the paperclip): for a workflow that takes a file, the folder opens as a list, one run for each file; a plain line says why when it cannot, or how many files were already run and are left out. A password said in the message is used and stays in the chat history as plain text. A folder list does not offer "Run lists like this by themselves".
+
 **List readings and schedule**: **Change** under a date or number column offers example forms (31/12/2026,
 1.234,56) and, where Conxa cannot tell, "Exactly as in the list". "Run lists like this by themselves" at the last list question
 asks when (set time with the clock, or when a list arrives), which days and which folder; the result is one plain sentence
 saying when and from where.
 
-**List clean-up and guesses**: a guessed column is asked ("Is “Alpha” the right column for Client name?",
+**List clean-up and guesses**: a guessed column, including one suggested by the model on this computer ("…by reading your list, but it is not sure"), is asked ("Is “Alpha” the right column for Client name?",
 **Yes, that's right** / **Pick another column**) before anything is checked. A quiet line says how many cells were tidied, with
 up to five examples (row, field, before, after). "Left out: row 3, 7" has a **Put them back** link, and the counts add "N left
 out by you".

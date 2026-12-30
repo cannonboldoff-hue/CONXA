@@ -274,7 +274,7 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ## 14.12 Chat for people who run
 
-- **Attached files** (`conxa_compile/running/run_files.py`). `run_chat {files}` never puts them in the model's message. Code offers: one `.csv`/`.tsv`/`.xlsx` runs once per row; up to three images, PDFs or text files can be read (`run_files_read {workspace_id, skill, files}`, one call per file, values that disagree are dropped); the paths fill the workflow's upload field when it has exactly one. Refused when the admin keeps chat on this computer with no fallback. The app's "Auto approve" switch does the presses itself, never for a workflow with `ask_first` (a step that cannot be undone, an `agent_span`, a `call_workflow`, or unreadable steps) and never for a schedule. A start nobody pressed is sent with `auto`, and `my_workflow_run` judges it again under the lock by the installed version: unless `ask_first` is exactly `false` it answers `needs_press`, nothing runs, and the card waits for the press.
+- **Attached files** (`conxa_compile/running/run_files.py`). `run_chat {files}` never puts them in the model's message. Code offers: one `.csv`/`.tsv`/`.xlsx` runs once per row, unless the workflow takes a file (then it is that file); a folder, for a workflow that takes one file, becomes a list with one run per file (§14.13); up to three images, PDFs or text files can be read (`run_files_read {workspace_id, skill, files}`, one call per file, values that disagree are dropped); the paths fill the workflow's upload field when it has exactly one. Refused when the admin keeps chat on this computer with no fallback. The app's "Auto approve" switch does the presses itself, never for a workflow with `ask_first` (a step that cannot be undone, an `agent_span`, a `call_workflow`, or unreadable steps), never for a password taken from the message or a spreadsheet that would be uploaded (it may have been meant as a list; the reply is `overrode`), and never for a schedule. A start nobody pressed is sent with `auto`, and `my_workflow_run` judges it again under the lock by the installed version: unless `ask_first` is exactly `false` it answers `needs_press`, nothing runs, and the card waits for the press.
 - **Watched released runs ask before a step that cannot be undone** (owner), except one its author answered "No, just go ahead" for (owner): the build marks that step `run_without_asking` in `execution.json` and the engine does not pause before it, for anyone who runs the workflow. Chat's "Auto approve" still waits for the person's Run press. `computer_runtime.run_workflow` sends `_pause_before_irreversible` when the person started the run and may be asked (`attended and ask`); the engine parks before the first `destructive` step (`run.js`, RT-9 guard) and the app answers with an `ask` of "Yes, go ahead" / "No, stop here". "Yes" resumes with `_guard_release`; "No" calls `cancel_execution`. The parked step is held in `_GUARD_PENDING`, so a popup answer can never release it. Scheduled runs, triggered runs, list rows and dry runs never send the argument. A "confirm before" step the author put in is put to the person the same way ("Please confirm"). A failed run's result carries `reason`, one plain sentence from `failure_summary.summarize`.
 - **Read on the computer.** `conxa_compile/running/chat_model.py` answers each message with no AI service and no network. A
   61 MB bundled model (`running/small_model/`, a cut-down GLiNER2, Apache 2.0, on `onnxruntime`) finds the words that name a
@@ -288,7 +288,7 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 - **When a pick may run by itself.** `sure` is true only when every word of the message is the workflow's name, a value, an
   input's name or a filler, and no other workflow fits the same words. Otherwise the reply carries `overrode` and "Auto
   approve" leaves it for the person ("don't run X", "delete X", two look-alikes). A value that may have been cut short
-  (`run_chat.cut_values`) is named on the card and also waits. A sensitive input is never taken from chat.
+  (`run_chat.cut_values`) is named on the card and also waits. A sensitive input is never read by the model: code takes it only when the message says it plainly ("password Hunter@2", "pin: 4411", `chat_model._passwords`), exactly as typed, and otherwise the form asks; a word of letters only needs quotes, ":" or "=", and "pin"/"passcode" count only when the secret field is called that. A run with a password from the message always waits for the person, who can press Show on the box. It is then kept as plain text on the computer, in the chat history and in a folder list (owner, 2026-12-30).
 - **Nothing happens from the model.** `run` and `schedule` fill in the ordinary form; the person's button does it. The
   Scheduled list shows each schedule with Remove.
 - **Billing and routing.** Chat messages cost nothing. Older installed apps still send task `run_chat` to the proxy
@@ -298,19 +298,26 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
   app starts the scheduler when a schedule exists; it is registered to start at computer sign-in for the app's own
   runtime folder.
 
+- **Chat names and attachments.** A chat is named after its first message, before the message is read, and
+  `run_chat_flow._hide_passwords` hides any password first: everything after a password word goes, and what came before stays
+  only when the password plainly follows the word; otherwise only plain words stay. An installed workflow's name stays whole.
+  A name with nothing left in it becomes the workflow's name and "•••" once the message is read. Files attached and not sent are kept for
+  each chat in memory (`store/attachStore.ts`), and files a message could not use go back to the chat they were sent in.
+
 ## 14.13 Running from a list
 
 `conxa_compile/running/run_list.py`, all on the computer. CSV or Excel (first sheet), at most 2,000 rows and 10 MB. A row with more
 values than there are column names is refused, never cut; UTF-16 with a byte-order mark is read, other binary-looking text refused.
 
-- **Columns.** `list_match.code_match`, no model: the person's saved match for every column still in the file (the same
+- **Folder lists.** `run_files.folder_list` writes the list in `folder_lists/`: the upload field, any value said in the message, and each file's size and date (`File version`). Its name carries its content, so it is never written over. A row another folder list of the workflow already started is not run again (`run_list.tried`, states `before`); a file changed or removed since it was attached is not run (`changed`, looked at again on the next check); a folder that cannot be reached stops the list without marking anything. Its columns are the field names, so nothing is matched or asked about them.
+- **Columns.** `list_match.code_match` first: the person's saved match for every column still in the file (the same
   headers keep it exactly, "Not in the list" included), then the same name, then a synonym group, token overlap or close spelling,
   then what is inside the column (only PAN, GSTIN and email, which are certain shapes). One column serves one field; a secret field is
-  matched by name only and its column is never read. A score under 0.9 is `how: "similar"|"values"`: the person is asked about it,
+  matched by code by name only. What code cannot match, the small model on the computer may suggest from the names and the first row, password columns included (owner, 2026-12-30); its pick is `how: "model"` and is confirmed like any guess. A score under 0.9 is `how: "similar"|"values"`: the person is asked about it,
   and nothing is checked, run or scheduled until they confirm it. `list_match.warnings` says when a chosen
   column does not look like the field. `list_open` also takes `match` (the person's picks, field to column, `""` = not in the
   list; a pick takes its column from a guess) and returns `sha` (which file this is: row numbers answered about another are
-  dropped) and `unclear` (date or number columns code cannot read for sure). The screen offers no AI column match:
+  dropped) and `unclear` (date or number columns code cannot read for sure). The screen offers no AI service for column matching:
   `cmd_list_suggest` stays in the backend, unused by the app. In it, the Running AI (task `run_list_match`) is asked about the fields
   code could not match for sure, shown only the other columns' names and the first three rows (sensitive and secret-looking columns
   hidden); its answer is dropped where the column is missing, taken, or fails the shape check, and what it picks is `how: "ai"`
@@ -323,7 +330,7 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
   `run_list.check` returns such a row as `invalid` with the reason; `run_list.tidied` counts what tidying changed. The
   field definitions are kept in the journal, so a resumed or scheduled list tidies as it began.
 - **Left-out rows and typed values.** `list_start` accepts `skip_rows` and `overrides` (row to field to value; never for a secret
-  field, as the journal is on disk). A left-out row is journaled `skipped` and never run; a typed value goes through the same
+  field). A left-out row is journaled `skipped` and never run; a typed value goes through the same
   tidy and reading as a cell. Neither changes the list's identity: reopening puts back a row that has not started and never touches
   one that has. The results file says "left out by you".
 - **Guided conversations.** Schedule and Run from list are asked one thing at a time in the workflow's chat, with no
@@ -350,7 +357,7 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
   After its start-up sync `execute_skill` refuses when the installed file differs (`workflow_changed`): the row is not spent and
   the list stops until it is checked again. The engine also refuses a `resume_from` whose steps are not the ones the paused run
   was given. Pressed and scheduled runs (scheduled lists too) send no hash and run what is installed.
-- **Results.** `<name> - results.csv`, in Downloads for a list started in the app, beside the file for a scheduled one,
+- **Results.** `<name> - results.csv` (never a password column), in Downloads for a list started in the app, beside the file for a scheduled one,
   with a second copy in Conxa's own folder: the rows, a result, and the values read or a plain reason. Cells from the list and from the website are formula-proofed (a plain signed number is left alone).
 - **Dates and numbers.** A per-field reading (date order DMY/MDY/YMD; number decimal and thousands mark) is guessed by
   code, else set by the person (the unused `cmd_list_suggest` can also ask the Running AI, task `run_list_readings`),

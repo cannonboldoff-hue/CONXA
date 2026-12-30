@@ -11,6 +11,7 @@ Start here. Everything outside `archive/` describes Conxa as it is today. If a d
 | What does a record, endpoint or namespace look like? | [`Backend-Schema.md`](Backend-Schema.md), index of [`schema/`](schema/) |
 | What happens end to end for a person? | [`App-Flow.md`](App-Flow.md) |
 | What is on a screen? | [`UI-UX-Brief.md`](UI-UX-Brief.md) |
+| What does the model on the computer do? | [`Local-Model.md`](Local-Model.md) |
 | How do sign-in and updates work? | [`Auth-and-Updater.md`](Auth-and-Updater.md) |
 | What can the admin control, and what is recorded? | [`Audit-and-Control.md`](Audit-and-Control.md) |
 | Which security gaps are open? | [`Security.md`](Security.md) |
