@@ -32,6 +32,14 @@ def _company_profile_done(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_downloads(monkeypatch, tmp_path):
+    """A list's results and a run's saved files go to the person's Downloads: no test may write into the real one."""
+    from conxa_compile.running import computer_runtime as cr
+
+    monkeypatch.setattr(cr, "saved_files_folder", lambda downloads=None: downloads or tmp_path / "Downloads")
+
+
+@pytest.fixture(autouse=True)
 def _fresh_fleet_memo():
     """The fleet page keeps run records for 30 s per workspace; tests reuse workspace ids."""
     from app.services import fleet
