@@ -2,7 +2,7 @@
 
 **Written:** 2026-07-16
 **Scope:** Reverse-engineered from real, freshly-cloned source (not from memory/training data) — `microsoft/playwright`, `ChromeDevTools/devtools-frontend` + `puppeteer/replay`, and `browser-use/browser-use`. Every external claim below cites a repo path and, where practical, a line number.
-**Related reading in this repo:** [`01-external-research/repos/playwright.md`](01-external-research/repos/playwright.md) and [`01-external-research/repos/browser-use.md`](01-external-research/repos/browser-use.md) already contain deep general-purpose dossiers on those two tools (execution model, MCP integration, scalability). This report does not repeat that ground — it focuses specifically on **recording → selector generation → replay**, and on the one problem that triggered it: **`document.open()`/`document.write()` DOM swaps silently detaching recorder listeners**, a bug Conxa hit in production (HubSpot's embedded "Create a Contact" iframe) and fixed on 2026-07-16 (`FIX.md:190-215`).
+**Related reading in this repo:** [`playwright.md`](playwright.md) and [`browser-use.md`](browser-use.md) already contain deep general-purpose dossiers on those two tools (execution model, MCP integration, scalability). This report does not repeat that ground — it focuses specifically on **recording → selector generation → replay**, and on the one problem that triggered it: **`document.open()`/`document.write()` DOM swaps silently detaching recorder listeners**, a bug Conxa hit in production (HubSpot's embedded "Create a Contact" iframe) and fixed on 2026-07-16 (`FIX.md:190-215`).
 
 ---
 

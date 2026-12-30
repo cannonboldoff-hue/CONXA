@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The research folder was tidied — 2026-12-30**
+Old plans and reports that described Conxa as it was months ago sat beside useful research, which made it easy to trust the wrong page. They are removed, and what is left is grouped by subject with a short guide. Nothing you see in Conxa changes.
+— 2026-12-30
+
 **Attached files wait in their chat, and spreadsheets wait for you — 2026-12-30**
 Files you attached were lost when you looked at another chat and came back. They now stay with their own chat until you send them or close Conxa. A spreadsheet for a task that uploads a file is no longer sent by itself, because you may have meant it as a list: you see the filled form and press Run.
 — 2026-12-30

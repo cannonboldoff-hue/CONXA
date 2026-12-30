@@ -1,6 +1,6 @@
 # Conxa Deterministic Edge-Case Framework (Phase 8)
 
-**This is the reliability engineering handbook** — the *per-family* strategy. Its companion, the *per-case* playbook that operationalizes these families into concrete edge-case decisions, is [`04-architecture/06-edge-case-framework.md`](../04-architecture/06-edge-case-framework.md). For every edge-case family it defines a deterministic strategy across seven dimensions: **Detection · Primary Resolution · Secondary Resolution · Recovery · Escalation · Confidence Model · Verification.**
+**This is the reliability engineering handbook** — the *per-family* strategy. For every edge-case family it defines a deterministic strategy across seven dimensions: **Detection · Primary Resolution · Secondary Resolution · Recovery · Escalation · Confidence Model · Verification.**
 
 **Governing invariant:** *No LLM in the hot path.* Detection, primary/secondary resolution, deterministic recovery, confidence scoring, and verification are **all zero-token**. The LLM (host model via MCP sampling) and vision appear only at the escalation edges, and **only after every zero-token path is exhausted** — and every escalated repair is still gated by the zero-token Verification step. Recovery patterns referenced as **RP-xx** (`recovery-patterns.md`); edge cases as **EC-xx** (`inventory.md`).
 

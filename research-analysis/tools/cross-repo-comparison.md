@@ -1,6 +1,6 @@
 # Cross-Repository Comparison — Prior Art for Conxa
 
-> One consolidated comparison of the six analyzed browser-automation repositories, through four lenses: a capability scoring matrix, best-in-class patterns by problem area, a deep three-ideas-per-repo review, and a one-concept-per-repo distillation. Per-repo detail (diagrams, file navigation) lives in [`repos/`](repos/); this document is the cross-cutting synthesis.
+> One consolidated comparison of the six analyzed browser-automation repositories, through four lenses: a capability scoring matrix, best-in-class patterns by problem area, a deep three-ideas-per-repo review, and a one-concept-per-repo distillation. Per-repo detail (diagrams, file navigation) lives in the dossiers in this folder; this document is the cross-cutting synthesis.
 
 **Lenses:** [Capability Matrix](#capability-scoring-matrix) · [Best-in-Class by Problem Area](#best-in-class-patterns-by-problem-area) · [Deep Per-Repo Review](#deep-per-repo-review-three-ideas-each) · [One Concept per Repo](#one-concept-per-repo) · [Where Each Subsystem's Wins Come From](#where-each-subsystems-biggest-wins-come-from)
 

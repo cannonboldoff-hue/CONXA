@@ -24,7 +24,7 @@ const FIELD_LABELS: [keyof FingerprintView, string][] = [
  * Read-only "what was recorded" card — a subset of identity_bundle.fingerprint, the resolver's
  * scoring oracle, previously invisible outside the compiler/runtime. Turns "the selector looks
  * weird" support tickets into self-service. See
- * research-analysis/Human-Edit-vs-Skill-Package.md §4 item 4.
+ * research-analysis/design-notes/Human-Edit-vs-Skill-Package.md §4 item 4.
  */
 export function ElementFingerprintCard({ fingerprint }: Props) {
   if (!('role' in fingerprint)) return null

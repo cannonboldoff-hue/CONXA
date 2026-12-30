@@ -1,7 +1,7 @@
 # Recording Subsystem — What To Build Next, How, and Why
 
 **Author:** Claude (engineering recommendation, written 2026-07-10 immediately after the
-design-vs-code review in [`recording.md`](recording.md))
+design-vs-code review in `recording.md`)
 **Nature:** Opinion + concrete plan. Where this disagrees with the original design's ordering, it
 says so and says why.
 

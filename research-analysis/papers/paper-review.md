@@ -1,6 +1,6 @@
 # Paper Review — Strategic Relevance for Conxa
 
-> Consolidated review of the seven confirmed research papers through two lenses: a three-year durability verdict (what lasts / is hype / becomes standard / is enterprise-unsuitable), and a one-concept-per-paper distillation. Per-paper summaries live in [`papers/`](papers/); this document is the cross-cutting judgment.
+> Consolidated review of the seven confirmed research papers through two lenses: a three-year durability verdict (what lasts / is hype / becomes standard / is enterprise-unsuitable), and a one-concept-per-paper distillation. Per-paper summaries live in this folder; this document is the cross-cutting judgment.
 
 **Lenses:** [Three-Year Durability Verdict](#three-year-durability-verdict) · [One Concept per Paper](#one-concept-per-paper)
 

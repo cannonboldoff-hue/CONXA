@@ -78,7 +78,7 @@ function PopupAnswers({ answers, skillId }: { answers: NonNullable<WorkflowRespo
  * by wf.compile_health (workflow-level) and the currently selected step's fingerprint (per-step
  * stable_hash/compat_fingerprint) — both read-only projections, never editable. Rarely-needed
  * detail (skill id, compat fingerprint, frame/shadow depth) sits behind "Advanced". See
- * research-analysis/Human-Edit-vs-Skill-Package.md §5.1's three-tier IA.
+ * research-analysis/design-notes/Human-Edit-vs-Skill-Package.md §5.1's three-tier IA.
  */
 export function DiagnosticsPanel({ workflow, currentStep, skillId, version }: Props) {
   const health = workflow.compile_health

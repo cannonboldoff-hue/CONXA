@@ -15,7 +15,7 @@ type Props = {
  * intent + verification anchor, decision points, expected end state), computed once per compile
  * but never shown to Human Edit before this redesign. This is the natural top of the Approve
  * flow: confirming the *plan*, not just the individual steps. See
- * research-analysis/Human-Edit-vs-Skill-Package.md §4 item 2.
+ * research-analysis/design-notes/Human-Edit-vs-Skill-Package.md §4 item 2.
  */
 export function WorkflowPlanPanel({ workflow }: Props) {
   const graph = workflow.intent_graph

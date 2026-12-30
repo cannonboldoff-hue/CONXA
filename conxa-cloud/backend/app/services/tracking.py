@@ -189,7 +189,7 @@ def write_governance_policy(workspace_id: str, payload: dict[str, Any]) -> dict[
     Windows are restrictions, not an allow-list: an unlisted skill is unaffected by them.
     `enforce: false` (default) ships the policy as audit-only — the runtime records what it
     WOULD have blocked without actually blocking, the recommended rollout per
-    research-analysis/04-architecture/subsystems/enterprise.md §1.
+    research-analysis/design-notes/enterprise.md §1.
     """
     windows = _validate_policy_windows(payload.get("windows"))
     denied_hosts_raw = payload.get("denied_hosts") or []

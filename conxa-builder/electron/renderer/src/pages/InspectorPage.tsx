@@ -23,8 +23,7 @@ import { IS_MAC } from '@/lib/platform'
 /** The demoted home for compiler/packaging internals (bundle_root path, raw
  * package file tree) that used to live on the top-level Packages page and on
  * every default surface. Reachable on demand from a workflow row (Group page)
- * instead of being a wall the user has to climb — see
- * conxa-builder-workflow-redesign.md §3.3/§6 ("View Package" -> Inspector). Also
+ * instead of being a wall the user has to climb. Also
  * hosts the manual "Rebuild package" escape hatch now that Build Skill Package
  * no longer has its own page (superseded by auto-build-on-sign-off, see
  * cmd_sign_off_workflow).
