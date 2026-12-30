@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/archive/design/P
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 12 |
-| PILOT — P1 · Should fix | Before pilot | 92 |
-| PILOT — P2 · Verify live & polish | Before pilot | 28 |
+| PILOT — P1 · Should fix | Before pilot | 93 |
+| PILOT — P2 · Verify live & polish | Before pilot | 29 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 24 |
-| **Total** | | **195** |
+| **Total** | | **197** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -45,8 +45,9 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (92 items)
+## PILOT — P1: Should fix before the pilot (93 items)
 
+- **[Run] RT-23 A page that cannot open leaves this computer waiting (reproduced on a copy, old bug, 2026-12-30).** S. When the browser is up but its first `newPage()` fails, the clean-up fails too: `server/execute/listeners.js::detachContextListeners` calls `context.off("page", null)`, which throws. The run slot and the site's lock stay held and are kept fresh while that engine lives, so every later run, scheduled ones too, waits its whole budget (30 minutes in the app) and then says another run is still going. The person sees "Internal error" instead of the reason, and the run is missing from the run status. Runs in the app's own panel do not open their page this way; runs without the panel do. Fix: skip `off` when no listener was attached, and test that a second run starts.
 - **[Run] PG-59 Boxes with no linked label cannot be told apart (reopened 2026-12-27).** M. Blocks L1 OrangeHRM at the license number and street boxes. Safe stop. Using the words beside the box was built, reviewed three times and removed: the same words can stand beside another box (Billing folded away, Shipping's "Street 1" filled). Needs proof of which part of the page the box is in. **Done when:** L1 fills its boxes, and a page whose recorded part is gone stops.
 - **[Run] A box is filled by its linked label in the wrong part of the page (found in review, 2026-12-27).** M. WRONG RESULT, not a safe stop, in released code too. Recorded in Billing's "Street 1"; at run time Billing is folded away and Shipping has the only box with the linked label "Street 1", under the same heading: that one is filled, and the run says it passed. **Done when:** a test page like that stops or asks, and ordinary forms still run.
 - **[Run] Live retest of the fixes for PG-22 and PG-60 (2026-12-27).** S. Tests only so far. Restart, then run L3 (Salesforce contact) as it is. L1 (OrangeHRM) must offer no name box for the birth date; it still stops there (PG-59). **Done when:** L3 picks the contact, and a watched L3 with no recorded contact in the list asks which row.
@@ -176,8 +177,9 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/archive/testing-history/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (28 items)
+## PILOT — P2: Verify live and polish (29 items)
 
+- **[Run] RT-24 Small old engine faults found while its files were split (2026-12-30).** S. (1) `list_skills` always fails: `server/tools_skills.js` uses `signIn`, which is not defined there. (2) `tray_windows.ps1` is not in `app-layer-files.json`, so released builds have no schedule tray file. (3) `test/e2e/gate_replay.js` given an app-layer folder that does not exist tests the source and passes. (4) Five end-to-end scripts fail for old reasons: `gate_recovery_ceiling`, `gate_recovery_loop`, `integration_host_lock`, `run_loop_e2e`, `test_orchestration`. (5) A run stopped while it retakes the lock after a hand-over closes its browser twice. (6) `failure_response.js` lists the key `failureKind` twice.
 - **[Run] EXEC-78 "Done" pressed on a waiting popup without answering it ends the run.** S. Seen 2026-12-29: the run fails with "a popup is open and needs an answer" and does not wait again; the card shows only the general sentence. **Done when:** the run waits again, or the card says the popup still needs an answer.
 
 - **[Release] BUILD-136 Old workflows of a removed group fail at every sync.** S. Seen 2026-12-29: 21 test workflows in deleted groups are refused each time ("Your admin removed this group"), so the "couldn't be synced" note returns after every sync. **Done when:** a sync with nothing but these says nothing went wrong, and the local work is still there.
