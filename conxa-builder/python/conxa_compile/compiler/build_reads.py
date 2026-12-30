@@ -243,5 +243,5 @@ def _list_label(raw: dict[str, Any]) -> str:
 
 
 def _looks_numeric(text: str) -> bool:
-    """Digits with at most a short unit or currency word beside them (mirrors handlers.js::looksNumeric)."""
+    """Digits with at most a short unit or currency word beside them (mirrors step_utils.js::looksNumeric)."""
     return bool(re.search(r"\d", text)) and len(re.sub(r"[\d\s.,:%+\-/()₹$€£]", "", text)) <= 4

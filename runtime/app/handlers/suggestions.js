@@ -3,12 +3,12 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn, countOn } = require("../page_eval");
+const { evalOn, countOn } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS, SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject } = require("../step_utils");
-const { withDeadline } = require("../assertions");
+const { withDeadline } = require("../proof/assertions");
 const { resolveStep, rootCandidates } = require("../resolution");
-const { PRIMARY, withLocator, runLocatorStep, stepWithSelector } = require("../locators");
+const { PRIMARY, withLocator, runLocatorStep, stepWithSelector } = require("../page/locators");
 const { clickWithWitness } = require("./click");
 
 // The words a pick looks for: the named input's value, or the recorded typed words when the step names no input (typed as
@@ -70,7 +70,7 @@ async function pressWhenStill(page, step, inputs, rows, find) {
 // The one suggestion on show that contains the typed value (any letter case). None or several fail the step.
 async function pickSuggestion(page, step, inputs, name) {
   const answered = step._pick_answer != null;
-  // Several fitted and the person named one: only the row that reads exactly so (resolution.js::entityRoots).
+  // Several fitted and the person named one: only the row that reads exactly so (resolution/rows.js::entityRoots).
   const s = !answered || confirmedPick(step) ? step : { ...step, entity_binding: { container_selector: '[role="option"]',
     identifier: String(step._pick_answer), match: "contains", self_target: true, confirmed: true } };
   try {
@@ -81,7 +81,7 @@ async function pickSuggestion(page, step, inputs, name) {
   }
 }
 
-// The rows that fit, in their own words, for the question a watched run asks (run.js::askWhichOption). Nothing is added
+// The rows that fit, in their own words, for the question a watched run asks (run/ask_person.js::askWhichOption). Nothing is added
 // when they cannot be told apart, or are too many to list: the run stops as it did.
 const MAX_TIED_ROWS = 8;
 async function nameTiedRows(page, step, inputs, err) {

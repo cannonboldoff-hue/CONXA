@@ -3,11 +3,11 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject, asArray, looksNumeric } = require("../step_utils");
 const { resolveStep, entityRoots } = require("../resolution");
-const { runLocatorStep } = require("../locators");
+const { runLocatorStep } = require("../page/locators");
 const { HANDLERS } = require("./table");
 const { noteShortRead, readOnlyTitle } = require("./run_notes");
 

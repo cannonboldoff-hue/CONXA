@@ -2,12 +2,12 @@
 
 // call_workflow: run another installed workflow's steps in the middle of this one. Two layers under
 // test -- the checks made before a run starts (call_workflow.js::loadCallees) and the step that runs the
-// callee (run.js::runCallWorkflowStep, driven through runPlan).
+// callee (run/nested_steps.js::runCallWorkflowStep, driven through runPlan).
 
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { loadCallees, callSteps, firstPauseType, MAX_CALL_DEPTH } = require("../../app/call_workflow");
+const { loadCallees, callSteps, firstPauseType, MAX_CALL_DEPTH } = require("../../app/runs/call_workflow");
 const { runPlan, declaredOutputNames } = require("../../app/run");
 
 // ── loadCallees ──────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 """Canonical `{{variable}}` placeholder grammar — single source of truth shared by the
 patch gate, workflow mutations, DTO scanners, and the saved-skill exporter.
 
-`runtime/run.js`'s `interpolate()` mirrors this exact id grammar (letter-led,
+`runtime/app/interpolate.js`'s `interpolate()` mirrors this exact id grammar (letter-led,
 alnum + underscore) — keep the two in sync if this ever changes.
 """
 

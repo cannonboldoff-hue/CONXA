@@ -2,14 +2,14 @@
 // Resolving one step's target from its identity bundle, with virtual-list scrolling.
 
 const pageScripts = require("../page_scripts");
-const { resolve: resolveSignals, nameWords, corroboratingClues, dateHint, notTheDateBox, DEFAULT_UNIQUE_MARGIN } = require("../resolver");
-const { gatherCandidates, bundleFingerprint, toLocator } = require("../resolve_adapter");
-const { fingerprintName } = require("../accessible_name");
+const { resolve: resolveSignals, nameWords, corroboratingClues, dateHint, notTheDateBox, DEFAULT_UNIQUE_MARGIN } = require("../page/resolver");
+const { gatherCandidates, bundleFingerprint, toLocator } = require("../recovery/resolve_adapter");
+const { fingerprintName } = require("../page/accessible_name");
 const { interpolate } = require("../interpolate");
-const { appendRecoveryEvent } = require("../recovery_log");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
 const { VIRTUAL_SCROLL_ENABLED, VIRTUAL_SCROLL_MAX_PASSES } = require("../run_config");
 const { asObject, asArray, looksNumeric } = require("../step_utils");
-const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { rootCandidates, isFrameNotFound } = require("./roots");
 const { pinOnly, newPin, held } = require("./pins");
 const { entityRoots, isEntityNotFound, boundPlace, isInertBinding, firstRowSpot } = require("./rows");

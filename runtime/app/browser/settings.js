@@ -2,7 +2,7 @@
 // Sign-in timings, read from the environment at load, and where sessions live on disk.
 
 const path = require("path");
-const loginSignals = require("../login_signals");
+const loginSignals = require("../sign_in/login_signals");
 
 // How often a pending sign-in is checked, how long after success we wait for post-login JS to write
 // its tokens before capturing, and how long a closed login tab may still be followed by a success
@@ -18,7 +18,7 @@ const LOGIN_CLOSE_GRACE_MS = Number(process.env.CONXA_LOGIN_CLOSE_GRACE_MS) || 3
 const LOGIN_BACKUP_AGREE_MS = Number(process.env.CONXA_LOGIN_BACKUP_AGREE_MS) || loginSignals.DEFAULT_BACKUP_AGREE_MS;
 // AUTH-6: has a UI trigger now (Conxa Execute's per-login-tab "Done" button, and the
 // `conxa-runtime login-done <key>` CLI subcommand for every other client) — see
-// _checkHumanOverride below. Still only logs `login_signal_inconclusive` on its own; the human
+// _checkHumanOverride in login_watch.js. Still only logs `login_signal_inconclusive` on its own; the human
 // override is a separate, explicit signal, not something this deadline triggers by itself.
 const LOGIN_HUMAN_PROMPT_MS = Number(process.env.CONXA_LOGIN_HUMAN_PROMPT_MS) || 25000;
 // Timekeeper: how often the ticket signature is resampled while waiting for calm, and the hard
@@ -35,7 +35,7 @@ const LOGIN_TIMEKEEPER_BUDGET_MS =
 // has not answered in this long is not going to settle a sign-in check; the person is waiting on every one of them.
 const VERIFY_NAV_TIMEOUT_MS = Number(process.env.CONXA_VERIFY_NAV_TIMEOUT_MS) || 8000;
 
-// env.js is authoritative (see server.js note): process.env is already normalized
+// env.js is authoritative (see server/settings.js note): process.env is already normalized
 // under the host exe; the resolve() fallback only serves standalone dev mode.
 const _envInfo       = global.__conxaEnv || require("../env").resolve();
 const CONXA_DIR      = process.env.CONXA_DIR || _envInfo.conxaDir;

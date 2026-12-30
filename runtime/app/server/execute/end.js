@@ -2,10 +2,10 @@
 // The endings every stage of a run shares: ending a call early, closing the browser down and parking a page.
 
 const { releaseCachedBrowser, teardownExecBrowser } = require("../../browser");
-const { closeExtraTabs } = require("../../tabs");
-const { capturePageFingerprint } = require("../../recovery_park");
-const _setParkedRecovery    = require("../../recovery_park").setParked;
-const runRegistry = require("../../run_registry");
+const { closeExtraTabs } = require("../../page/tabs");
+const { capturePageFingerprint } = require("../../recovery/recovery_park");
+const _setParkedRecovery    = require("../../recovery/recovery_park").setParked;
+const runRegistry = require("../../runs/run_registry");
 const { _producedInputs } = require("../skill_index");
 const { detachContextListeners } = require("./listeners");
 

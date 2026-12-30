@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { CLASS, classifyException, remedyFor, buildRepairEvent } = require("../../app/recovery");
+const { CLASS, classifyException, remedyFor, buildRepairEvent } = require("../../app/recovery/recovery");
 const { a11yRecoveryName, gateLocator } = require("../../app/run");
 
 test("a11y recovery name prefers the element's own accessible name over label_text", () => {

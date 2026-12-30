@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { resolveStep } = require("../../app/resolution");
-const { withLocator, PRIMARY } = require("../../app/locators");
+const { withLocator, PRIMARY } = require("../../app/page/locators");
 
 const readStars = {
   type: "extract", selector: "xpath=/html[1]/body[1]/div[1]/strong[1]", output_name: "stars",

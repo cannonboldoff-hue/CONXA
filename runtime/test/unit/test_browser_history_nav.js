@@ -18,7 +18,7 @@ test("browser_back/browser_forward have real handlers, not no-ops", () => {
 });
 
 test("browser_back/browser_forward count as navigation step types", () => {
-  // The step AFTER a history navigation must wait for page load (run.js::waitForPageLoad).
+  // The step AFTER a history navigation must wait for page load (run/page_watch.js::waitForPageLoad).
   assert.ok(NAVIGATION_STEP_TYPES.has("browser_back"));
   assert.ok(NAVIGATION_STEP_TYPES.has("browser_forward"));
 });

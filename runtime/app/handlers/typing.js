@@ -4,7 +4,7 @@
 const { interpolate, typedText } = require("../interpolate");
 const { ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject } = require("../step_utils");
-const { markMayHaveActed, runLocatorStep, parseKeyboardShortcut } = require("../locators");
+const { markMayHaveActed, runLocatorStep, parseKeyboardShortcut } = require("../page/locators");
 const { HANDLERS } = require("./table");
 const { noteRun } = require("./run_notes");
 const { suggestionWords, pickSuggestion } = require("./suggestions");

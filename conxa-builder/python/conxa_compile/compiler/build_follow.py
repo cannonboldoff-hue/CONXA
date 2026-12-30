@@ -90,7 +90,7 @@ def _recorded_page(step: SkillStep, when: str = "before") -> tuple[str, str]:
 
 def mark_typed_rechecks(steps: list[SkillStep]) -> None:
     """BUILD-110 (1): a step that sends a form names the boxes typed on its page since the last send, so the runtime
-    can check, just before sending, that each still holds what was typed (runtime/app/run.js::checkTypedBoxes). A box
+    can check, just before sending, that each still holds what was typed (runtime/app/run/typed_boxes.js::checkTypedBoxes). A box
     the person filled from a suggestion list (a combobox, or an option picked before the send) is left out: the list
     puts its own words in the box, so "what was typed" is not what it holds. Only boxes on the send's own page count:
     the walk back stops at a step recorded on another page or one that left its page (BUILD-117 (1): a box typed on
@@ -221,7 +221,7 @@ def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str
     """A click inside the result row of the searched item follows the input (owner decision 2026-12-11, BUG-05): "search
     for a book, open its Borrow link" must find the row of the book searched for, not the recorded one. Only a click on
     a row bound to words the person typed earlier on this tab, and never one that cannot be undone. The row becomes "the
-    one row containing the input"; none or several fail at run time (resolution.js::entityRoots). Code only, no model.
+    one row containing the input"; none or several fail at run time (resolution/rows.js::entityRoots). Code only, no model.
 
     Returns the typed words the row now follows, "" when it was left as it was."""
     eb = step.entity_binding

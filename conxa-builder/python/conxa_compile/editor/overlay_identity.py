@@ -1,7 +1,7 @@
 """Deterministic identity synthesis for a runtime-observed overlay control (BUILD-26 stage f).
 
 `bundle_from_descriptor` turns one control descriptor from `overlays.jsonl`
-(`runtime/app/page_scripts.js::overlayProbe`'s `controlDescriptor` — the same six fields
+(`runtime/app/page_scripts/dialogs.js::overlayProbe`'s `controlDescriptor` — the same six fields
 `resolver.js::scoreCandidate` reads: role/name/text/testid/anchorNeighbors) into an
 IdentityBundle, using the SAME durability table and orthogonality classes the primary compiler
 uses (`compiler/selector_score.py`, `compiler/selector_grammar.py`) — no re-typed numbers, no LLM.

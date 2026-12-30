@@ -37,7 +37,7 @@ class SkillMeta(BaseModel):
     # [executor] EXEC-36: the recording browser's environment (locale, timezone, viewport,
     # device_pixel_ratio, date_format_sample, platform), captured once at session start
     # (recorder/session_payloads.py::_write_environment_sync). Compared against the replay browser's own
-    # environment at run start (runtime/app/env_match.js) to WARN — never block — when a
+    # environment at run start (runtime/app/page/env_match.js) to WARN — never block — when a
     # workflow is replayed in a materially different locale/timezone/viewport than it was
     # recorded in, a failure mode that otherwise burns the recovery ladder and Tier B tokens
     # looking exactly like drift. Empty on skills compiled before this field existed, or when
@@ -97,10 +97,10 @@ class Assertion(BaseModel):
     # of a button or link that appeared). A control's label is weak proof of a result, so it is never pre-ticked.
     source: str = ""
     # The workflow's goal: the person ticked or typed it as what is true once it has worked, so a run reads it once more
-    # on the final page after the last step (runtime/app/run.js::checkGoal). Set only by that answer.
+    # on the final page after the last step (runtime/app/run/prove.js::checkGoal). Set only by that answer.
     goal: bool = False
     # `url_pattern` only: the site (scheme://host) the pattern names, when it is the site the recording started on. At
-    # run start the runtime swaps it for the site the run actually starts on (runtime/app/start_origin.js), so changing
+    # run start the runtime swaps it for the site the run actually starts on (runtime/app/page/start_origin.js), so changing
     # the start page to another site of the app does not fail every landing check. Empty = never swapped.
     start_origin: str = ""
 
@@ -330,15 +330,15 @@ class HandlerHints(BaseModel):
     # purely by action type, as every action does today. "date_picker" was the first populated
     # value — set by compiler/date_picker.py when a click run collapses into a date_pick step
     # targeting a custom calendar grid (as opposed to a native <input type=date>, which never
-    # gets this set). runtime/app/date_picker.js reads `date_picker` below when this is set.
+    # gets this set). runtime/app/page/date_picker.js reads `date_picker` below when this is set.
     # "choice" is the second: set by compiler/choice.py for a multiple-choice control (radio/
-    # select/ARIA radiogroup-listbox/checkbox-group). runtime/app/choice.js + handlers.js's
+    # select/ARIA radiogroup-listbox/checkbox-group). runtime/app/popups/choice.js + handlers/choices.js's
     # set_radio/select/select_option/set_checkbox choice branches read `choice` below.
     control_kind: str = ""
     date_picker: dict[str, Any] = Field(default_factory=dict)
     choice: dict[str, Any] = Field(default_factory=dict)
     # BUILD-110 (1): on a step that sends a form, the step keys of the boxes typed on its page since the last send.
-    # Just before this step runs, the runtime checks each still holds what the run typed (run.js::checkTypedBoxes).
+    # Just before this step runs, the runtime checks each still holds what the run typed (run/typed_boxes.js::checkTypedBoxes).
     # Written by code only (build_follow.py::mark_typed_rechecks); empty on every other step and on older packages.
     recheck_typed: list[str] = Field(default_factory=list)
 
@@ -373,13 +373,13 @@ class SkillStep(BaseModel):
     # "" (compiled before this field existed). Derived at compile time
     # (destructive_semantics.classify_consequence); vendor-editable in Human Edit. Drives
     # skill_package_builder_saved_skill.py's execution-step `destructive` flag and the runtime's
-    # fail-closed recovery halt (runtime/app/cascade.js).
+    # fail-closed recovery halt (runtime/app/recovery/cascade.js).
     consequence: str = ""
     frame: dict[str, Any] = Field(default_factory=dict)                       # [executor] iframe chain marker
     # [executor] Which tab/page this step runs on ({id, index, opened_by, opener_tab}). Empty
     # means "tab_0" (the initial page) — the same page every step already ran on before
     # multi-tab support existed, so old compiled skills are unaffected. Runtime resolution:
-    # runtime/tabs.js::resolveStepPage.
+    # runtime/app/page/tabs.js::resolveStepPage.
     tab: dict[str, Any] = Field(default_factory=dict)                         # [executor]
     target: dict[str, Any] = Field(default_factory=dict)                      # [executor] raw recorded DOM target
     # [executor] Durability-ranked, orthogonality-deduplicated identity bundle — the single
@@ -421,7 +421,7 @@ class SkillStep(BaseModel):
     # [contract] BUILD-25: which part of the workflow this step belongs to —
     # "login" | "navigate" | "act" | "verify" | "cleanup", or "" when the second-opinion
     # pass didn't run or didn't label this step. Written by the compiler's second-opinion
-    # pass (compiler/second_opinion.py); read by runtime/app/failure_response.js's Tier B
+    # pass (compiler/second_opinion.py); read by runtime/app/recovery/failure_response.js's Tier B
     # recovery prompt (stage e) as a workflow-position prior for the agent tier.
     phase: str = ""
     # [compile-only] The recorder sequence number of the event this step was compiled from. Lets the
@@ -479,9 +479,9 @@ class SkillStep(BaseModel):
     #   matching this selector is a candidate iteration). Entity-bound to `{{<as>_id}}` inside
     #   the body is what gives recovery the same "never substitute a different row" guarantee
     #   entity_binding already provides elsewhere — see EntityBinding and
-    #   runtime/app/resolution.js::entityRoots.
+    #   runtime/app/resolution/rows.js::entityRoots.
     #   `items` (a named runtime input — e.g. a plain `text` input the caller filled with a
-    #   comma-separated list — split via runtime/app/resolution.js::splitListInput; no DOM scan,
+    #   comma-separated list — split via runtime/app/resolution/lists.js::splitListInput; no DOM scan,
     #   no entity_binding, since there is no live row to re-locate).
     for_each: dict[str, Any] = Field(default_factory=dict)
 
@@ -492,7 +492,7 @@ class SkillStep(BaseModel):
     # compiler/outcome_fork.py from a recorded decision dialog; the only writer of a state's
     # `policy.author_approved` is editor/popup_mutations.py::set_fork_policy. Unlike `branch`
     # this is NOT best-effort: the chosen option's steps run with full GATE/VERIFY/recovery
-    # (runtime/app/run.js::runForkStep), and an unrecognised popup is never auto-answered.
+    # (runtime/app/run/fork_step.js::runForkStep), and an unrecognised popup is never auto-answered.
     # Shape: {timeout_ms, unknown_policy, clean: {observed, observed_in}, states: [{id, kind,
     # signature: {title, button_labels, message_tokens, container_selector}, options: [{id,
     # label, role, recorded, steps}], policy, observed_in}]}. Option `steps` are nested

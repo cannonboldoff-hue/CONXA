@@ -3,9 +3,9 @@
 
 const { chromium } = require("../host_bridge").hostRequire("playwright");
 const hostBrowser = require("../host_browser");
-const sessions = require("../browser_session");
-const sessionBucket = require("../session_bucket");
-const { RUN_VIEWPORT, runViewport } = require("../page_geometry");
+const sessions = require("../sign_in/browser_session");
+const sessionBucket = require("../sign_in/session_bucket");
+const { RUN_VIEWPORT, runViewport } = require("../page/page_geometry");
 
 // Shared context options for any Chromium instance that talks to a real target site
 // (interactive login, session validation) — matches a normal desktop browser closely
@@ -41,7 +41,7 @@ async function _maskAutomation(page) {
 // the logins are, a real staleness window (authentication is pre-flight-only, so an expiry inside
 // it surfaces mid-run instead). Kept short rather than re-validating on every hit, which would add
 // a probe's worth of latency to the common nothing-expired case. A visible run's session is not
-// parked: server.js closes its browser at teardown and release() then drops the dead entry at once.
+// parked: server/execute/end.js closes its browser at teardown and release() then drops the dead entry at once.
 
 // A session is one Chromium keyed by what it is authenticated for — the group, whose every app it
 // is signed in to. A host-owned (Execute) session also carries its run id — its views live under
@@ -73,7 +73,7 @@ function _openSession(key, stored, headless, opts = {}) {
 }
 
 // What every caller of getCachedBrowser/getAuthContext gets for a ready session. `leaseKey` is the
-// registry id server.js hands back to releaseCachedBrowser.
+// registry id server/execute hands back to releaseCachedBrowser.
 function _sessionResult(session, id, extra = {}) {
   if (extra.protectedUrl !== undefined) session.protectedUrl = extra.protectedUrl;
   return {

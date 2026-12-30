@@ -1,7 +1,7 @@
 "use strict";
 // The attempt itself: act, verify and prove; a failure is kept for the stages after it.
 
-const { verifyStep } = require("../../assertions");
+const { verifyStep } = require("../../proof/assertions");
 const { executeStep } = require("../../handlers");
 const { asArray, asObject } = require("../../step_utils");
 const { captureEarlyDomSnapshot } = require("../../resolution");
@@ -50,7 +50,7 @@ async function attemptStep(s) {
       const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
       await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io.filesChosen, heldValue: io.heldValue });
     }
-    // BUILD-30: set by resolution.js::maybeScrollForVirtualization when this step only
+    // BUILD-30: set by resolution/resolve_step.js::maybeScrollForVirtualization when this step only
     // resolved after a scroll pass — a distinct success reason so BUILD-28's drift dashboard
     // stops classifying a virtualized row as drift; it isn't a page redesign, it's a scroll
     // position.

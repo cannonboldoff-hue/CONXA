@@ -11,10 +11,10 @@ let hostCaptureReply = async () => Buffer.from("host-still");
 const hostCaptures = [];
 const realLoad = Module._load;
 Module._load = function (request, ...rest) {
-  if (request === "./host_browser") return { ensureGeometry: async (a) => { hostCalls.push(a); return hostReply(); }, capture: async (p, o) => { hostCaptures.push(o); return hostCaptureReply(); } };
+  if (request === "../host_browser") return { ensureGeometry: async (a) => { hostCalls.push(a); return hostReply(); }, capture: async (p, o) => { hostCaptures.push(o); return hostCaptureReply(); } };
   return realLoad.call(this, request, ...rest);
 };
-const { RUN_VIEWPORT, MIN_H, MAX_H, runViewport, capture, checkGeometry } = require("../../app/page_geometry");
+const { RUN_VIEWPORT, MIN_H, MAX_H, runViewport, capture, checkGeometry } = require("../../app/page/page_geometry");
 
 function cdpPage({ send } = {}) {
   const sent = [];

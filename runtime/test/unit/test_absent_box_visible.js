@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { verifyStep, capturePreStepSignature } = require("../../app/run");
-const { watchedAbsents } = require("../../app/assertions");
+const { watchedAbsents } = require("../../app/proof/assertions");
 
 const HIDDEN = '<div role="dialog" style="display:none">Keyboard shortcuts</div>'
   + '<div role="dialog" style="height:0;overflow:hidden"><p>Squashed shut</p></div>';

@@ -1,7 +1,7 @@
 // captureReAuth must resolve the DYING app by the failing page's own host, not the
 // group's start app — a group pack's manifest.target_url is the app the workflow
 // STARTS in, which is the wrong app when a sibling's session is the one that died
-// mid-run. See CLAUDE.md's group-auth notes and server.js's call site.
+// mid-run. See CLAUDE.md's group-auth notes and server/execute/run_skills.js's call site.
 "use strict";
 
 const assert = require("assert");
@@ -62,7 +62,7 @@ async function run() {
   await check("resolves the app matching the failing page's own host, not the manifest's start app", async () => {
     const calls = [];
     const logFn = (_level, event, data) => calls.push({ event, data });
-    // The failing page bounced to Billing's login screen — server.js passes that
+    // The failing page bounced to Billing's login screen — server/execute/run_skills.js passes that
     // page's live URL as loginUrl, ahead of manifest.target_url (Render, the start app).
     await browser.captureReAuth(WORKSPACE_ID, "https://billing.example.com/login", null, tmpDataDir, logFn, {
       groupId: "g1",

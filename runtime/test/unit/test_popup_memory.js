@@ -13,10 +13,10 @@ process.env.CONXA_GATE = "0";
 const test = require("node:test");
 const assert = require("node:assert");
 
-const fork = require("../../app/fork");
-const mem = require("../../app/popup_memory");
+const fork = require("../../app/popups/fork");
+const mem = require("../../app/popups/popup_memory");
 const { runPlan, askAboutBlockingPopup } = require("../../app/run");
-const { validateForkAnswer } = require("../../app/fork_pause");
+const { validateForkAnswer } = require("../../app/popups/fork_pause");
 
 const RATE = { title: "Rate us?", text: "How are we doing?", controls: [{ name: "Not now" }, { name: "Rate" }] };
 const REASON = {

@@ -1,16 +1,16 @@
 "use strict";
 // Run-plan orchestration: run-wide state and context, the step loop and the run's outcome.
 
-const { detectPreExecDrift } = require("../drift");
-const { compareEnvironment } = require("../env_match");
+const { detectPreExecDrift } = require("../page/drift");
+const { compareEnvironment } = require("../page/env_match");
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
-const { createTabRegistry } = require("../tabs");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
+const { createTabRegistry } = require("../page/tabs");
 const { interpolate } = require("../interpolate");
-const { followStartOrigin } = require("../start_origin");
+const { followStartOrigin } = require("../page/start_origin");
 const { PAGE_LOAD_TIMEOUT_MS } = require("../run_config");
 const { isNonIdempotent, asArray, asObject } = require("../step_utils");
-const { clearRetryBudget } = require("../retry_budget");
+const { clearRetryBudget } = require("../recovery/retry_budget");
 const { restoreClipboard } = require("../handlers");
 const { stepFailure, failOnUnexpectedAlert, unconfirmedStop } = require("./failures");
 const { collectOutputs } = require("./step_info");
@@ -46,7 +46,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   // A fresh run starts with a clean budget. The success path also clears it, but a *failed* run
   // used to leave its attempt counts behind in this long-lived process, so the next FRESH run of
   // the same skill started already exhausted and recovery never engaged (EXEC-12). A resume,
-  // though, is exactly the call server.js's checkRetryBudget() gates on — clearing it here too
+  // though, is exactly the call server/execute/admit.js's checkRetryBudget() gates on — clearing it here too
   // meant that check could never actually exhaust (each resume wiped the count runPlan itself
   // was about to add to), so a resume must NOT clear it.
   if (!isResume) clearRetryBudget(slug);
@@ -63,7 +63,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     prevStepType: null,
     prevPage: null,
     // EXEC-36/BUILD-28(a) — plain-language warnings surfaced to the caller regardless of whether
-    // the run ultimately passes or fails (see stepFailure above and the success-path return
+    // the run ultimately passes or fails (see stepFailure in failures.js and the success-path return
     // below). Populated by the pre-execution drift gate and the environment-mismatch check, both
     // advisory-only: neither ever blocks execution.
     warnings: [],
@@ -89,7 +89,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   // binds tab_0 to startPage and starts listening for new pages immediately, before any step
   // runs, so a tab opened by an early step is queued even if a later step is the first to ask
   // for it.
-  // hostRunId (not runId — see host_browser.js/server.js's _hostRunId comment) is what a
+  // hostRunId (not runId — see host_browser.js/server/execute.js's _hostRunId comment) is what a
   // tab_open step's Execute-panel lookup must correlate against: on a resumed hand-over/
   // review park, runId is freshly generated per call (the caller-facing resume identity
   // runCtx above needs), but the browser view Execute is holding was registered under the

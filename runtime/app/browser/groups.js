@@ -3,7 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const sessionBucket = require("../session_bucket");
+const sessionBucket = require("../sign_in/session_bucket");
 const { CONXA_DIR } = require("./settings");
 
 function _loadPack(workspace_id) {

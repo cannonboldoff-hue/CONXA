@@ -19,8 +19,8 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { spawn, execFile } = require("child_process");
-const { nextAfter, parseCron } = require("./cron_lite");
-const { createStore } = require("./scheduler_store");
+const { nextAfter, parseCron } = require("./schedule/cron_lite");
+const { createStore } = require("./schedule/scheduler_store");
 
 // One startup entry per account folder (CONXA_DIR): accounts, and an installed and a development app, must not
 // overwrite each other's. An empty folder gives the name every account shared before.
@@ -144,7 +144,7 @@ function _store() {
   const log = () => {};
   return createStore({
     dataDir,
-    getSessionKeyFn: () => require("./auth_manager").getSessionKey("scheduler-v1", log),
+    getSessionKeyFn: () => require("./sign_in/auth_manager").getSessionKey("scheduler-v1", log),
     log,
   });
 }
@@ -222,7 +222,7 @@ async function _cmdAdd(rest) {
   // Fail fast on an unknown slug — but non-fatally warn rather than refuse when the
   // index can't be read at all (a fresh install may sync skills later today).
   try {
-    const skillLoader = require("./skill_loader");
+    const skillLoader = require("./packs/skill_loader");
     const conxaDir = process.env.CONXA_DIR || require("./host_bridge").env().conxaDir;
     const cacheDir = path.join(process.env.CONXA_DATA_DIR || require("./host_bridge").env().dataDir, "cache");
     const index = skillLoader.loadSkillRegistryFromCache(path.join(conxaDir, "skill-packs"), cacheDir);
@@ -315,7 +315,7 @@ async function _cmdDaemonStart(rest) {
   const child = spawn(cmdSpec.command, cmdSpec.args, {
     detached: true,
     stdio: "ignore",
-    env: require("./scheduler_daemon").selfSpawnEnv(process.env),
+    env: require("./schedule/scheduler_daemon").selfSpawnEnv(process.env),
     windowsHide: true,
   });
   child.unref();
@@ -469,7 +469,7 @@ async function _cmdDoctor() {
 
   // Scheduler key reachable (exercises the keychain path used to encrypt inputs)?
   try {
-    await require("./auth_manager").getSessionKey("scheduler-v1", () => {});
+    await require("./sign_in/auth_manager").getSessionKey("scheduler-v1", () => {});
     line(true, "scheduler encryption key reachable");
   } catch (e) {
     line(false, "scheduler encryption key reachable", e.message);
@@ -570,7 +570,7 @@ async function run(args) {
         const dataDir = process.env.CONXA_DATA_DIR || require("./host_bridge").env().dataDir;
         const existing = _daemonStatus(dataDir);
         if (existing.running) { process.stderr.write(`[scheduler] already running (pid ${existing.pid})\n`); return 0; }
-        const daemon = require("./scheduler_daemon");
+        const daemon = require("./schedule/scheduler_daemon");
         return daemon.start({ tray: !a["no-tray"], foreground: true });
       }
       default:

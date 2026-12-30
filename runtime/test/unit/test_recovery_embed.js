@@ -1,5 +1,5 @@
 "use strict";
-// Unit tests for handlers.js::enrichStepsWithRecovery — maps recovery.json's
+// Unit tests for handlers/plan_steps.js::enrichStepsWithRecovery — maps recovery.json's
 // per-step recovery data onto the live execution steps by step_id (1-based).
 // BUILD-25 stage e adds `_phase`; this file otherwise had zero direct coverage.
 const test   = require("node:test");
@@ -36,7 +36,7 @@ test("enrichStepsWithRecovery: non-array steps pass through untouched", () => {
 });
 
 test("enrichStepsWithRecovery: the recorded ancestor chain reaches the Tier B prompt (RECOV-2 phase 4)", () => {
-  const { recordedContextBlock } = require("../../app/failure_response");
+  const { recordedContextBlock } = require("../../app/recovery/failure_response");
   const ancestors = [
     { tag: "div", id: "toolbar", classes: ["actions"], text: "Export Print" },
     { tag: "header", classes: ["top"] },

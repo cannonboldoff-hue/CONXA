@@ -99,7 +99,7 @@ test("no_change delta still repopulates pack.skills and pack.last_synced", async
 
 // WF-16 16.11: a refused key must keep every installed skill and be said in plain words.
 test("a refused sync key (401/403) keeps the installed skills and marks the workspace refused", async (t) => {
-  const accessRefused = require("../../app/access_refused");
+  const accessRefused = require("../../app/sign_in/access_refused");
   accessRefused._reset();
   for (const status of [401, 403]) {
     const skillPacksDir = mkSkillPacksDir();

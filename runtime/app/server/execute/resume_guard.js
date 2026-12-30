@@ -2,19 +2,19 @@
 // Resuming the two pauses that need no answer: the test guard before a step that cannot be undone, and a proof still being waited for.
 
 const { appendRecoveryEvent } = require("../../run");
-const _getParkedRecovery    = require("../../recovery_park").getParked;
-const _setParkedRecovery    = require("../../recovery_park").setParked;
+const _getParkedRecovery    = require("../../recovery/recovery_park").getParked;
+const _setParkedRecovery    = require("../../recovery/recovery_park").setParked;
 const { err } = require("../replies");
 const { GO_ON, endEarly } = require("./end");
 
 async function resumeGuardOrProof(r) {
-  // RT-9: resuming a guard pause. Like the hand-over resume above there is no answer to
+  // RT-9: resuming a guard pause. Like the hand-over resume in resume_handover.js there is no answer to
   // validate — the caller either releases the held destructive steps (adopt the parked page and
   // run on from the step) or ends the test (the park just times out). A release with no live park
   // is refused outright: restarting on a fresh page would run the irreversible step against a page
   // that is nowhere near where the workflow had got to.
   // (A release that rides along with an agent-span answer — a person's "yes" to a confirm-only
-  // span also lets the steps behind it through — is handled by the span resume above, which
+  // span also lets the steps behind it through — is handled by the span resume in resume_span.js, which
   // adopts the span's own park; this block is only for a park the guard itself created.)
   if (r.guardRelease && !r.resumeSpanStep && !r.resumeForkStep && !r.resumeHandoverStep && r.resolved.length === 1 && r.primary.isResume) {
     const guardPark = _getParkedRecovery(r.parkKey);

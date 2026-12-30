@@ -12,7 +12,7 @@ const os     = require("os");
 const path   = require("path");
 const crypto = require("crypto");
 
-const store = require("../../app/artifact_store");
+const store = require("../../app/packs/artifact_store");
 
 let tmpDirs = [];
 function tmpRoot() {

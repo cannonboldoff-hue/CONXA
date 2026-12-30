@@ -6,18 +6,18 @@
 require("./http_client");
 require("./host_bridge");
 require("./host_bridge").hostRequire("semver");
-require("./install_identity"); require("./accessible_name"); require("./installed_versions"); require("./sync_errors");
-require("./access_refused"); require("./plan_gate"); require("./page_scripts"); require("./page_eval"); require("./login_signals");
-require("./page_status");
+require("./install_identity"); require("./page/accessible_name"); require("./packs/installed_versions"); require("./packs/sync_errors");
+require("./sign_in/access_refused"); require("./runs/plan_gate"); require("./page_scripts"); require("./page/page_eval"); require("./sign_in/login_signals");
+require("./page/page_status");
 const hostBridge = require("./host_bridge");
 const { plainCause } = require("./errors");
-require("./host_browser"); require("./interpolate"); require("./run_config"); require("./page_geometry");
+require("./host_browser"); require("./interpolate"); require("./run_config"); require("./page/page_geometry");
 
 const { CONXA_DIR, CONXA_DATA_DIR, SKILL_PACKS_DIR, CACHE_DIR, LOG_FILE, RUNTIME_VERSION,
   MAX_RECOVERY_TIER, AGENT_RECOVERY_ENABLED } = require("./server/settings");
 
-const _discardAllParksImpl  = require("./recovery_park").discardAllParks;
-require("./recovery_stage"); require("./agent_span"); require("./run_registry"); require("./host_lock"); require("./run_slot");
+const _discardAllParksImpl  = require("./recovery/recovery_park").discardAllParks;
+require("./recovery/recovery_stage"); require("./runs/agent_span"); require("./runs/run_registry"); require("./runs/host_lock"); require("./runs/run_slot");
 const { setBrowsersPath, checkChromiumRevision } = require("./server/chromium_path");
 
 setBrowsersPath();
@@ -33,7 +33,7 @@ checkChromiumRevision(cliArgs);
 
 if (cliArgs.includes("--install-playwright")) {
   // Extracted verbatim to cli_installer.js — runs and exits the process.
-  require("./cli_installer").runInstallPlaywright(CONXA_DIR);
+  require("./server/cli_installer").runInstallPlaywright(CONXA_DIR);
   return; // don't fall through into logger / MCP server setup while install is pending
 }
 
@@ -69,9 +69,9 @@ try {
   ({ Server }               = hostBridge.hostRequire("@modelcontextprotocol/sdk/server/index.js"));
   ({ StdioServerTransport } = hostBridge.hostRequire("@modelcontextprotocol/sdk/server/stdio.js"));
   ({ CallToolRequestSchema, ListToolsRequestSchema } = hostBridge.hostRequire("@modelcontextprotocol/sdk/types.js"));
-  require("./skill_loader"); require("./sync"); require("./auth_manager"); require("./run");
+  require("./packs/skill_loader"); require("./sync"); require("./sign_in/auth_manager"); require("./run");
   ({ gracefulShutdown } = require("./browser"));
-  require("./target_hosts"); require("./call_workflow"); require("./tracker"); require("./tabs"); require("./policy_gate");
+  require("./runs/target_hosts"); require("./runs/call_workflow"); require("./tracker"); require("./page/tabs"); require("./runs/policy_gate");
   ({ _handleTool } = require("./server/handle_tool"));
   ({ _skillToolDefinitions, _toolDefinitions } = require("./server/tool_list"));
   ({ loadSkillIndexFromCache } = require("./server/skill_index"));
@@ -87,7 +87,7 @@ loadSkillIndexFromCache();
 // ─── 8. MCP server ────────────────────────────────────────────────────────────
 const server = new Server(
   { name: "conxa", version: RUNTIME_VERSION },
-  { capabilities: { tools: { listChanged: true } }, instructions: require("./tool_defs").SERVER_INSTRUCTIONS }
+  { capabilities: { tools: { listChanged: true } }, instructions: require("./server/tool_defs").SERVER_INSTRUCTIONS }
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: _toolDefinitions() }));

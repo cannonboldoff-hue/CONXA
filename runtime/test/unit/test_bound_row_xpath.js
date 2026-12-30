@@ -8,7 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { resolveStep } = require("../../app/resolution");
-const { inputRefs } = require("../../app/failure_response");
+const { inputRefs } = require("../../app/recovery/failure_response");
 
 const rows = (list) => list.map(([n, b]) =>
   `<tr class="customer-row"><td class="name">${n}</td><td class="balance">${b}</td><td><button class="info">Show details</button> <button class="del">Delete</button></td></tr>`).join("");

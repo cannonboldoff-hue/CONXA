@@ -3,14 +3,14 @@
 
 const pageScripts = require("../page_scripts");
 const { typedText } = require("../interpolate");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { HANDLERS } = require("./table");
 
 Object.assign(HANDLERS, {
   // The browser's clipboard, for a site that needs a real paste. The browser clipboard IS the computer's
   // clipboard: what clipboard_write puts there stays until something replaces it, and clipboard_read can
   // see anything the person copied. So a read binds ONLY into this run's inputs (never an event, a
-  // failure report or the run's outputs -- see run.js declaredOutputNames), and no error message here
+  // failure report or the run's outputs -- see run/step_info.js declaredOutputNames), and no error message here
   // ever contains clipboard text.
   clipboard_write: async (page, step, inputs, ctx) => {
     const text = typedText(String(step.value ?? ""), inputs);

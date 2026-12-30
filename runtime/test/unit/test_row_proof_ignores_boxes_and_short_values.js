@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const pageScripts = require("../../app/page_scripts");
-const { wantedIdentity } = require("../../app/result_probes");
+const { wantedIdentity } = require("../../app/proof/result_probes");
 
 test("the first candidate value long enough to mean something is used", () => {
   const probe = { key: "{{department}}", keys: ["{{department}}", "{{salary}}", "{{email}}"] };

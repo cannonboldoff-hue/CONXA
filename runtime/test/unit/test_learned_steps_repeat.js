@@ -64,7 +64,7 @@ test("a learned press that cannot be undone is not pressed again after the run w
   const html = popup("Fee due 200");
   const have = [{ id: "a", often: "sometimes", step_key: "Send", signature: await sigOf(html), steps: [click("Pay fee", { destructive: true })] }];
   const first = await run(PAGE(html), [click("Send")], { watched: false, have });
-  assert.deepStrictEqual(first.inputs.__by_hand, ["a"]);   // server.js carries it over every pause (_producedInputs)
+  assert.deepStrictEqual(first.inputs.__by_hand, ["a"]);   // server/skill_index.js carries it over every pause (_producedInputs)
   const back = await run(PAGE(html), [click("Send")], { watched: false, have, inputs: { __by_hand: first.inputs.__by_hand } });
   assert.deepStrictEqual(back.log, []);
   assert.ok(back.error);

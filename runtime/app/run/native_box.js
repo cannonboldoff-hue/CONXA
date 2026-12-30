@@ -2,7 +2,7 @@
 // The browser's own alert, confirm and prompt boxes: the shim, asking and dismissing.
 
 const pageScripts = require("../page_scripts");
-const { evalOn } = require("../page_eval");
+const { evalOn } = require("../page/page_eval");
 const { POPUP_OWNERS } = require("./failures");
 const { observeDialog } = require("./page_watch");
 const { agentPopupPause } = require("./ask_person");

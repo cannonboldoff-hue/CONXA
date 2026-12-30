@@ -4,8 +4,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { openPage, bundle, click, layer, PAGE, run, bar, deal } = require("../fixtures/batch_e_page");
-const { popupInTheWay } = require("../../app/dismiss_patterns");
-const { signatureOf, samePopup } = require("../../app/popup_memory");
+const { popupInTheWay } = require("../../app/popups/dismiss_patterns");
+const { signatureOf, samePopup } = require("../../app/popups/popup_memory");
 const { dialogProbe, coverProbe } = require("../../app/page_scripts");
 
 // "The same popup" is all of its words, and its boxes as they stood, not only what a short summary of it shows.

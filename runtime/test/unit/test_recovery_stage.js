@@ -16,7 +16,7 @@ const {
   setCandidateMap,
   getCandidateMap,
   clearForSlug,
-} = require("../../app/recovery_stage");
+} = require("../../app/recovery/recovery_stage");
 
 const FP_A = { url: "https://x/", interactiveCount: 10, domHash: "aaaa" };
 const FP_B = { url: "https://x/", interactiveCount: 11, domHash: "bbbb" };

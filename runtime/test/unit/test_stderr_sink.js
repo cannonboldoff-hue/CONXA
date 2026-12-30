@@ -6,7 +6,7 @@ const assert = require("node:assert");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const SINK = path.join(__dirname, "..", "..", "app", "stderr_sink.js");
+const SINK = path.join(__dirname, "..", "..", "app", "server", "stderr_sink.js");
 
 function runChild(src, ms) {
   return new Promise((resolve) => {

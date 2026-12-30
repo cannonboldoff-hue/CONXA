@@ -6,7 +6,7 @@ list, and that list's own first row holds the same kind of element at the same s
 not the list's headings (``_no_headings_on_top``). Code builds the address from the recorded page;
 only the person's answer applies it (editor/parameterize.py::bind_first_row), never to a step that cannot be
 undone. At run time the row is taken from exactly one visible list, and no row, or a first row without that spot, stops
-the run (runtime/app/resolution.js::firstRowSpot, which checks the live first row by the same ``spot_like`` facts)."""
+the run (runtime/app/resolution/rows.js::firstRowSpot, which checks the live first row by the same ``spot_like`` facts)."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _shown(el: Tag) -> bool:
     return not any(isinstance(a, Tag) and (a.has_attr("hidden") or _HIDDEN.search(str(a.get("style") or ""))) for a in [el, *el.parents])
 
 
-# What a person can press. Same lists and same reading as runtime/app/page_scripts.js::rowSpotFacts; change both.
+# What a person can press. Same lists and same reading as runtime/app/page_scripts/rows.js::rowSpotFacts; change both.
 _CONTROLS = "a, button, input, select, textarea, [role=button], [role=link], [role=checkbox], [onclick]"
 _CELLS = "td, th, [role=gridcell], [role=cell]"
 
@@ -200,7 +200,7 @@ def _whole(text: str) -> str:
 def titled_pick(ev: dict[str, Any], typed: str, dom_html: str | None) -> str | None:
     """The titles of a result list, when the clicked result has a part of its own (its title) reading exactly what was
     typed to find it: that selector, else None. Proven on the saved page: two or more titles, and only the clicked one
-    reads the typed words, which is what the run asks (entity_binding match "reads", page_scripts.js::rowsReading).
+    reads the typed words, which is what the run asks (entity_binding match "reads", page_scripts/rows.js::rowsReading).
     Titles, not whole results: a list that highlights the typed word shows it inside every result."""
     want = _whole(typed)
     if not want or not dom_html or str((ev.get("target") or {}).get("role") or "").lower() not in ("link", "option"):

@@ -7,7 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { clampRecoveryTier, recoveryCeiling, MAX_TIER } = require("../../app/recovery");
+const { clampRecoveryTier, recoveryCeiling, MAX_TIER } = require("../../app/recovery/recovery");
 const { applyStepOverrides } = require("../../app/run");
 
 test("clampRecoveryTier: default when unset / non-numeric", () => {

@@ -11,7 +11,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { _hostOf, resolveTargetHosts } = require("../../app/target_hosts");
+const { _hostOf, resolveTargetHosts } = require("../../app/runs/target_hosts");
 
 const RENDER = { id: "app_render", name: "Render", login_url: "https://dashboard.render.com/login", success_url: "https://dashboard.render.com/home" };
 const VERCEL = { id: "app_vercel", name: "Vercel", login_url: "https://vercel.com/login", success_url: "https://vercel.com/{}" };

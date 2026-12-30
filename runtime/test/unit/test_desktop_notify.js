@@ -2,7 +2,7 @@
 // A scheduled run has nobody watching: when it stops, this computer says so (ask if watched, stop and alert if not).
 const test = require("node:test");
 const assert = require("node:assert");
-const { notifyCommand, scheduledFailureNote } = require("../../app/desktop_notify");
+const { notifyCommand, scheduledFailureNote } = require("../../app/schedule/desktop_notify");
 
 const nasty = `x'; Remove-Item C:\ -Recurse; "$(calc)`;
 
@@ -28,7 +28,7 @@ test("the alert names the workflow and nothing from the page", () => {
 });
 
 test("a missed scheduled run is said too", () => {
-  const { scheduledMissedNote } = require("../../app/desktop_notify");
+  const { scheduledMissedNote } = require("../../app/schedule/desktop_notify");
   assert.deepStrictEqual(scheduledMissedNote({ slug: "monthly-report" }, 3), {
     title: "Conxa",
     body: 'The scheduled workflow "monthly-report" was missed 3 times while this computer could not run it.',

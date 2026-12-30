@@ -155,7 +155,7 @@ function revealHoverPoints(el) {
 
 // A spot where a resting pointer cannot open anything: a point that reaches the page itself (or inert text), outside any
 // dialog and not on or inside anything a pointer could act on. Used to take the pointer off the page before the run stops
-// on a popup (run.js::parkAndRecheck). Returns {x, y}, or null when no such spot is found (then the pointer stays put).
+// on a popup (run/page_watch.js::parkAndRecheck). Returns {x, y}, or null when no such spot is found (then the pointer stays put).
 // Re-parsed standalone in the page realm like every function here, so it closes over nothing.
 function neutralPoint() {
   const vw = window.innerWidth, vh = window.innerHeight;

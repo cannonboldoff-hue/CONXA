@@ -88,7 +88,7 @@ _DOWNLOAD_OTHER = "The file couldn’t be downloaded."
 _EMPTY_VALUE = re.compile(r"holds no value to extract", re.I)
 _EMPTY_VALUE_SENTENCE = "The value this step reads was empty on the page, so the test stopped instead of using nothing."
 
-# The runtime's other "bad input" stops (handlers.js, run.js, fork.js, resolution.js): each names its own cause instead
+# The runtime's other "bad input" stops (handlers/, run/, fork.js, resolution/): each names its own cause instead
 # of the one "one of the values" sentence (RT-19 (2)). First match wins; {0} is the pattern's first group.
 _SETUP = "This step is set up wrongly. Open it in Human Edit, or choose “Build again”."
 _BAD_VALUES: list[tuple[re.Pattern[str], str]] = [(re.compile(p, re.I), s) for p, s in (
@@ -127,7 +127,7 @@ def _bad_value(text: str) -> str:
     return ""
 
 
-# A part the AI agent did on its own ended without finishing (runtime server.js: "Agent span at step N ended (<code>): ...").
+# A part the AI agent did on its own ended without finishing (runtime server/execute/resume_span.js: "Agent span at step N ended (<code>): ...").
 # The reason is known exactly, so it is said, not hidden behind the generic line (WF-13).
 _SPAN_ENDED = re.compile(r"Agent span at step \d+ ended \((\w+)\):\s*(.*)", re.I | re.S)
 _SPAN_REASONS = {

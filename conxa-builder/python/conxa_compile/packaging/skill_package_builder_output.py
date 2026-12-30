@@ -104,8 +104,8 @@ def _compute_inputs_required(idata: dict[str, Any]) -> list[str]:
     """Derive the manifest's `inputs_required` from a parsed inputs.json.
 
     Every declared input is required EXCEPT one flagged `optional` in the editor — that flag
-    means the skill may run without it, so it must not block execution (runtime/server.js's
-    pre-execution gate) or be advertised as mandatory to the calling agent (runtime/server.js's
+    means the skill may run without it, so it must not block execution (runtime/app/server/execute/load_skills.js's
+    pre-execution gate) or be advertised as mandatory to the calling agent (runtime/app/server/tool_list.js's
     `_skillToolDefinitions`).
     """
     if "inputs" in idata and isinstance(idata["inputs"], list):
@@ -290,7 +290,7 @@ def _write_skill_packs_format(
             "version":          version,
             # NOTE(branch-steps): if_present/try_dismiss/wait_for_one_of (EXEC-1) require a
             # runtime that recognizes those step types — an older runtime silently no-ops an
-            # unknown step type (see runtime/run.js executeStep), which for a branch step means
+            # unknown step type (see runtime/app/handlers/execute_step.js executeStep), which for a branch step means
             # skipping its entire nested body. The branch executor (probePresent/runBranchBody/
             # HANDLERS.if_present|try_dismiss|wait_for_one_of, commit 45896e7) is on `main` but,
             # as of the 2026-07-10 Human Edit branch-authoring work, is NOT YET in any tagged
@@ -315,7 +315,7 @@ def _write_skill_packs_format(
             # controls — CLAUDE.md's multiple-choice plan): an older app layer ignores
             # control_kind/choice entirely and clicks whatever option was recorded regardless of
             # the caller's input, which is silent wrong behavior, not a visible failure. Until an
-            # app-vX.Y.Z release containing runtime/app/choice.js is tagged, set
+            # app-vX.Y.Z release containing runtime/app/popups/choice.js is tagged, set
             # CONXA_REQUIRED_RUNTIME explicitly for any pack with a compiled choice step.
             "required_runtime": required_runtime or os.environ.get("CONXA_REQUIRED_RUNTIME", ">=1.0.0"),
             "company":          company,
@@ -351,7 +351,7 @@ def _write_skill_packs_format(
         if slug in (skill_popup_answers or {}):
             manifest["popup_answers"] = skill_popup_answers[slug]
         # PROD-3 "Strict Mode": a per-skill recovery-tier ceiling, honoured by the runtime as
-        # min(host ceiling, this value) — never looser than the host (runtime/app/server.js::
+        # min(host ceiling, this value) — never looser than the host (runtime/app/server/settings.js::
         # _effectiveRecoveryTier). No Studio UI sets this yet (tracked as a follow-up); until
         # then it's settable per build via CONXA_STRICT_MODE_MAX_TIER, e.g. for a payroll/finance
         # workflow a CI pipeline wants to always build at ceiling 2 regardless of the host.

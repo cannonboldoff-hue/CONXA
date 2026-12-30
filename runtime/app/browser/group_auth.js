@@ -2,8 +2,8 @@
 // A group's sign-in: its context and each app's status.
 
 const hostBrowser = require("../host_browser");
-const sessions = require("../browser_session");
-const sessionBucket = require("../session_bucket");
+const sessions = require("../sign_in/browser_session");
+const sessionBucket = require("../sign_in/session_bucket");
 const { SESSIONS_DIR } = require("./settings");
 const { _hostOf, _loginEntryUrl } = require("./sites");
 const { _appKey } = require("./groups");
@@ -48,7 +48,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   }
 
   // Load every app's stored session first (no browser), then decide who pays a
-  // live network check (see the TTL-cache helpers above).
+  // live network check (see the TTL-cache helpers in sign_in/auth_cache.js).
   const _groupAuthT0 = Date.now();
   if (logFn) logFn("info", "test_phase", { phase: `group_auth_validate_start:${group.apps.map((a) => a.name).join(",")}`, ms: 0 });
   const loaded = await Promise.all(group.apps.map((app) => _loadGroupAppSession(workspace_id, app, authManager, logFn, bucket)));

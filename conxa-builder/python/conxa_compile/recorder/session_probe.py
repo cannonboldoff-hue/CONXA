@@ -91,7 +91,7 @@ def _navigate_and_observe_sync(page: Any, context: Any, url: str, *, timeout_ms:
 
 SessionProbe = Literal["ready", "expired", "unverified"]
 # The check must look like the browser a run uses, so a site cannot answer one differently from the
-# other. Mirrors runtime/app/browser.js::STEALTH_CONTEXT_OPTIONS and ::_maskAutomation.
+# other. Mirrors runtime/app/browser/contexts.js::STEALTH_CONTEXT_OPTIONS and ::_maskAutomation.
 _STEALTH_CONTEXT_OPTIONS: dict[str, Any] = {
     # Follows the real computer, exactly as the runtime does (a Windows string on a Mac is a bot-detection tell).
     "user_agent": (
@@ -117,7 +117,7 @@ def _settle_off_login(page: Any, observation: dict) -> None:
     """A page that still looks like a sign-in page may be mid client-side redirect: re-read it every
     200 ms for up to 3 s. Updates `observation` in place; the markers are re-read too, since the ones
     gathered on the login page would otherwise mark the page it redirected to as signed out.
-    Twin of runtime/app/browser.js::_settleOffLogin."""
+    Twin of runtime/app/browser/signed_in.js::_settleOffLogin."""
     deadline = time.monotonic() + _PROBE_LOGIN_SETTLE_S
     while auth_learning.looks_like_session_login(observation) and time.monotonic() < deadline:
         page.wait_for_timeout(200)
@@ -166,7 +166,7 @@ def _probe_group_sessions_sync(targets: list[GroupApp], seed_apps: list[GroupApp
     the merged saved sessions of every app in `seed_apps` (newest file first, so a stale shared SSO
     cookie cannot beat a fresh one), one tab per target, stealth options on. A second, cookie-less
     context fetches each login address as a genuinely signed-out visitor sees it (the baseline).
-    The verdict is auth_learning.classify_session, the rule runtime/app/login_signals.js::
+    The verdict is auth_learning.classify_session, the rule runtime/app/sign_in/login_signals.js::
     classifySession shares through runtime/test/fixtures/session_check_cases.json.
 
     Only a positive confirmation returns "ready". Anything that could not be read (navigation

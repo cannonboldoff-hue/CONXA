@@ -9,10 +9,10 @@ Two lists, because they answer two different questions:
 
 * SIGN_IN_STEP - words that name a step after the password (a code, a challenge). Python only, a hint and never the
   only signal: Studio uses it so it never guesses such an address as the page a person lands on once signed in.
-  Whether a page IS such a step is decided by its structure (runtime/app/page_scripts.js::pauseSignProbe).
+  Whether a page IS such a step is decided by its structure (runtime/app/page_scripts/sign_in.js::pauseSignProbe).
 
 Each caller names which question it is asking by the regex it picks. JavaScript twin:
-runtime/app/login_paths.js. They must hold the same words; conxa-cloud/tests/test_login_paths_parity.py
+runtime/app/sign_in/login_paths.js. They must hold the same words; conxa-cloud/tests/test_login_paths_parity.py
 checks that, and runtime/test/fixtures/login_path_cases.json pins every use in both languages.
 """
 

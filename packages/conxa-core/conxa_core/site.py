@@ -9,7 +9,7 @@ Two questions that used to be answered four different ways:
   ``a.co.uk`` -> ``a.co.uk``, ``b.co.uk`` -> ``b.co.uk``). For deciding whether a host belongs to an app
   (the sign-in a workflow's group already covers).
 
-The runtime's cookie-domain rule (runtime/app/browser.js::_domainBelongsToHost) is a third, different
+The runtime's cookie-domain rule (runtime/app/browser/sites.js::_domainBelongsToHost) is a third, different
 question - which cookies belong with a host - and stays as it is.
 """
 

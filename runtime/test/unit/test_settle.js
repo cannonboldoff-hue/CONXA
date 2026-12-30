@@ -3,8 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { waitForSettle, sameShape, TEXT_LEN_TOLERANCE } = require("../../app/settle");
-const { EVAL_TIMED_OUT } = require("../../app/page_eval");
+const { waitForSettle, sameShape, TEXT_LEN_TOLERANCE } = require("../../app/page/settle");
+const { EVAL_TIMED_OUT } = require("../../app/page/page_eval");
 
 // Mock page whose .evaluate() returns a scripted sequence of settle signatures, one per call
 // (repeats the last entry once exhausted) — mirrors test_verify.js's mockStatePage pattern.

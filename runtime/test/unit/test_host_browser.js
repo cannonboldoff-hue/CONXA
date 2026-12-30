@@ -2,7 +2,7 @@
 // host_browser.js's one job is to be INERT for every client except Conxa Execute, and to
 // never turn "Execute's panel is unreachable" into a failed run. Both are load-bearing
 // promises from the plan this shipped under ("Conxa Execute — in-app browser panel") —
-// see browser.js::_buildExecContext for the branch these pin.
+// see browser/contexts.js::_buildExecContext for the branch these pin.
 const test   = require("node:test");
 const assert = require("node:assert");
 
@@ -85,7 +85,7 @@ test("headless runs never attempt the host branch, even with the endpoint set", 
 });
 
 test("without a runId, the host branch is never attempted even when headed and the endpoint is set", async () => {
-  // Mirrors browser.js's two no-app/no-required-app early-return paths (getGroupAuthContext),
+  // Mirrors browser/group_auth.js's two no-app/no-required-app early-return paths (getGroupAuthContext),
   // which call _buildExecContext(undefined, headless) with no opts at all.
   process.env.CONXA_HOST_BROWSER_CDP = "http://127.0.0.1:1";
   const logs = [];

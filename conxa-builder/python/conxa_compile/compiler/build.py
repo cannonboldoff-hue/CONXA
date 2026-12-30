@@ -113,7 +113,7 @@ def _build_frame_context(ev: dict[str, Any]) -> dict[str, Any]:
 
 def _build_tab_context(ev: dict[str, Any]) -> dict[str, Any]:
     """Which browser tab this event was recorded on (RecordedEvent.tab). The runtime resolves
-    each step's page from this at replay time — see runtime/tabs.js::resolveStepPage.
+    each step's page from this at replay time — see runtime/app/page/tabs.js::resolveStepPage.
 
     Every tab gets an explicit block, including tab_0. The earlier convention ("empty block
     means tab_0") made a return-to-the-initial-tab `tab_switch` marker destination-less, so the
@@ -413,7 +413,7 @@ def _build_step(
         # matches it against a later upload step's recorded filename to wire a same-run
         # download->upload handoff (EXEC-10/W-2). dialog_accept/dialog_dismiss's recorded value
         # ({"type","message","value"}, see session.py::_drain_js_dialog_sync) is kept the same
-        # way so runtime/app/handlers.js can replay the human's actual answer instead of always
+        # way so runtime/app/handlers/dialogs.js can replay the human's actual answer instead of always
         # accepting with empty text. Other markers carry no payload worth keeping.
         marker_value = None
         marker_input_binding = None
@@ -654,7 +654,7 @@ def _build_step(
     choice_hints = derive_choice(ev)
     # BUILD-30: a step whose target sits inside a scroll container that virtualizes its rows
     # (AG Grid, react-window, TanStack Virtual, ...) needs this at replay — see
-    # runtime/app/resolution.js, which scrolls the container and re-gathers before giving up on
+    # runtime/app/resolution/resolve_step.js, which scrolls the container and re-gathers before giving up on
     # a step whose row isn't in the DOM yet. "" (the common case) means no virtualization hint.
     virtualized_container = detect_virtualized_container(ev)
     repeat = int((ev.get("extras") or {}).get("repeat_count") or 1)
@@ -682,7 +682,7 @@ def _build_step(
         confidence_protocol = {**confidence_protocol, "compile_warnings": cw}
     # A recorded frame level lacking fingerprint.signals is silently dropped from
     # identity_bundle.frame_chain (see _build_identity_bundle) — without this warning the runtime
-    # then treats the whole chain as absent (rootCandidates -> [page], see runtime/run.js) with no
+    # then treats the whole chain as absent (rootCandidates -> [page], see runtime/app/resolution/roots.js) with no
     # diagnostic trail, silently mis-scoping or resolve-missing at runtime for a step that was
     # actually recorded inside an iframe.
     raw_frame_chain = (ev_with_intent.get("frame") or {}).get("chain") or []
@@ -1017,7 +1017,7 @@ def compile_skill_package(
     except Exception:  # noqa: BLE001 -- advisory pass: never fail a compile
         pass
     add_page_side_proof(steps)
-    # Last of the passes that write address checks: mark those that name the start site (runtime/app/start_origin.js).
+    # Last of the passes that write address checks: mark those that name the start site (runtime/app/page/start_origin.js).
     stamp_start_origin(steps)
     link_upload_picks(steps)   # again: the second opinion or the proof pass may have rebuilt a step's checks
     link_pasted_values(steps, cleaned_events)   # BUILD-110 (2): after the second opinion, so input names are final

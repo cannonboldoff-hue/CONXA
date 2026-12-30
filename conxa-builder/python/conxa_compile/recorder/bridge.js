@@ -317,7 +317,7 @@
   }
 
   // The words that stay beside a value when it changes ("stars", "Phone number"): what is left of the smallest box that
-  // holds more than the value. The same rule finds the value on replay (runtime page_scripts.js::elementsCaptioned).
+  // holds more than the value. The same rule finds the value on replay (runtime page_scripts/rows.js::elementsCaptioned).
   function captionText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
   // What a node draws from: its shadow tree, what is slotted into it, or its own children.
   function captionKids(n) {
@@ -1468,7 +1468,7 @@
   // on. aria-label/title values are full sentences ("Choose Sunday, September 15th, 2026") that
   // can't be regenerated without knowing the site's exact phrasing/locale, so those report attr
   // "" — the runtime falls back to locating the day by its number text instead (see
-  // runtime/app/date_picker.js), which works regardless of aria phrasing or locale.
+  // runtime/app/page/date_picker.js), which works regardless of aria phrasing or locale.
   const _CELL_DATE_ATTRS = ["data-date", "data-iso", "datetime", "data-day", "data-value"];
 
   function _cellIsoDate(cell) {
@@ -1586,7 +1586,7 @@
 
   /** The popup's own copy of the date box (Google Flights): the one visible box with the same label in the dialog the
    * calendar is in. It shows a pick at once; the main box only when the dialog is confirmed.
-   * Mirrored in runtime/app/page_scripts.js::popupCopyValue. */
+   * Mirrored in runtime/app/page_scripts/boxes.js::popupCopyValue. */
   function _popupCopyOf(field, root) {
     const label = (n) => (n.getAttribute("aria-label") || n.getAttribute("placeholder") || n.getAttribute("name") || "").trim();
     const popup = root.closest('[role="dialog"]');
@@ -2649,7 +2649,7 @@
   }
 
   // EZ-87: the words a dropdown shows. A drawn one (react-select) keeps its input empty and writes the choice beside it;
-  // its placeholder is what aria-describedby names. The runtime reads it the same way (page_scripts.js::shownValue):
+  // its placeholder is what aria-describedby names. The runtime reads it the same way (page_scripts/boxes.js::shownValue):
   // change both together (runtime/test/fixtures/react_select_picker.html).
   function _shownValue(el) {
     const clean = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -2826,7 +2826,7 @@
   }
 
   // What the popup an action was made in says. A run compares it before it repeats a recorded close
-  // (runtime/app/page_scripts.js::popupWords is the same function; change both together).
+  // (runtime/app/page_scripts/dialogs.js::popupWords is the same function; change both together).
   function popupWords(el) {
     const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
     const up = (n) => n.parentElement || (n.getRootNode() || {}).host || null;

@@ -17,7 +17,7 @@ What this module does (pure, no LLM, no I/O):
   * Defaults are safe before any human reviews them: a recorded choice that is harmless runs
     automatically, a consequential one (replace / overwrite / delete ...) asks a person.
 
-The runtime side is ``runtime/app/fork.js`` + ``run.js::runForkStep``.
+The runtime side is ``runtime/app/popups/fork.js`` + ``run/fork_step.js::runForkStep``.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ _CONSENT_RE = re.compile(
     re.IGNORECASE,
 )
 # A tray showing work in flight (Drive's "Uploading 1 item" with Minimize / Close / Cancel all) has
-# several buttons but none of them answers a question. Mirrors runtime/app/fork.js::isProgressSurface,
+# several buttons but none of them answers a question. Mirrors runtime/app/popups/fork.js::isProgressSurface,
 # pinned by decision_surface_cases.json.
 _IN_PROGRESS_RE = re.compile(
     r"\b(uploading|processing|saving|sending|submitting|importing|exporting|converting|preparing|"
@@ -54,7 +54,7 @@ _IN_PROGRESS_RE = re.compile(
 )
 # A step-by-step window (a wizard) is worked through with Next / Back, not answered. Its clicks are ordinary steps, so
 # it is never one popup decision. It needs a forward Next: a lone Back / Go back is a question ("Leave" / "Go back"), and a
-# window with a delete / pay / discard button is never a wizard. Mirrors runtime/app/fork.js::isWizardWindow, pinned by
+# window with a delete / pay / discard button is never a wizard. Mirrors runtime/app/popups/fork.js::isWizardWindow, pinned by
 # decision_surface_cases.json.
 _WIZARD_FORWARD_RE = re.compile(r"^(next|next step)$")
 
@@ -93,7 +93,7 @@ def _slug(s: Any, fallback: str) -> str:
 def message_tokens(text: str) -> list[str]:
     """Words of a dialog message with quoted text and digits stripped, so "report.pdf already
     exists" and "q3.xlsx already exists" tokenize identically (and customer file names never ride
-    along into a shipped pack). Mirrors runtime/app/fork.js::messageTokens."""
+    along into a shipped pack). Mirrors runtime/app/popups/fork.js::messageTokens."""
     stripped = _QUOTED_RE.sub(" ", str(text or ""))
     stripped = re.sub(r"\d+", " ", stripped)
     seen: list[str] = []
@@ -106,7 +106,7 @@ def message_tokens(text: str) -> list[str]:
 def value_free_title(text: Any) -> str:
     """A popup title with quoted text and digits removed, so "Replace 'report.pdf'?" and
     "Replace 'q3.xlsx'?" are the same popup and a customer's file name never ships in a pack.
-    Mirrors runtime/app/fork.js::valueFreeTitle."""
+    Mirrors runtime/app/popups/fork.js::valueFreeTitle."""
     stripped = _QUOTED_RE.sub(" ", str(text or ""))
     stripped = re.sub(r"\d+", " ", stripped)
     return re.sub(r"\s+", " ", stripped).strip()

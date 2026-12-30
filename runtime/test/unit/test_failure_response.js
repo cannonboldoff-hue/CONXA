@@ -24,7 +24,7 @@ const {
   anchorSentenceBlock,
   videoContextBlock,
   phaseHintBlock,
-} = require("../../app/failure_response");
+} = require("../../app/recovery/failure_response");
 const pageScripts = require("../../app/page_scripts");
 
 let tmpDirs = [];
@@ -183,7 +183,7 @@ test("evidence.json names the failure kind, the inputs the step read, and per-si
 });
 
 test("failureKind: one class per find-failure flag, 'other' otherwise", () => {
-  const { failureKind } = require("../../app/failure_response");
+  const { failureKind } = require("../../app/recovery/failure_response");
   assert.strictEqual(failureKind({ resolveMiss: true }), "not_found");
   assert.strictEqual(failureKind({ entityNotFound: true }), "entity_not_found");
   assert.strictEqual(failureKind({ frameNotFound: true }), "frame_not_found");
@@ -512,7 +512,7 @@ test("the agent payload carries the recorded structure beside the live digest", 
 });
 
 test("failureKind names a deliberate stop instead of calling it 'other'", () => {
-  const { failureKind } = require("../../app/failure_response");
+  const { failureKind } = require("../../app/recovery/failure_response");
   const { plainCause } = require("../../app/errors");
   assert.strictEqual(failureKind({ forkDecisionNeeded: true }), "decision_needed");
   assert.strictEqual(failureKind({ couldntConfirm: true, fault: true, faultKind: "unconfirmed" }), "couldnt_confirm");

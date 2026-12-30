@@ -4,7 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
-const { resolve, scoreCandidate, DEFAULT_CONFIDENCE_THRESHOLD } = require("../../app/resolver");
+const { resolve, scoreCandidate, DEFAULT_CONFIDENCE_THRESHOLD } = require("../../app/page/resolver");
 
 // The shipped lf-inf pack's step 4: the compiler dropped the number from the role signal.
 const FP = { role: "button", tag: "button", inner_text: "Pick item 27", input_type: "button",

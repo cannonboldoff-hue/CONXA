@@ -107,7 +107,7 @@ def _cell_assertion_target(cell_attr: str, value_token: str) -> str:
     (`:text-is("15")`) has no equivalent — interpolating a full ISO string into a bare day
     number can't work, and the picked value is otherwise unverifiable here, so this returns ""
     and the run ships with no compile-time assertion. That is not a silent hole: the runtime's
-    grid drive (runtime/app/date_picker.js) already throws when it cannot land the click on
+    grid drive (runtime/app/page/date_picker.js) already throws when it cannot land the click on
     the target date, which is the real post-condition for this case."""
     if cell_attr in _MACHINE_CELL_ATTRS and value_token:
         return f'[{cell_attr}="{value_token}"]'
@@ -213,7 +213,7 @@ def _make_date_pick_step(
     )
     # Post-condition: NOT a compile-time value_equals against the field. An anchored field's
     # own display formatting (MM/DD/YYYY, ...) is only knowable at replay — the runtime already
-    # verifies it there (handlers.js's typed-first attempt, format-aware via _dateValueMatches,
+    # verifies it there (handlers/date_pick.js's typed-first attempt, format-aware via _dateValueMatches,
     # now throws on a mismatched readback instead of returning silently) — and baking the
     # RECORDED date in as `expected` here made every run with a caller-supplied date fail
     # VERIFY even after a correct pick. One verifier, in the one place that knows both the
@@ -279,7 +279,7 @@ def _collapse_one(
     strategy = "typed_first" if field_selector else "grid_only"
 
     # A year/month <select> in the run replaces click-through nav entirely for THIS run — the
-    # runtime drives it via selectOption() (see runtime/app/date_picker.js), never the prev/next
+    # runtime drives it via selectOption() (see runtime/app/page/date_picker.js), never the prev/next
     # click loop, so there's nothing to reconcile between the two strategies within one step.
     year_select_selector = str(_date_context(events[year_select_idx]).get("select") or "") if year_select_idx is not None else ""
     month_select_selector = str(_date_context(events[month_select_idx]).get("select") or "") if month_select_idx is not None else ""
@@ -395,7 +395,7 @@ def convert_typed_date_steps(
         })
         # The step's own value_equals expects the token/literal, never the app-formatted text the
         # field will actually hold, so it would fail every run whose date differs from the
-        # recording; the runtime's format-aware readback in handlers.js date_pick is the check.
+        # recording; the runtime's format-aware readback in handlers/date_pick.js date_pick is the check.
         step.validation = step.validation.model_copy(update={
             "assertions": [a for a in step.validation.assertions if a.type != "value_equals"],
         })

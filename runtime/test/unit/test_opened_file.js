@@ -10,8 +10,8 @@ process.env.CONXA_DOWNLOAD_WAIT_MS = "4000";
 process.env.CONXA_TAB_OPEN_TIMEOUT_MS = "3000";
 const { chromium } = require("playwright");
 const { runPlan, executeStep } = require("../../app/run");
-const { createTabRegistry, freshTabs, tabsNow } = require("../../app/tabs");
-const { createActionGuard, guardDecision } = require("../../app/cascade");
+const { createTabRegistry, freshTabs, tabsNow } = require("../../app/page/tabs");
+const { createActionGuard, guardDecision } = require("../../app/recovery/cascade");
 
 const REPORT = "Scheme Code;NAV\r\n119551;10.5\r\n";
 const VALUE = JSON.stringify({ url: "http://x/NAVAll.txt", suggested_filename: "NAVAll.txt", opened_in_tab: true });

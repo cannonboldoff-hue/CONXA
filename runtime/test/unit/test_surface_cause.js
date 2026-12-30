@@ -10,7 +10,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const pageScripts = require("../../app/page_scripts");
-const fork = require("../../app/fork");
+const fork = require("../../app/popups/fork");
 
 const SHELL = `<div id="shell" style="position:fixed;inset:0;overflow:auto"><p>${"The whole application lives in this shell. ".repeat(60)}</p>
   <div id="row" style="margin:40px;width:300px;height:40px;background:#eee">Sass.gitignore</div></div>`;
@@ -60,8 +60,8 @@ test("(a) with blocks measured false, the hover card is not a blocking decision"
 });
 
 // ── (b) motion: a bar that only stays on screen is not work ─────────────────────────────────────────────────
-const pageStatus = require("../../app/page_status");
-const { waitForCompletion } = require("../../app/completion");
+const pageStatus = require("../../app/page/page_status");
+const { waitForCompletion } = require("../../app/proof/completion");
 
 const gateOpts = (baseline, over) => ({ baseline, sinceMs: 0, mode: "full", budgetMs: 6000, pendingBudgetMs: 6000, pollMs: 25, quietMs: 60, startGraceMs: 400, ...over });
 
@@ -252,7 +252,7 @@ test("(a) a native dialog is never excused by parking", async () => {
 });
 
 // ── contrast at run time: a text the page already showed cannot prove the action ───────────────────────────────
-const { evaluateAssertion, capturePreStepSignature, watchedTexts } = require("../../app/assertions");
+const { evaluateAssertion, capturePreStepSignature, watchedTexts } = require("../../app/proof/assertions");
 
 const LIST = `<ul><li>Sass.gitignore</li><li>Ada.gitignore</li></ul>`;
 const BOUND = { type: "text_present", target: "{{file}}", required: true, timeout_ms: 600 };

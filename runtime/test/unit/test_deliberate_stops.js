@@ -1,6 +1,6 @@
 "use strict";
 // A fork stop, a bad input and an app fault are DELIBERATE stops, not exhausted recovery. They must
-// keep their flag through run.js::stepFailure (the single funnel every step failure passes through)
+// keep their flag through run/failures.js::stepFailure (the single funnel every step failure passes through)
 // and must get the plain terminal response: no candidate digest, no step_overrides protocol.
 
 const fs = require("node:fs");
@@ -15,7 +15,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const { stepFailure } = require("../../app/run");
-const { buildFailureResponse } = require("../../app/failure_response");
+const { buildFailureResponse } = require("../../app/recovery/failure_response");
 
 const STEP = { type: "outcome_fork" };
 

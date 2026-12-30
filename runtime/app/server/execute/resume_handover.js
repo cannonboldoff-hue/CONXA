@@ -2,24 +2,24 @@
 // Resuming a hand-over pause (and a sign-in pause, which shares its park).
 
 const { appendRecoveryEvent } = require("../../run");
-const _getParkedRecovery    = require("../../recovery_park").getParked;
-const _setParkedRecovery    = require("../../recovery_park").setParked;
+const _getParkedRecovery    = require("../../recovery/recovery_park").getParked;
+const _setParkedRecovery    = require("../../recovery/recovery_park").setParked;
 const { _opensAt, _discardPark } = require("../parks");
 const { err } = require("../replies");
 const { GO_ON, endEarly } = require("./end");
 
 async function resumeHandover(r) {
   const { args } = r;
-  // EXEC-21: resuming a hand-over pause — the human sibling of the agent_span resume above.
+  // EXEC-21: resuming a hand-over pause — the human sibling of the agent_span resume in resume_span.js.
   // Two differences from review, both because a hand-over has no structured answer to
   // validate: (1) there is nothing to re-ask for, so a call naming a handover step with no
   // live park just refuses outright, same message shape as an expired review window; (2) page
   // drift is not distrusted here — a hand-over's whole point is letting a person change the
   // page, so no divergence-fingerprint check runs (compare the review resume's `diverged`
-  // check above). run.js's own `revalidate()` call (inside its `handover` interception) is
+  // check in adopt_park.js). run/step/pauses.js's own `revalidate()` call (inside its `handover` interception) is
   // what actually confirms the recorded tab still exists before the next step touches it.
   // The one thing THIS resume must do that review's never needs to: re-acquire the host lock,
-  // which the pause-creation branch below released for the whole wait — handled further down,
+  // which the pause-creation branch in pauses.js released for the whole wait — handled in locks.js,
   // gated on `_park.hostRelease == null`, right where the fresh-run branch first acquires it.
   r.resumeHandoverStep = r.resolved.length === 1 && r.primary.isResume
     && r.primary.steps[r.primary.resumeFrom]

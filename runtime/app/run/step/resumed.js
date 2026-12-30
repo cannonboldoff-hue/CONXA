@@ -29,7 +29,7 @@ async function resumeStep(s) {
     return DONE;
   }
 
-  // EXEC-49 P5: server.js bound an answer for a popup that blocked THIS (non-fork) step on the previous call.
+  // EXEC-49 P5: server/execute/resume_fork.js bound an answer for a popup that blocked THIS (non-fork) step on the previous call.
   if (step.type !== "outcome_fork" && Object.prototype.hasOwnProperty.call(state.inputs, `__fork_choice_${i}`)) {
     if (await answerBlockingPopup(ctx, state, step, page, i, openedTabOf(ctx, steps, i))) return DONE;
   }

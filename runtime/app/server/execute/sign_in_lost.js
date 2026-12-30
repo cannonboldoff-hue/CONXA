@@ -2,21 +2,21 @@
 // A sign-in that is missing or ran out: park and wait on the page, start over, or say how to sign in again.
 
 const pageScripts = require("../../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../../page_eval");
-const loginSignals = require("../../login_signals");
-const authManager = require("../../auth_manager");
+const { evalOn, EVAL_TIMED_OUT } = require("../../page/page_eval");
+const loginSignals = require("../../sign_in/login_signals");
+const authManager = require("../../sign_in/auth_manager");
 const { isAuthFailure, addressHoldsTheStep } = require("../../run");
 const { saveReAuthState } = require("../../browser");
-const _getParkedRecovery    = require("../../recovery_park").getParked;
-const _setParkedRecovery    = require("../../recovery_park").setParked;
-const runRegistry = require("../../run_registry");
-const proofMod = require("../../proof");
+const _getParkedRecovery    = require("../../recovery/recovery_park").getParked;
+const _setParkedRecovery    = require("../../recovery/recovery_park").setParked;
+const runRegistry = require("../../runs/run_registry");
+const proofMod = require("../../proof/proof");
 
 // EXEC-21 (hand-over shape): the human sibling of the agent span, same reasoning for staying
 // its own module — a hand-over is a planned pause, not a failure, and must never touch
 // recovery_stage.js's escalation state or retry_budget.js's map. See handover.js's header for
 // why its park differs from the span's (host lock released, no fixed TTL, no closeExtraTabs).
-const handoverMod = require("../../handover");
+const handoverMod = require("../../runs/handover");
 const HANDOVER_PARK_TTL_MS = handoverMod.HANDOVER_PARK_TTL_MS;
 const { SIGN_IN_HERE_MAX_WAIT_MS } = require("../settings");
 const { log } = require("../logger");
@@ -134,7 +134,7 @@ async function signInLost(r, runErr) {
     // P0: Application Authentication Recording — a mid-run expiry for an app WITH a learned
     // auth definition is confident enough to auto-retry instead of only telling the person to
     // call execute_skill again by hand (spec §11). Fires a fresh call under the SAME run_id
-    // with resume_from set; that call runs the ordinary pre-flight gate above from scratch,
+    // with resume_from set; that call runs the ordinary pre-flight gate in open_browser.js from scratch,
     // which detects the now-known-expired session, opens a login window, and detaches exactly
     // like any other pending sign-in already does — no new detach/registry mechanism needed.
     // Strictly gated: never for the generic detection ladder (hasAuthDefinition — the very

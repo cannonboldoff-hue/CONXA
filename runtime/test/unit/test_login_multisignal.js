@@ -35,7 +35,7 @@ let launched = [];
 chromium.launch = async (opts) => { const b = await realLaunch({ ...opts, headless: true }); launched.push(b); return b; };
 
 const browser = require("../../app/browser");
-const registry = require("../../app/browser_session");
+const registry = require("../../app/sign_in/browser_session");
 const { getCachedBrowser, awaitAuthPending, authAppStatus, releaseCachedBrowser } = browser;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +48,7 @@ async function waitFor(fn, what, ms = 15000) {
 // A single-step form -> texted-code (OTP) -> home flow, with a late same-origin cookie fired 300ms
 // after /home loads (a client-side write that arrives after the redirect completes — the artifact's
 // "late pass" scenario). /login bounces an already-fully-signed-in visitor to /home, same as any
-// real login page and what browser.js's judge specifically checks for.
+// real login page and what browser/signed_in.js's judge specifically checks for.
 function startApp() {
   const hits = { login: 0 };
   return new Promise((resolve) => {

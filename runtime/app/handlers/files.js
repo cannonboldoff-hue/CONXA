@@ -3,15 +3,15 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS, DOWNLOAD_WAIT_TIMEOUT_MS } = require("../run_config");
 const { asObject } = require("../step_utils");
-const { pollPositive } = require("../assertions");
-const { shownAnswer } = require("../tabs");
+const { pollPositive } = require("../proof/assertions");
+const { shownAnswer } = require("../page/tabs");
 const fs = require("fs");
 const path = require("path");
-const { DOWNLOAD_ONLY_PLACEHOLDER_RE, resolveUploadPaths } = require("../uploads");
-const { runLocatorStep } = require("../locators");
+const { DOWNLOAD_ONLY_PLACEHOLDER_RE, resolveUploadPaths } = require("../page/uploads");
+const { runLocatorStep } = require("../page/locators");
 const { HANDLERS } = require("./table");
 
 Object.assign(HANDLERS, {
@@ -35,7 +35,7 @@ Object.assign(HANDLERS, {
     }
     // BUILD-31: unlike the single-file downloaded_file* placeholders (bound by the
     // download_observed handler only once a real file exists, and throwing badInput otherwise),
-    // server.js sets inputs.downloaded_files_dir unconditionally at run start — it is never the
+    // server/execute/run_skills.js sets inputs.downloaded_files_dir unconditionally at run start — it is never the
     // empty string, so the guard above can never fire for it, even when zero files were ever
     // downloaded and the directory doesn't exist. Check for that directly: a run-per-run check,
     // not a bind-time one, since the same placeholder may be read by several upload steps at
@@ -88,7 +88,7 @@ Object.assign(HANDLERS, {
     });
 
     // setInputFiles above only confirms the file was attached, not that any upload to a server
-    // finished. run.js's completion gate (completion.js) waits for that after this step.
+    // finished. run/completion_gate.js (proof/completion.js) waits for that after this step.
 
     // EXEC-19: the compiler already guarantees a downloaded file is bound to at most one upload
     // step (FIFO consumption in upload_binding.py), but nothing removed the file from the shared
@@ -149,7 +149,7 @@ HANDLERS["download_observed"] = async (page, step, inputs, ctx) => {
   // every iteration could report success while quietly downloading some, one, or zero of the
   // files the customer asked for; the final bulk upload only failed if the shared downloads
   // folder ended up COMPLETELY empty, so even a partial miss uploaded happily. `badInput: true`
-  // is the same short-circuit for_each's own max_iterations check uses (run.js) — it routes
+  // is the same short-circuit for_each's own max_iterations check uses (run/nested_steps.js) — it routes
   // straight to stepFailure, skipping the Tier 1-4 recovery cascade entirely, because no amount
   // of re-finding a selector can produce a download that never fired; there is no selector here
   // to re-find (download_observed compiles with recovery.max_attempts=0, same as every other
@@ -162,7 +162,7 @@ HANDLERS["download_observed"] = async (page, step, inputs, ctx) => {
   };
   if (!queue) noDownload("no download tracking was set up for this run");
   const waitSecs = `${Math.round(DOWNLOAD_WAIT_TIMEOUT_MS / 1000)} seconds`;
-  // server.js's `page.on("download", ...)` listener only pushes onto this queue once Playwright's
+  // server/execute/listeners.js's `page.on("download", ...)` listener only pushes onto this queue once Playwright's
   // download event actually fires — which can trail the triggering click by real wall-clock time
   // (server round-trip, header negotiation). Checking the queue once and bailing when it's still
   // empty raced that arrival far too often: this step would silently skip binding
@@ -193,7 +193,7 @@ HANDLERS["download_observed"] = async (page, step, inputs, ctx) => {
     pending,
     new Promise(resolve => setTimeout(resolve, DOWNLOAD_WAIT_TIMEOUT_MS)),
   ]);
-  // entry is {error} when server.js's save itself failed (cancelled, interrupted, empty file...),
+  // entry is {error} when server/execute/listeners.js's save itself failed (cancelled, interrupted, empty file...),
   // or undefined when the race above timed out before `pending` resolved — either way no real file
   // exists to bind, and the reason is worth telling the person rather than a generic timeout.
   if (entry && entry.error) {
@@ -221,7 +221,7 @@ HANDLERS["download_observed"] = async (page, step, inputs, ctx) => {
   inputs.downloaded_file = entry.path;
   const n = (inputs.__downloadCount = (inputs.__downloadCount || 0) + 1);
   inputs[`downloaded_file_${n}`] = entry.path;
-  // A zip is always extracted at download time (server.js) — bind its sibling extraction
+  // A zip is always extracted at download time (server/execute/listeners.js) — bind its sibling extraction
   // folder too, so an upload step the compiler matched against specific files inside that
   // zip (upload_binding.py's _BindingState) has somewhere to resolve `{{downloaded_file_dir}}`
   // / `{{downloaded_file_N_dir}}` against. Absent entirely for a non-zip download.

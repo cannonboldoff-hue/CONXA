@@ -2,7 +2,7 @@
 
 No MCP agent is present in a Studio test run, so Studio answers an agent span (and a popup nobody taught the
 workflow) itself through the metered cloud proxy. Covers the pure helpers the loop is built from (context
-extraction, answer validation -- the same structural check as runtime/app/agent_span.js::validateAnswer)
+extraction, answer validation -- the same structural check as runtime/app/runs/agent_span.js::validateAnswer)
 and the text-route-first-with-vision-fallback behavior of both answerers. The surrounding cmd_test_workflow
 loop is thin control flow over these already-tested pieces, so it isn't re-mocked here."""
 

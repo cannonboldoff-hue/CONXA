@@ -160,7 +160,7 @@ def test_step_recovery_paths_ignores_steps_that_never_recovered():
 
 
 def test_step_recovery_paths_marks_failure_from_run_summary():
-    """run.js does not reliably emit a per-step success event, so the failed step is
+    """run/ does not reliably emit a per-step success event, so the failed step is
     identified from step_fail or the run summary rather than the absence of step_ok."""
     record = _record(
         events=[_selector_recovery(2, _NOW)],

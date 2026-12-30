@@ -3,7 +3,7 @@
 
 const path = require("path");
 const fs = require("fs");
-const skillLoader = require("../skill_loader");
+const skillLoader = require("../packs/skill_loader");
 const { enrichStepsWithRecovery, declaredOutputNames, flattenAnswer } = require("../run");
 const { SKILL_PACKS_DIR, CACHE_DIR } = require("./settings");
 const { log } = require("./logger");
@@ -49,9 +49,9 @@ function _producedInputs(primary) {
       Object.assign(out, flattenAnswer(n, primary.inputs[n]));
     }
   }
-  // Files downloaded before the pause: a later upload step reads them (handlers.js download_observed).
+  // Files downloaded before the pause: a later upload step reads them (handlers/files.js download_observed).
   for (const [k, v] of Object.entries(primary.inputs || {})) {
-    if (/^downloaded_file(_\d+)?(_dir)?$/.test(k) || k === "__downloadCount" || k === "__by_hand") out[k] = v; // by hand: see run.js::byHandNow
+    if (/^downloaded_file(_\d+)?(_dir)?$/.test(k) || k === "__downloadCount" || k === "__by_hand") out[k] = v; // by hand: see run/by_hand.js::byHandNow
   }
   return out;
 }

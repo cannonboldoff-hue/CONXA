@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const { installedSkillVersions } = require("../../app/installed_versions");
+const { installedSkillVersions } = require("../../app/packs/installed_versions");
 
 function mkSkillDir(version) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iv-test-"));

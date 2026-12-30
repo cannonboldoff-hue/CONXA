@@ -1,5 +1,5 @@
 "use strict";
-// BUILD-30 — runtime\app\resolution.js::maybeScrollForVirtualization, plus the two
+// BUILD-30 — runtime\app\resolution\resolve_step.js::maybeScrollForVirtualization, plus the two
 // self-contained page-realm scroll scripts it calls (app/page_scripts.js). No browser: the
 // page scripts are pure functions of a plain object standing in for a live DOM element, and
 // maybeScrollForVirtualization is exercised against a minimal Playwright-shaped fake root,

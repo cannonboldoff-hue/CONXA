@@ -8,7 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { verifyStep, capturePreStepSignature } = require("../../app/run");
-const proof = require("../../app/proof");
+const proof = require("../../app/proof/proof");
 
 const step = (words) => ({ type: "click", validation: { assertions: [{ type: "text_present", target: words, required: true, timeout_ms: 1500 }] } });
 

@@ -431,14 +431,14 @@ class TelemetryBody(BaseModel):
     platform: str = ""
     install_id: str = ""
     # Optional: {company: {skill_slug: installed_version}}, as reported by
-    # runtime/server.js's _phonehome (added for the release-system's deployment
+    # runtime/app/server/startup.js's _phonehome (added for the release-system's deployment
     # view — see docs/App-Flow.md). Absent for any runtime that hasn't picked up
     # that change yet; those registrations read as deployment status "unknown"
     # rather than a fabricated "up to date".
     skill_versions: dict[str, dict[str, str]] = {}
     # Optional: {company: {skill_slug: {code, at}}} — per-skill sync failures
     # (checksum mismatch, download/activation error), reported by
-    # runtime/sync_errors.js via the same phone-home. Lets get_deployments
+    # runtime/app/packs/sync_errors.js via the same phone-home. Lets get_deployments
     # (release_routes.py) show a real "failed" status instead of "pending".
     sync_errors: dict[str, dict[str, dict[str, str]]] = {}
     # Optional fleet-visibility fields (Machine Registry) — all sticky like

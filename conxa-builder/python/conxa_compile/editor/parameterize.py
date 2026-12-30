@@ -472,7 +472,7 @@ def _drop_item_echoes(steps: list[Any], words: str, token: str = "") -> None:
 def bind_titled_pick(document: dict[str, Any], step_index: int, input_name: str, title: str,
                      container: str) -> dict[str, Any]:
     """The picked item's title is exactly what was typed to find it, so that one input picks it: the one title under
-    ``container`` that reads the typed words (runtime/app/resolution.js::entityRoots). ``container`` comes from
+    ``container`` that reads the typed words (runtime/app/resolution/rows.js::entityRoots). ``container`` comes from
     compiler/first_row.py::titled_pick. Only on the person's "different every time"; never a step that cannot be undone."""
     doc = copy.deepcopy(document)
     steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []

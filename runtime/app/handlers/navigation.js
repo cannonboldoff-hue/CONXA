@@ -3,10 +3,10 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate, leftoverPlaceholders, inputsReferenced } = require("../interpolate");
-const { evalOn } = require("../page_eval");
-const { capture } = require("../page_geometry");
+const { evalOn } = require("../page/page_eval");
+const { capture } = require("../page/page_geometry");
 const { PAGE_LOAD_TIMEOUT_MS, SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
-const { PRIMARY, withLocator, hasTarget } = require("../locators");
+const { PRIMARY, withLocator, hasTarget } = require("../page/locators");
 const { HANDLERS } = require("./table");
 const { NOOP_STEP_TYPES } = require("./plan_steps");
 

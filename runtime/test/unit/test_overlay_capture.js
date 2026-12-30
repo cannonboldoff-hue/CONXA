@@ -12,7 +12,7 @@ const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { overlaysPath, overlayId, recordOverlayObservation, readOverlayObservations } = require("../../app/overlay_capture");
+const { overlaysPath, overlayId, recordOverlayObservation, readOverlayObservations } = require("../../app/recovery/overlay_capture");
 
 function tmpDataDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "conxa-overlay-capture-test-"));

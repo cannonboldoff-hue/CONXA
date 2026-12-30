@@ -33,7 +33,7 @@ from conxa_core.models.skill_spec import (
     EffectTime,
 )
 
-# Probe types whose answer the runtime of this version can give (runtime/app/effect_probes.js). The others exist in
+# Probe types whose answer the runtime of this version can give (runtime/app/proof/effect_probes.js). The others exist in
 # the model so a pack never has to change shape when they are built; today they answer "cant_tell".
 RUNTIME_PROBES = frozenset({"input_has_files", "request_chain", "failure_signal", "new_text", "download_file", "fresh_look",
                              "url_stays", "row_with_identity", "value_equals", "later_step"})
@@ -207,7 +207,7 @@ def _mine_checks(ev: dict[str, Any], kind: str) -> list[EffectCheck]:
 
     picked = str((ev.get("action") or {}).get("action") or "").lower() in {"upload", "upload_intent"}
     if kind == "choose_files":
-        # Read back from the file box after the pick (runtime handlers.js): never "the step ran".
+        # Read back from the file box after the pick (runtime handlers/files.js): never "the step ran".
         add(rung="accepted", witness="target", probe={"type": "input_has_files"}, plain="the files were chosen")
         return checks
     if kind == "upload" and picked:

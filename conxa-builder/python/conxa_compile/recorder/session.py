@@ -531,7 +531,7 @@ class RecordingSession(
     def _zip_extract_dir(zip_path: Path) -> Path:
         """Return the folder containing extracted files (unwrap one wrapping dir).
 
-        Mirrors run.js::extractZipOnce so record and replay behave identically.
+        Mirrors page/uploads.js::extractZipOnce so record and replay behave identically.
         """
         dest = zip_path.with_suffix("")
         if not dest.exists():
@@ -547,7 +547,7 @@ class RecordingSession(
     def _extract_zip_once(zip_path: Path) -> list[str]:
         """Extract a downloaded zip into a sibling folder and return its top-level filenames.
 
-        Mirrors run.js::extractZipOnce so record and replay behave identically: same
+        Mirrors page/uploads.js::extractZipOnce so record and replay behave identically: same
         stem-named sibling folder, idempotent (a second download of the same name is a no-op
         here since the caller already gave it a unique name), and a single top-level wrapping
         folder inside the zip is unwrapped once so the returned names are the real files, not

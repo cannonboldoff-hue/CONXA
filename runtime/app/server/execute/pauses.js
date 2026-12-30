@@ -2,11 +2,11 @@
 // The planned pauses: agent span, proof still running, popup decision, test guard and hand-over. Each parks the page and asks.
 
 const { appendRecoveryEvent, dismissNativeQuestions } = require("../../run");
-const agentSpanMod = require("../../agent_span"); // Engine v2 C4: the agent_span step (rounds are driven below)
-const { closeExtraTabs } = require("../../tabs");
-const { buildForkRequest } = require("../../fork_pause");
-const proofMod = require("../../proof");
-const handoverMod = require("../../handover");
+const agentSpanMod = require("../../runs/agent_span"); // Engine v2 C4: the agent_span step (rounds are driven below)
+const { closeExtraTabs } = require("../../page/tabs");
+const { buildForkRequest } = require("../../popups/fork_pause");
+const proofMod = require("../../proof/proof");
+const handoverMod = require("../../runs/handover");
 const HANDOVER_PARK_TTL_MS = handoverMod.HANDOVER_PARK_TTL_MS;
 const { PARK_TTL_MS, PROOF_PARK_TTL_MS } = require("../settings");
 const { log } = require("../logger");
@@ -17,7 +17,7 @@ const { GO_ON, parkPage } = require("./end");
 async function paused(r, runErr) {
   const { args } = r;
   // Engine v2 C4: an agent_span reached for the first time. A PLANNED pause, parked like the other pauses
-  // above (same park shape, TTL and fingerprint), carrying the span's state (budget used, the element list
+  // in this file (same park shape, TTL and fingerprint), carrying the span's state (budget used, the element list
   // the agent is answering) so each later call can be checked against it. No recovery state, no retry budget.
   if (runErr.spanPause) {
     const _spanPage = runErr.page || r.page;
@@ -127,12 +127,12 @@ async function paused(r, runErr) {
   // signalling — see handover.js's header. Park the live page like agent_span above, but
   // with three deliberate differences: the host lock is RELEASED (not held) for the length
   // of the pause, since a human-scale wait would otherwise starve every sibling run
-  // touching the same platform (re-acquired above, on resume, gated on hostRelease being
+  // touching the same platform (re-acquired in server/execute/locks.js, on resume, gated on hostRelease being
   // null); extra tabs are NOT closed, since the person may be mid-flow in a popup (a
   // 2FA/OAuth window, a document viewer); and the armed banner/file/http signal sources
-  // run.js already set up are kept alive on the park — the moment ANY of them fires, this
+  // run/step/pauses.js already set up are kept alive on the park — the moment ANY of them fires, this
   // process resumes the run ITSELF, with no further agent call needed, the same way the
-  // `skill_` prefix shortcut below calls back into `_handleTool` directly.
+  // `skill_` prefix shortcut in server/handle_tool.js calls back into `_handleTool` directly.
   if (runErr.handoverPause) {
     const _handoverPage = runErr.page || r.page;
     const onExpire = () => {
@@ -148,7 +148,7 @@ async function paused(r, runErr) {
     if (runErr.armed) {
       // Fire-and-forget: whenever the person signals (possibly minutes or hours from now,
       // long after this call has returned), resume the run through the exact same path an
-      // agent's own resume_from call would take (_resumeHandoverStep above) — no separate
+      // agent's own resume_from call would take (_resumeHandoverStep, server/execute/resume_handover.js) — no separate
       // "internal resume" code path to keep in sync with the external one.
       runErr.armed.signal.then((via) => {
         log("info", "handover_signalled", { skill: r.primary.entry.slug, step_index: runErr.stepIndex, via });

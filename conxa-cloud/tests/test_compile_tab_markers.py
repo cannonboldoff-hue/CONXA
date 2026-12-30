@@ -114,7 +114,7 @@ def test_tab_signature_defaults_to_tab_0_when_absent() -> None:
 
 
 def test_user_opened_tab_gets_synthesized_manual_navigate_event() -> None:
-    """runtime/tabs.js creates a blank page for opened_by="user" tabs and expects the first
+    """runtime/app/page/tabs.js creates a blank page for opened_by="user" tabs and expects the first
     action on it to be a navigate — the compiler must actually produce one. This now happens at
     the EVENT level (a synthetic manual_navigate event right after the tab_open marker), not as
     a step spliced in after the step-building loop — inserting it as a bare step used to desync

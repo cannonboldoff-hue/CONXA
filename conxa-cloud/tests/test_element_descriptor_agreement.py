@@ -1,5 +1,5 @@
 """One element, three descriptions: the recorder (bridge.js), the compiler (stable_hash.py,
-identity_bundle._accessible_name) and the runtime (page_scripts.js::extractDescriptor) must say
+identity_bundle._accessible_name) and the runtime (page_scripts/identity.js::extractDescriptor) must say
 the same thing about it. Cases live in runtime/test/fixtures/element_descriptor_cases.json."""
 
 from __future__ import annotations

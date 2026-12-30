@@ -14,9 +14,9 @@ process.env.CONXA_ACTION_TIMEOUT_MS = "800";
 process.env.CONXA_SECONDARY_ACTION_TIMEOUT_MS = "400";
 
 const { chromium } = require("playwright");
-const { recoverStep, landmarkRole } = require("../../app/cascade");
+const { recoverStep, landmarkRole } = require("../../app/recovery/cascade");
 const { resolveStep } = require("../../app/resolution");
-const { RECOVERY_LOG } = require("../../app/recovery_log");
+const { RECOVERY_LOG } = require("../../app/recovery/recovery_log");
 
 const FIXTURES = path.resolve(__dirname, "../../../docs/testing/fixtures");
 const fixture = (name, query) => `${pathToFileURL(path.join(FIXTURES, name)).href}?${query}`;
@@ -203,7 +203,7 @@ test("a popup box that is on screen is still searched", async () => {
   await page.setContent(`<div role="dialog"><button id=b type=button onclick="window.n=(window.n||0)+1">Go</button></div>
     <div class="modal" style="display:none"></div>`);
   const t = tracker();
-  const { recoverWithDialogScope } = require("../../app/cascade");
+  const { recoverWithDialogScope } = require("../../app/recovery/cascade");
   assert.strictEqual(await recoverWithDialogScope(page, { type: "click", identity_bundle: { fingerprint: { role: "button", tag: "button", inner_text: "Go" } } }, {}, "s", 0, "#b", t), true);
   assert.strictEqual(await page.evaluate(() => window.n), 1);
   await page.close();

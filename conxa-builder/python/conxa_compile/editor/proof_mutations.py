@@ -169,7 +169,7 @@ def keep_heading_read(document: dict[str, Any], step_index: int) -> dict[str, An
 def retire_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
     """The author unticked a step's completion checks in "How can we tell it worked?" (BUILD-103 (2)): they no longer
     count. Written as the dead mark every reader already honours (``effects._dead``, the runtime's ``effect_probes`` /
-    ``result_probes`` / ``run.js``), so no proof path can still lean on one. Only the person's untick calls this; a step
+    ``result_probes`` / ``run/prove.js``), so no proof path can still lean on one. Only the person's untick calls this; a step
     left with nothing to prove it ends "couldn't confirm", never a pass. Code only, the opposite of ``confirm_effect``."""
     from conxa_compile.compiler.effects import _finish_checks
 

@@ -25,14 +25,14 @@ function _skillToolDefinitions() {
       if (f.items) prop.items = f.items;
       if (f.pattern) prop.pattern = f.pattern;
       // A date input is sent in a normal date form and converted at run time into the format the
-      // target application itself accepted (handlers.js date_pick) — tell the agent which form.
+      // target application itself accepted (handlers/date_pick.js date_pick) — tell the agent which form.
       if (f.format === "date") {
         prop.format = "date";
         prop.description = `${prop.description} (date, e.g. 2026-09-25)`;
       }
       properties[f.name] = prop;
       // A field with a default is effectively optional to the calling agent — the execute
-      // gate below fills it in from f.default when omitted, so don't advertise it as
+      // gate in server/execute/load_skills.js fills it in from f.default when omitted, so don't advertise it as
       // mandatory (audit H-6). Same for a field the editor explicitly marked optional.
       const hasDefault = f.default !== undefined && f.default !== null && String(f.default).trim() !== "";
       if (!hasDefault && !f.optional) required.push(f.name);
@@ -60,9 +60,9 @@ function _skillToolDefinitions() {
 
 // ─── Tool definitions ─────────────────────────────────────────────────────────
 // Static core-tool definitions live in tool_defs.js; skill-specific tools are
-// generated per-install from the loaded skill index below.
+// generated per-install from the loaded skill index (server/skill_index.js).
 function _toolDefinitions() {
-  return [...require("../tool_defs").CORE_TOOL_DEFS, ..._skillToolDefinitions()];
+  return [...require("./tool_defs").CORE_TOOL_DEFS, ..._skillToolDefinitions()];
 }
 
 module.exports = { _skillToolDefinitions, _toolDefinitions };

@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { hasEnded, endedFor } = require("../../app/plan_gate");
+const { hasEnded, endedFor } = require("../../app/runs/plan_gate");
 
 test("no plan recorded never stops a run", () => {
   assert.strictEqual(hasEnded(undefined), false);

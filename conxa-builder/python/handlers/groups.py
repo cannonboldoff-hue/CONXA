@@ -82,7 +82,7 @@ def _detect_warning(success_url: str, reached: bool, has_definition: bool) -> st
 
     When a learned auth definition exists (has_definition — see conxa_compile.sign_in.auth_learning),
     detection no longer depends on success_url or reached at all: the runtime evaluates the
-    learned definition directly (runtime/app/login_signals.js::evaluateAuthDefinition), so
+    learned definition directly (runtime/app/sign_in/login_signals.js::evaluateAuthDefinition), so
     there's nothing to warn about here regardless of how success_url is configured.
 
     Without one (a re-connect that was force-saved past a failed self-test, or a login window

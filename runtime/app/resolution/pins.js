@@ -2,7 +2,7 @@
 // Marks a chosen element so a later action finds that one element (owns the mark counter).
 
 const pageScripts = require("../page_scripts");
-const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("../page/page_eval");
 
 // Playwright's nth(i) is read again at action time, so a page that adds elements in between moves it onto another one.
 // A chosen element is therefore marked inside the evaluate that chooses it and found by that mark (MD-24).

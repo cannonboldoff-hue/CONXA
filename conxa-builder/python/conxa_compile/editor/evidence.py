@@ -86,7 +86,7 @@ def _read_failure_evidence(evidence_dir: Path) -> dict[str, Any]:
 
 
 def _read_observed_overlays(evidence_dir: Path) -> list[dict[str, Any]]:
-    """BUILD-26 stage f: runtime/app/overlay_capture.js's overlays.jsonl — written by
+    """BUILD-26 stage f: runtime/app/recovery/overlay_capture.js's overlays.jsonl — written by
     cascade.js's dismiss-overlay remedy on ANY run that hit an intercepted target, including one
     that recovered and passed. `overlay_id` is what a copilot proposal references; never invented
     here, only read back. Missing/unreadable degrades to []."""

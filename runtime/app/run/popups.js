@@ -1,16 +1,16 @@
 "use strict";
 // Popups in a step's way: reading, asking, handing over and applying a saved answer.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const popupMemory = require("../popup_memory");
-const learnedSteps = require("../learned_steps");
-const { fingerprintName } = require("../accessible_name");
-const { normLabel } = require("../choice");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const popupMemory = require("../popups/popup_memory");
+const learnedSteps = require("../popups/learned_steps");
+const { fingerprintName } = require("../page/accessible_name");
+const { normLabel } = require("../popups/choice");
 const { asArray, asObject } = require("../step_utils");
-const { pollPositive } = require("../assertions");
+const { pollPositive } = require("../proof/assertions");
 const { executeStep } = require("../handlers");
-const { popupInTheWay } = require("../dismiss_patterns");
+const { popupInTheWay } = require("../popups/dismiss_patterns");
 const { stepFailure } = require("./failures");
 const { stepKeyOf } = require("./step_info");
 const { observeDialog } = require("./page_watch");
@@ -68,7 +68,7 @@ async function closeLate(ctx, state, i, page) {
 // A popup its buttons cannot answer for the person (a form, one the site did not mark, one that pays or deletes): the
 // person deals with it on the page and clicks Done, once per step. True when they did and the step may be tried again.
 async function popupHandedOver(ctx, state, step, page, i, popup, frame) {
-  const doneKey = `__handover_done_${i}`; // set when the run was parked for this and came back (server.js)
+  const doneKey = `__handover_done_${i}`; // set when the run was parked for this and came back (server/execute/resume_handover.js)
   const before = frame.popupHandled || Object.prototype.hasOwnProperty.call(state.inputs, doneKey);
   delete state.inputs[doneKey];
   if (before || !mayHandOver(ctx, state, step)) return false;

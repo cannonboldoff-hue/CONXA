@@ -23,7 +23,7 @@ process.env.CONXA_RECOVERY_LOCATOR_TIMEOUT_MS = "800";
 const { chromium } = require("playwright");
 const { runPlan } = require("../../app/run");
 const pageScripts = require("../../app/page_scripts");
-const { verifyStep } = require("../../app/assertions");
+const { verifyStep } = require("../../app/proof/assertions");
 
 // ?save=broken: Save adds no row. ?row=old: the table already has "Alpha". The name "bad.txt" is never added.
 // ?bar=1: Save leaves a progress bar that never moves, so the completion wait lets go without calling it done and no

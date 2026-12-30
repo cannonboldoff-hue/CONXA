@@ -10,7 +10,7 @@ const path = require("path");
 
 test("expired mark holds until the session file changes", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-expired-"));
-  const cache = require("../../app/auth_cache")(dir);
+  const cache = require("../../app/sign_in/auth_cache")(dir);
   const file = path.join(dir, "ws__google_state.json");
   fs.writeFileSync(file, "{}");
   cache.writeValidationCache("ws__google", file);

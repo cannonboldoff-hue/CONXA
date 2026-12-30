@@ -10,7 +10,7 @@ import pytest
 
 from conxa_core import login_paths
 
-JS = Path(__file__).resolve().parents[2] / "runtime" / "app" / "login_paths.js"
+JS = Path(__file__).resolve().parents[2] / "runtime" / "app" / "sign_in" / "login_paths.js"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

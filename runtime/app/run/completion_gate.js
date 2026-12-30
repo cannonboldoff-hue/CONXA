@@ -1,17 +1,17 @@
 "use strict";
 // The completion gate: an action that ran is not an action that finished.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
 const {
   COMPLETION_BUDGET_MS,
   COMPLETION_SHORT_MS,
   NETWORK_GRACE_MS,
   COMPLETION_START_GRACE_MS,
 } = require("../run_config");
-const { waitForCompletion, completionMessage } = require("../completion");
-const proof = require("../proof");
-const { capturePreStepSignature, changeProves } = require("../assertions");
+const { waitForCompletion, completionMessage } = require("../proof/completion");
+const proof = require("../proof/proof");
+const { capturePreStepSignature, changeProves } = require("../proof/assertions");
 const { stepFailure, failOnUnexpectedAlert } = require("./failures");
 const { landedAsRecorded } = require("./sign_in");
 const { observeDialog, parkAndRecheck } = require("./page_watch");

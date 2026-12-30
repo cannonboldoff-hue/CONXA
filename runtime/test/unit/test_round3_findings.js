@@ -11,9 +11,9 @@ const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { missingStepSkipped } = require("../../app/run");
 const { readOnlyTitle } = require("../../app/handlers");
-const { requiredRungFor } = require("../../app/proof");
-const park = require("../../app/recovery_park");
-const skips = require("../../app/step_skip_memory");
+const { requiredRungFor } = require("../../app/proof/proof");
+const park = require("../../app/recovery/recovery_park");
+const skips = require("../../app/popups/step_skip_memory");
 
 let browser;
 test.before(async () => { browser = await chromium.launch({ headless: true }); });
@@ -93,7 +93,7 @@ test("a bare heading page is an answer, a heading with a table after it is not (
 });
 
 test("a run that paused after its sign-in wait says what it is waiting on (BUG-29)", () => {
-  const registry = require("../../app/run_registry");
+  const registry = require("../../app/runs/run_registry");
   registry._resetAuth();
   const guard = { step_index: 7, step_intent: "Click Create", run_id: "r_p" };
   registry.recordCallResult("r_p", "s", { content: [{ type: "text", text: "Paused before (run_id: r_p)" }], _meta: { "conxa/guard": guard } }, { continuation: true });

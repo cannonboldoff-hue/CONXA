@@ -267,16 +267,16 @@ function extractDescriptor(el) {
 }
 
 // Selector shared by domInventory() (top-level document) and inventoryEntryForElement() (a
-// single element already matched inside a frame — see run.js's frame-scoped inventory helper).
+// single element already matched inside a frame — see resolution/inventory.js's frame-scoped inventory helper).
 // Duplicated as a literal string in both call sites below rather than a shared const: these
 // functions are serialized via Function.prototype.toString() and re-parsed standalone in the
 // browser page realm (see file header) — they cannot close over module-scope values.
 const INVENTORY_SELECTOR =
   'button, a[href], input, select, textarea, [role="button"], [role="link"], [role="menuitem"], [role="option"]';
 
-// Interactive-element inventory — shared by run.js's early-failure snapshot and server.js's
+// Interactive-element inventory — shared by resolution/inventory.js's early-failure snapshot and failure_response.js's
 // post-cascade "current inventory" for Tier 3+ recovery context. Top-level document only; for a
-// step whose target lives inside an iframe, run.js additionally gathers a frame-scoped inventory
+// step whose target lives inside an iframe, resolution/inventory.js additionally gathers a frame-scoped inventory
 // via inventoryEntryForElement() below (document.querySelectorAll cannot see into iframes).
 function domInventory() {
   const seen = new Set();
@@ -298,7 +298,7 @@ function domInventory() {
 }
 
 // Per-element counterpart of domInventory(), for elements already matched inside a specific
-// frame (run.js resolves the frame via rootCandidates()/frameLocator, then calls this via
+// frame (resolution/inventory.js resolves the frame via rootCandidates()/frameLocator, then calls this via
 // locator.evaluate() on each matched element — the same per-item pattern resolve_adapter.js
 // already uses for candidate gathering). Field logic must stay identical to domInventory()'s
 // per-element body above; returns null (skip) for elements with no identifying signal, same as
@@ -317,7 +317,7 @@ function inventoryEntryForElement(el) {
 function pinElement(el, pin) { el.setAttribute(pin, ""); }
 
 // How deep an element sits below the document (html = 1) and its tag: where a recorded absolute XPath passes through
-// it (resolution.js::rowRelativeSignals).
+// it (resolution/resolve_step.js::rowRelativeSignals).
 function elementDepth(el) {
   var n = 0;
   for (var e = el; e; e = e.parentElement) n++;

@@ -13,7 +13,7 @@ async function runContainer(s) {
   // EXEC-38 — "for each row, do steps A-C". Runs its body through THIS SAME function (recovery,
   // GATE/VERIFY, tab resolution, dry-run's destructive-skip — all of it, for free), which is
   // exactly why executeOneStep was extracted out of a flat loop in the first place. See
-  // runForEachStep below.
+  // runForEachStep in nested_steps.js.
   // "for_each_rows" is the same loop with a table of values per row. It is its own step type so an engine that does
   // not know it refuses the step ("Unrecognized step type") instead of looping over text and saying Done.
   if (step.type === "for_each" || step.type === "for_each_rows") {
@@ -24,7 +24,7 @@ async function runContainer(s) {
 
   // Run another installed workflow's steps here ("call another workflow"). Like for_each it re-enters
   // THIS function for every step, so tabs, recovery, GATE/VERIFY and dry-run all apply unchanged. See
-  // call_workflow.js for everything checked before the run started, and runCallWorkflowStep below.
+  // call_workflow.js for everything checked before the run started, and runCallWorkflowStep in nested_steps.js.
   if (step.type === "call_workflow") {
     await runCallWorkflowStep(ctx, state, step, page, i);
     stepDone(state, step, page);
@@ -34,7 +34,7 @@ async function runContainer(s) {
   // Outcome fork — "after the previous action the app is in one of several known states". Like
   // for_each it runs its chosen option through THIS SAME function, so the option's steps get tab
   // resolution, GATE/VERIFY, recovery and dry-run's destructive-skip, unlike a best-effort
-  // runBranchBody. See fork.js and runForkStep below.
+  // runBranchBody. See fork.js and runForkStep in fork_step.js.
   // A variant branch ("record another way from here"): a wait_for_one_of marked `flow` whose options
   // are whole ways the rest of the workflow can go. Unlike a cookie-banner branch, the chosen body is
   // real workflow, so it runs through THIS function too (recovery, GATE/VERIFY, tabs) and a failure

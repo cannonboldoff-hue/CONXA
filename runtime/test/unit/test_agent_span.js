@@ -12,7 +12,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const span = require("../../app/agent_span");
+const span = require("../../app/runs/agent_span");
 const pageScripts = require("../../app/page_scripts");
 const { runPlan, collectOutputs, runIfDecision } = require("../../app/run");
 

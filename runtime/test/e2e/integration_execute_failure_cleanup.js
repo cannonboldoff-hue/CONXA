@@ -1,12 +1,12 @@
 "use strict";
 
-// Regression test for a block-scoping bug in server.js's _handleTool: _attachPageListeners,
+// Regression test for a block-scoping bug in server/handle_tool.js's _handleTool: _attachPageListeners,
 // _trackOpenedTab, and _detachContextListeners used to be declared with const INSIDE the
 // execute_skill try{} block, then called from the SIBLING catch{} block. catch{} cannot see
 // const/let declared inside try{} (it's a sibling block, not a nested one) — every failed
 // execute_skill call threw "ReferenceError: _detachContextListeners is not defined" while
 // trying to clean up, regardless of what actually failed. This drives the real MCP tool-call
-// path (server.js), not run.js's runPlan in isolation, and forces the cheapest deterministic
+// path (server/), not run.js's runPlan in isolation, and forces the cheapest deterministic
 // failure available: a pack with no `groups` block, which throws inside getAuthContext before any
 // browser/page work — no Playwright browser install needed.
 //

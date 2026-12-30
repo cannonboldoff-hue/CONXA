@@ -142,7 +142,7 @@ class _AuthMixin:
         thread may touch. See learn_auth() below for the public, cross-thread-safe entry point.
 
         Observes the SAME probe url (login_url — the existing "login entry" concept the runtime
-        already keys off, see runtime/app/browser.js::_loginEntryUrl) three ways — LIVE (a new
+        already keys off, see runtime/app/browser/sites.js::_loginEntryUrl) three ways — LIVE (a new
         tab in the just-authenticated context), OUT (a fresh, cookie-less context) and RELOAD (a
         fresh context restored from the just-saved session) — and only returns a definition that
         passes auth_learning.self_test. See auth_learning.py's module docstring for why.

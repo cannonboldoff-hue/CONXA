@@ -58,7 +58,7 @@ def _insert_tab_markers(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     A `tab_open` for a tab the *user* opened (Ctrl+T or similar — nothing on the recorded page
     ever opens it) is immediately followed by a synthetic `manual_navigate` event to the tab's
-    destination URL (see _make_tab_navigate_event). runtime/tabs.js::resolveStepPage creates a
+    destination URL (see _make_tab_navigate_event). runtime/app/page/tabs.js::resolveStepPage creates a
     blank page for opened_by="user" tabs and relies on "the recorded first action on this tab"
     being a navigate; without this, a user-opened tab replays as a permanently blank page and
     every subsequent step on it fails with "Element not found". opened_by="site" tabs (a

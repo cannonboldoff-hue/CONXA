@@ -15,7 +15,7 @@ process.env.CONXA_RECHECK_CAP_MS = "100";
 const test = require("node:test");
 const assert = require("node:assert");
 
-const pageStatus = require("../../app/page_status");
+const pageStatus = require("../../app/page/page_status");
 const { waitForPageToAnswer, verifyStep } = require("../../app/run");
 
 function fakePage(url = "https://github.com/new") {

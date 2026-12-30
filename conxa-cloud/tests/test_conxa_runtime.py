@@ -301,7 +301,7 @@ class TestSyncSkillPack:
         assert (dest / "pack.json").read_text() == '{"v":2}'
 
     def test_stages_skill_into_versioned_current_layout(self, tmp_path: Path) -> None:
-        """Regression test: runtime/skill_loader.js only reads <slug>/current/manifest.json.
+        """Regression test: runtime/app/packs/skill_loader.js only reads <slug>/current/manifest.json.
 
         A locally built, unpublished skill pack has no sync_token, so runtime/sync.js's
         cloud-driven activation (which normally creates `current`) always no-ops — sync_skill_pack

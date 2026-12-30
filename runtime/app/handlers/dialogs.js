@@ -3,15 +3,15 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn } = require("../page_eval");
+const { evalOn } = require("../page/page_eval");
 const { DIALOG_WAIT_TIMEOUT_MS } = require("../run_config");
-const { pollPositive } = require("../assertions");
+const { pollPositive } = require("../proof/assertions");
 const { HANDLERS } = require("./table");
 
 // Recorded as { type: "alert"|"confirm"|"prompt", message, value } — the recorder holds the
 // native dialog open instead of auto-accepting it, asks the Studio to show it to the human in
 // a modal, and records their real choice (accept/dismiss) and, for a prompt, their typed answer
-// as `value` (see session.py::_on_dialog + _drain_js_dialog_sync). server.js's
+// as `value` (see session.py::_on_dialog + _drain_js_dialog_sync). server/execute/listeners.js's
 // `page.on("dialog", ...)` listener is what feeds ctx.dialogQueue at replay time; without it
 // this queue never fills and these steps silently no-op below.
 async function _drainDialogQueue(ctx) {
@@ -23,7 +23,7 @@ async function _drainDialogQueue(ctx) {
   return queue.length ? queue.shift() : null;
 }
 
-// Shared by the dialog_accept/dialog_dismiss handlers below AND run.js's pre-arm (EXEC-29) —
+// Shared by the dialog_accept/dialog_dismiss handlers below AND run/step/prepare.js's pre-arm (EXEC-29) —
 // both ultimately answer a live Playwright Dialog the same way from the same recorded step
 // shape, just at different moments relative to the triggering click. Safe to call twice on the
 // same dialog (a pre-armed answer racing the marker step's own drain): Playwright throws on the

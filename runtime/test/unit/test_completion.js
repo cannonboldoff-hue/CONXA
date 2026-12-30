@@ -15,9 +15,9 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const pageScripts = require("../../app/page_scripts");
-const pageStatus = require("../../app/page_status");
-const { waitForCompletion, classifySample, completionMessage, completionWarning } = require("../../app/completion");
-const { classifyCompletionFailure, classifyFault } = require("../../app/fault_classify");
+const pageStatus = require("../../app/page/page_status");
+const { waitForCompletion, classifySample, completionMessage, completionWarning } = require("../../app/proof/completion");
+const { classifyCompletionFailure, classifyFault } = require("../../app/proof/fault_classify");
 const { runPlan } = require("../../app/run");
 
 const CLEAN = { busyCount: 0, regions: [] };
@@ -557,7 +557,7 @@ test("runPlan: a step that sent data but showed no result is never done again", 
   assert.ok(events.some(([c, d]) => c === "step_fail" && d.fc === "sent_no_result"));
   assert.ok(!events.some(([c]) => c === "repair_event" || c === "tier_ok"));
   // The run record says the step sent data (BUILD-100), so a later failure card can list it.
-  const { RECOVERY_LOG } = require("../../app/recovery_log");
+  const { RECOVERY_LOG } = require("../../app/recovery/recovery_log");
   const decision = fs.readFileSync(RECOVERY_LOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
     .find((r) => r.event === "step_decision" && r.slug === "slug-wf6-sent");
   assert.strictEqual(decision.sent_data, true);

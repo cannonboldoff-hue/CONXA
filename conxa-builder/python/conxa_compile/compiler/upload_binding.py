@@ -402,7 +402,7 @@ def for_each_loop_variable_names(payload: Any) -> set[str]:
     (EXEC-38), walking both step shapes a caller might hand in: the editor/document shape
     (``step["for_each"] = {"as": ..., "steps": [...]}``) and the flat execution/export shape
     (``{"type": "for_each", "as": ..., "steps": [...]}``). These names are populated by
-    `run.js::runForEachStep` from the loop's own row/items list, never something a user/agent
+    `run/nested_steps.js::runForEachStep` from the loop's own row/items list, never something a user/agent
     supplies — the same reason `downloaded_file*` is excluded from auto-declared inputs above —
     so both `reconcile_inputs_with_step_values` and
     `_merge_saved_inputs_with_execution_placeholders` exclude whatever this returns.

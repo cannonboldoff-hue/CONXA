@@ -13,7 +13,7 @@ process.env.CONXA_GATE = "0";
 const test = require("node:test");
 const assert = require("node:assert");
 
-const fork = require("../../app/fork");
+const fork = require("../../app/popups/fork");
 
 const DECISION = {
   title: "Upload options",

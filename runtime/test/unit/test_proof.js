@@ -2,7 +2,7 @@
 // proof.js: the fixed rules that turn check answers into a verdict and a next move. Pure, no page.
 const test = require("node:test");
 const assert = require("node:assert");
-const proof = require("../../app/proof");
+const proof = require("../../app/proof/proof");
 
 const sup = (rung, witness, answer, extra = {}) => ({ rung, witness, role: "support", answer, ...extra });
 const veto = (answer, extra = {}) => ({ rung: "completed", witness: "renderer", role: "veto", answer, ...extra });
@@ -215,7 +215,7 @@ test("assertionRung: a required 'gone' check on a box that was there before is c
 });
 
 test("a repeated step's items: partly only when something is proven and something is not", () => {
-  const { itemsVerdict, itemsText } = require("../../app/proof");
+  const { itemsVerdict, itemsText } = require("../../app/proof/proof");
   const of = (...s) => itemsVerdict(s.map((status) => ({ status })));
   assert.strictEqual(of("done", "failed"), "partly");
   assert.strictEqual(of("done", "not_confirmed", "not_started"), "partly");

@@ -283,7 +283,7 @@ def _plan_done_when(question: dict[str, Any], answer: dict[str, Any], doc: dict[
                 assertions[j]["required"] = True
         ticked = [assertions[j] for j in idxs if j < len(assertions)]  # before retiring shifts the positions
         # Where the step landed is kept, still unticked (it can never fail a run): the runtime reads it to tell a
-        # recorded "Log out" from a sign-in that expired (run.js::landedAsRecorded, BUILD-117 (10)).
+        # recorded "Log out" from a sign-in that expired (run/sign_in.js::landedAsRecorded, BUILD-117 (10)).
         retired = {j for j in offered.get(key, set()) if j < len(assertions) and not assertions[j].get("required")
                    and assertions[j].get("type") != "url_pattern"}
         assertions = [a for j, a in enumerate(assertions) if j not in retired]

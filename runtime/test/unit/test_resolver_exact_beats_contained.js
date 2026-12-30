@@ -5,7 +5,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
-const { resolve, scoreCandidate, DEFAULT_CONFIDENCE_THRESHOLD } = require("../../app/resolver");
+const { resolve, scoreCandidate, DEFAULT_CONFIDENCE_THRESHOLD } = require("../../app/page/resolver");
 
 // What the compiler recorded for the "Java" suggestion (li.ui-menu-item).
 const FP = { tag: "li", role: "li", inner_text: "Java", anchor_phrases: ["ul#ui-id-1"] };

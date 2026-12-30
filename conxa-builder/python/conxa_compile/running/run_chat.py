@@ -73,7 +73,7 @@ def when(cron: str, now: float | None = None) -> str:
     return f"on the schedule {cron}"
 
 
-# minute, hour, day of month, month, day of week: the same grammar as runtime/app/cron_lite.js.
+# minute, hour, day of month, month, day of week: the same grammar as runtime/app/schedule/cron_lite.js.
 _CRON_RANGES = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
 _CRON_PART = re.compile(r"(?:\*|([0-9]+)(?:-([0-9]+))?)(?:/([0-9]+))?")
 

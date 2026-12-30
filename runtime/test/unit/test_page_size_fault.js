@@ -17,7 +17,7 @@ const repairs = [];
 let repairFixesPage = false;
 const realLoad = Module._load;
 Module._load = function (request, ...rest) {
-  if (request === "./host_browser") {
+  if (request === "../host_browser") {
     return { ensureGeometry: async (a) => { repairs.push(a); if (repairFixesPage) pageWidth = 1280; return { ok: true }; } };
   }
   return realLoad.call(this, request, ...rest);

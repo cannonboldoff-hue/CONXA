@@ -106,7 +106,7 @@ def _sanitize_runtime_tab(raw: Any) -> dict[str, Any]:
         return {}
     tab_id = str(raw.get("id") or "").strip()
     # tab_0 keeps an explicit block too: a return-to-the-initial-tab tab_switch marker must
-    # name its destination at replay time (runtime/tabs.js), not look like a recorder mis-stamp.
+    # name its destination at replay time (runtime/app/page/tabs.js), not look like a recorder mis-stamp.
     # Absent id (pre-multi-tab packs) still sanitizes to {} = "the initial page" downstream.
     if not tab_id:
         return {}
@@ -279,14 +279,14 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
     _copy_frame(step, out)
     _copy_tab(step, out)
     # Final Selector Architecture: the runtime resolves the primary target from
-    # identity_bundle.signals (run.js:resolveStep). Carry it (and the other fields
+    # identity_bundle.signals (resolution/resolve_step.js:resolveStep). Carry it (and the other fields
     # the runtime reads) through to execution.json; without it every step falls into
     # recovery using the legacy CSS selector string, which may not match.
     for key in ("identity_bundle", "confidence", "handler_hints", "compiled_selectors"):
         val = step.get(key)
         if val:
             out[key] = val
-    # Phase 8 post-action VERIFY (runtime/app/assertions.js:stepAssertions) reads
+    # Phase 8 post-action VERIFY (runtime/app/proof/assertions.js:stepAssertions) reads
     # step.validation.assertions — this was silently never copied, so no published pack's
     # compiled post-condition assertions ever reached execution.json and VERIFY was a no-op
     # fleet-wide (it always saw "no-assertions" and passed). Only `assertions` is copied, not
@@ -296,12 +296,12 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
     assertions = validation.get("assertions") if isinstance(validation, dict) else None
     if isinstance(assertions, list) and assertions:
         out["validation"] = {"assertions": assertions}
-    # Proof of Done: the step's checklist of what "done" means (runtime/app/proof.js reads
+    # Proof of Done: the step's checklist of what "done" means (runtime/app/proof/proof.js reads
     # step.validation.effect). Absent on a step that starts no work and on an older compile.
     effect = validation.get("effect") if isinstance(validation, dict) else None
     if isinstance(effect, dict) and effect.get("checks"):
         out.setdefault("validation", {})["effect"] = effect
-    # PROD-3: runtime/app/cascade.js reads step.destructive (top-level) directly, and
+    # PROD-3: runtime/app/recovery/cascade.js reads step.destructive (top-level) directly, and
     # runtime/app/resolution.js reads step.entity_binding (top-level) directly — neither looks
     # inside identity_bundle, even though identity_bundle.destructive is the compiler's own
     # source of truth (build.py sets both from the same classify_consequence() call).
@@ -329,11 +329,11 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
         out["entity_binding"] = eb
     if step.get("name_pattern"):
         out["name_pattern"] = step["name_pattern"]
-    # run_if: runtime/app/run.js::runIfDecision reads it off the execution step.
+    # run_if: runtime/app/run/step_info.js::runIfDecision reads it off the execution step.
     run_if = step.get("run_if")
     if isinstance(run_if, dict) and run_if.get("input"):
         out["run_if"] = {k: run_if[k] for k in ("input", "op", "value") if k in run_if}
-    # on_missing only means something on a step bound to a record (see resolution.js::entityRoots).
+    # on_missing only means something on a step bound to a record (see resolution/rows.js::entityRoots).
     if step.get("on_missing") in ("skip", "ask") and "entity_binding" in out:
         out["on_missing"] = step["on_missing"]
     if step.get("may_be_missing") is True and not out.get("destructive"):
@@ -353,7 +353,7 @@ def _saved_check_like_step(step: dict[str, Any], action: str) -> dict[str, Any] 
     elif out["kind"] == "text":
         out["text"] = str(step.get("check_text") or "")
     elif out["kind"] == "snapshot":
-        # No visual-diff engine exists at runtime (runtime/app/handlers.js's check/assert
+        # No visual-diff engine exists at runtime (runtime/app/handlers/checks.js's check/assert
         # evaluator has never implemented this kind) — drop rather than ship a step that can
         # only ever fail with "unsupported check type" at replay. Caller (the None-handling
         # chain in _build_workflow_from_saved_skill) turns this into a drop-and-warn.
@@ -392,7 +392,7 @@ def _saved_branch_step(step: dict[str, Any], action: str) -> dict[str, Any] | No
 
     Reads SkillStep.branch (steps/candidates/options/timeout_ms/required) and recursively
     serializes any nested steps so a conditional survives the build into execution.json —
-    the format runtime/run.js's if_present/try_dismiss/wait_for_one_of handlers consume.
+    the format runtime/app/handlers/branches.js's if_present/try_dismiss/wait_for_one_of handlers consume.
     """
     branch = step.get("branch") if isinstance(step.get("branch"), dict) else {}
     timeout_ms: int | None
@@ -448,7 +448,7 @@ def _saved_branch_step(step: dict[str, Any], action: str) -> dict[str, Any] | No
         if branch.get("required"):
             out["required"] = True
         if branch.get("flow"):
-            out["flow"] = True  # the options are whole ways the workflow can go: run.js runs them as real steps
+            out["flow"] = True  # the options are whole ways the workflow can go: run/nested_steps.js runs them as real steps
         return _copy_saved_common(step, out)
 
     return None
@@ -457,14 +457,14 @@ def _saved_branch_step(step: dict[str, Any], action: str) -> dict[str, Any] | No
 def _saved_for_each_step(step: dict[str, Any]) -> dict[str, Any] | None:
     """EXEC-38 iteration primitive — reads SkillStep.for_each (rows/as/max_iterations/
     on_row_error/steps) and recursively serializes the body the same way
-    _saved_branch_step does, into the flat top-level shape run.js's for_each handler
+    _saved_branch_step does, into the flat top-level shape run/nested_steps.js's for_each handler
     consumes. `max_iterations` is REQUIRED — the runtime refuses an uncapped loop at
     execute time, but there's no reason to ship a pack that can't possibly run; drop the
     step here instead (same "return None => step vanishes from execution.json" contract
     every other action uses for an unfillable step).
 
     Two mutually exclusive row sources: `rows.container_selector` (a live DOM scan) or
-    `items` (a named runtime input the runtime splits on commas — see resolution.js's
+    `items` (a named runtime input the runtime splits on commas — see resolution/lists.js's
     splitListInput). Exactly one must be set; patch_gate.py enforces this at edit time,
     this is just the same rule applied to whatever the document actually holds."""
     for_each = step.get("for_each") if isinstance(step.get("for_each"), dict) else {}
@@ -511,7 +511,7 @@ _FORK_POLICY_MODES = frozenset({"auto", "by_input", "ask_human", "continue", "st
 
 def _saved_fork_step(step: dict[str, Any]) -> dict[str, Any] | None:
     """Outcome-fork step -- reads SkillStep.outcome_fork and serializes every option body the way
-    _saved_branch_step does, into the shape runtime/app/fork.js + run.js::runForkStep consume.
+    _saved_branch_step does, into the shape runtime/app/popups/fork.js + run/fork_step.js::runForkStep consume.
 
     Safety lives here as well as in the runtime: an option with no runnable steps is dropped (a
     fork must never offer a choice it cannot carry out), a policy naming a dropped option falls
@@ -987,7 +987,7 @@ def _upload_input_descriptions(source_steps: list[dict[str, Any]]) -> dict[str, 
 
     Also states that a *folder* path is accepted, because that is the only practical way to
     drive a batch upload: the runtime expands a directory into every file inside it
-    (``run.js::resolveUploadPaths``), so an agent moving 20 or 200 documents passes one
+    (``page/uploads.js::resolveUploadPaths``), so an agent moving 20 or 200 documents passes one
     location string rather than enumerating every file.
 
     Deliberately does **not** claim how many files this particular control accepts. Whether it
@@ -1031,7 +1031,7 @@ def _dialog_input_descriptions(source_steps: list[dict[str, Any]]) -> dict[str, 
     return {}
 
 
-# Mirrors runtime/app/agent_span.js ALLOWED_KINDS and editor/patch_gate.py AGENT_SPAN_KINDS.
+# Mirrors runtime/app/runs/agent_span.js ALLOWED_KINDS and editor/patch_gate.py AGENT_SPAN_KINDS.
 _AGENT_SPAN_KINDS = {
     "click", "fill", "select", "scroll", "send_keys", "navigate", "go_back", "open_tab", "switch_tab", "close_tab",
 }
@@ -1056,7 +1056,7 @@ def agent_span_counts(steps: Any) -> tuple[int, int]:
 def _produced_names(steps: Any) -> set[str]:
     """Names a run binds into its own inputs: extract / clipboard_read ``output_name``, and an
     an agent span answer's ``output_name`` plus ``<output_name>_<field>`` for each plain field of its schema
-    (run.js binds those so a later step can use ``{{x_field}}``)."""
+    (runs/agent_span.js binds those so a later step can use ``{{x_field}}``)."""
     out: set[str] = set()
 
     def walk(items: Any) -> None:
@@ -1103,7 +1103,7 @@ def _merge_saved_inputs_with_execution_placeholders(
     inputs = [i for i in _normalize_saved_skill_inputs(declared_inputs) if str(i.get("name") or "") not in produced]
     seen = {str(item.get("name") or "") for item in inputs}
     overrides = descriptions or {}
-    # A for_each loop's own {{<as>_id}}/{{<as>_index}} are populated by run.js at replay time,
+    # A for_each loop's own {{<as>_id}}/{{<as>_index}} are populated by run/nested_steps.js at replay time,
     # never something a user/agent supplies — same reason downloaded_file* is excluded below.
     loop_vars = for_each_loop_variable_names(execution_steps)
     # The primary record->compile path (compiler/build.py) already declares file_path with a
@@ -1119,7 +1119,7 @@ def _merge_saved_inputs_with_execution_placeholders(
             continue
         if _RUNTIME_ONLY_PLACEHOLDER_RE.match(name):
             # downloaded_file / downloaded_file_N — populated automatically at replay time by
-            # run.js's download_observed handler from an earlier download in the same run
+            # handlers/files.js's download_observed handler from an earlier download in the same run
             # (see _bind_downloads_to_uploads), never something a user/agent supplies.
             continue
         if name in loop_vars or name in produced:
@@ -1560,7 +1560,7 @@ def _build_saved_skill_recovery(
             entry["video_context"] = {k: _scrub_words(_without_typed(video_context.get(k), typed or []), 200)
                                       for k in ("visible_target", "screen_before", "screen_after", "purpose")}
         # BUILD-25 stage e: the compiler's second-opinion pass's label_phase
-        # finding. Read by runtime/app/failure_response.js's Tier B recovery
+        # finding. Read by runtime/app/recovery/failure_response.js's Tier B recovery
         # prompt as a workflow-position prior. Absent on any step the pass
         # never ran on or didn't label.
         phase = str(step.get("phase") or "").strip()

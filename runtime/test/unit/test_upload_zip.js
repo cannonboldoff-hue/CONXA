@@ -1,7 +1,7 @@
 "use strict";
 
-// A downloaded zip is now extracted eagerly at download time (server.js calls extractZipOnce
-// right after saveAs — see run.js's download_observed handler), not lazily when an upload step
+// A downloaded zip is now extracted eagerly at download time (server/execute/listeners.js calls extractZipOnce
+// right after saveAs — see handlers/files.js's download_observed handler), not lazily when an upload step
 // happens to resolve to a .zip path. resolveUploadPaths therefore no longer special-cases a
 // .zip target at all: replay must upload exactly what was recorded — the zip itself, or specific
 // files already extracted from it — never silently substitute one for the other.
@@ -104,7 +104,7 @@ test("an empty zip extracts to an empty folder, which resolveUploadPaths still r
 // conxa_compile/compiler/upload_binding.py compiles a step matched against a zip's extracted
 // contents to {{downloaded_file_dir}}/{{downloaded_file_N_dir}} — the download_observed
 // handler is what has to make that placeholder real at replay time, from whatever
-// server.js's download listener resolved (entry.extractedDir, set only for a .zip download).
+// server/execute/listeners.js's download listener resolved (entry.extractedDir, set only for a .zip download).
 test("download_observed binds downloaded_file_dir from a zip download's extracted folder", async () => {
   const inputs = {};
   const queue = [Promise.resolve({ filename: "archive.zip", path: "/runs/r1/archive.zip", extractedDir: "/runs/r1/archive" })];

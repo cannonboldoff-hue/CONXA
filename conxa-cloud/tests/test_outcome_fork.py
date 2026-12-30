@@ -1,6 +1,6 @@
 """Outcome forks: a recorded decision dialog ("file already exists: Replace / Keep both / Cancel")
 compiles into one ``outcome_fork`` step instead of a replayed click or a ``try_dismiss``
-(conxa_compile/compiler/outcome_fork.py), and exports to the shape runtime/app/fork.js consumes."""
+(conxa_compile/compiler/outcome_fork.py), and exports to the shape runtime/app/popups/fork.js consumes."""
 
 from __future__ import annotations
 

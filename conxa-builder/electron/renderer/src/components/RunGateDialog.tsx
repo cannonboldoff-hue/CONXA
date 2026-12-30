@@ -10,7 +10,7 @@ import { ShieldCheck } from 'lucide-react'
  * how many apps it needs, then walks any missing/expired sessions before
  * letting the run proceed. Mirrors the "belongs to the Sales group and
  * requires authentication to 5 applications" gate the runtime shows in
- * Claude Desktop — see runtime/browser.js's beginInteractiveAuth message. */
+ * Claude Desktop — see runtime/app/browser/pending_auth.js's beginInteractiveAuth message. */
 export function RunGateDialog({
   open,
   onOpenChange,

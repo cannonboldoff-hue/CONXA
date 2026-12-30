@@ -5,17 +5,17 @@ const path = require("path");
 const fs = require("fs");
 const { createHash } = require("crypto");
 const semver = require("../../host_bridge").hostRequire("semver");
-const planGate = require("../../plan_gate");
+const planGate = require("../../runs/plan_gate");
 const { inputsFailingPattern } = require("../../interpolate");
-const skillLoader = require("../../skill_loader");
+const skillLoader = require("../../packs/skill_loader");
 const sync = require("../../sync");
 const { enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, declaredOutputNames } = require("../../run");
-const callWorkflow = require("../../call_workflow");
-const { parkKey } = require("../../recovery_park");
+const callWorkflow = require("../../runs/call_workflow");
+const { parkKey } = require("../../recovery/recovery_park");
 // Per-skill round state for agent-mediated recovery (round count + the stagnation
 // cap) plus the candidate_index nomination maps published by each digest. Every
 // round is armed; there is no tier escalation. See recovery_stage.js.
-const recoveryStage = require("../../recovery_stage");
+const recoveryStage = require("../../recovery/recovery_stage");
 const { SKILL_PACKS_DIR, CACHE_DIR, RUNTIME_VERSION, IS_LOCAL_DEV_RUNTIME, APP_CAPABILITIES, _effectiveRecoveryTier } = require("../settings");
 const { log, _redact } = require("../logger");
 const { getSkillIndex, setSkillIndex, _resolveSkill, _readDeclaredInputs, _loadSkillSteps } = require("../skill_index");

@@ -1,4 +1,4 @@
-"""One page, one answer to "is this still a sign-in step?": the runtime (page_scripts.js::pauseSignProbe) and Build
+"""One page, one answer to "is this still a sign-in step?": the runtime (page_scripts/sign_in.js::pauseSignProbe) and Build
 Studio (auth_learning.PROBE_SCRIPT, which embeds that function verbatim) must agree. Cases live in
 runtime/test/fixtures/sign_in_step_cases.json; `still_signing_in` there is Studio's Done gate on the person's page."""
 

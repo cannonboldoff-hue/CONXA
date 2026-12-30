@@ -26,7 +26,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = __dirname;
-const EXCLUDE_FILES = new Set(["page_eval.js", "page_scripts.js", "check_page_eval_seam.js"]);
+const EXCLUDE_FILES = new Set(["page/page_eval.js", "page_scripts.js", "check_page_eval_seam.js"]);
 
 // Identifier prefixes known NOT to be a Playwright Page/Locator/FrameLocator — checked against
 // the text immediately before the matched `.evaluate(`/`.count(` call.

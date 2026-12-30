@@ -28,7 +28,7 @@ const RUNTIME_VERSION = hostBridge.runtimeVersion(process.env.CONXA_DEV_RUNTIME_
 // not block local testing.
 const IS_LOCAL_DEV_RUNTIME = RUNTIME_VERSION.startsWith("0.0.0-");
 const INSTALL_ID      = loadInstallId(CONXA_DATA_DIR);
-require("../low_priority").lowerPriority(process.env);
+require("../runs/low_priority").lowerPriority(process.env);
 // What this app layer can do beyond the base contract (its own version.json, written by CI). null when
 // the file is absent (an unpackaged checkout): then nothing is gated.
 const APP_CAPABILITIES = (() => {
@@ -39,7 +39,7 @@ const APP_CAPABILITIES = (() => {
 
 // ─── Recovery tier ceiling ────────────────────────────────────────────────────
 // The zero-token cascade (Tier 1 deterministic ladder + Tier 2 a11y/fallback) always
-// runs inside run.js. Tiers 3 (LLM semantic) and 4 (vision) are agent-mediated: when the
+// runs inside recovery/cascade.js. Tiers 3 (LLM semantic) and 4 (vision) are agent-mediated: when the
 // in-process cascade is exhausted the runtime hands a structured recovery request back to
 // the MCP client (Claude), which reasons over the live DOM / screenshot and resumes with a
 // corrected selector via `step_overrides`. That handoff only makes sense when an agent is
@@ -47,7 +47,7 @@ const APP_CAPABILITIES = (() => {
 //   • Default, every caller → ceiling 2: deterministic, no AI. A step that survives T1/T2 fails
 //     honestly and the page stays on this computer.
 //   • CONXA_MAX_RECOVERY_TIER=3|4 → the agent handoff, only for a caller that asks for it.
-const { clampRecoveryTier, recoveryCeiling } = require("../recovery");
+const { clampRecoveryTier, recoveryCeiling } = require("../recovery/recovery");
 const MAX_RECOVERY_TIER = recoveryCeiling(process.env);
 // Agent-mediated recovery (T3 semantic + T4 vision) is available only above the T2 ceiling.
 const AGENT_RECOVERY_ENABLED = MAX_RECOVERY_TIER >= 3;
@@ -71,7 +71,7 @@ function _effectiveRecoveryTier(manifest) {
 // ─── Execution wall-clock budget ──────────────────────────────────────────────
 // The MCP client (Claude Desktop) abandons a tools/call after its own request timeout (~240s
 // observed: it sends notifications/cancelled at exactly +4 min) and then shows the user
-// "No result received". Honouring that cancel (above) stops a zombie run, but the SDK drops the
+// "No result received". Honouring that cancel (server/execute/tracking.js) stops a zombie run, but the SDK drops the
 // response to an already-cancelled request, so the user still sees a 4-minute hang whenever a
 // single execution out-runs the client budget — e.g. a step whose target never renders (bad
 // input / empty search) burns minutes accumulating bounded recovery stages before failing.
@@ -84,7 +84,7 @@ const EXECUTION_DEADLINE_MS = Number(process.env.CONXA_EXECUTION_DEADLINE_MS) ||
 // When sign-in is missing, execute_skill does NOT wait for the human inside the MCP request (which
 // the client abandons after 60-240s, far shorter than an MFA/SSO/CAPTCHA login can take). It returns
 // at once and the run waits in the background — see _detachUntilSignedIn. Each sign-in tab has its
-// own 10-minute deadline (browser.js LOGIN_WAIT_MS) plus one reopen; this is the outer bound on the
+// own 10-minute deadline (browser/settings.js LOGIN_WAIT_MS) plus one reopen; this is the outer bound on the
 // background wait for all of them.
 const AUTH_DETACH_MAX_WAIT_MS = 25 * 60 * 1000;
 // A Studio test waits this long, in the same call, for the person to sign in (`_sign_in_here`).

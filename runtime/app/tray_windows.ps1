@@ -1,5 +1,5 @@
 # tray_windows.ps1 - Conxa Runner system tray (PROD-5).
-# Spawned BY the scheduler daemon (runtime/app/scheduler_daemon.js); one native
+# Spawned BY the scheduler daemon (runtime/app/schedule/scheduler_daemon.js); one native
 # NotifyIcon, zero npm dependencies, nothing extra shipped beyond this script.
 #
 # Protocol (file-based, same as scheduler_cli.js):

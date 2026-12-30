@@ -8,7 +8,7 @@ const path = require("path");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-reclog-"));
 process.env.CONXA_DIR = dir;
-const log = require("../../app/recovery_log");
+const log = require("../../app/recovery/recovery_log");
 
 function lines() {
   return fs.readFileSync(log.RECOVERY_LOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -41,7 +41,7 @@ test("rotation keeps three older files, then drops the oldest", () => {
 });
 
 test("RT-17b: every recovery stage writes its own duration and outcome", async () => {
-  const { recoverStep } = require("../../app/cascade");
+  const { recoverStep } = require("../../app/recovery/cascade");
   const page = { waitForTimeout: async () => {} };
   const tracker = { emit: () => {} };
   log.enterStepScope({ run_id: "r-cascade", slug: "wf-cascade", step_index: 2 });
@@ -56,7 +56,7 @@ test("RT-17b: every recovery stage writes its own duration and outcome", async (
 });
 
 test("BUILD-100: the steps that already sent data are read from the latest fresh start, failed steps left out", () => {
-  const { stepsThatChanged } = require("../../app/failure_response");
+  const { stepsThatChanged } = require("../../app/recovery/failure_response");
   const slug = "wf-changed";
   const d = (step_index, extra = {}) => log.appendRecoveryEvent({ event: "step_decision", slug, step_index, outcome: "ok", type: "click", ...extra });
   d(0); d(1, { sent_data: true, step_key: "old#1" });   // an earlier test of the same workflow

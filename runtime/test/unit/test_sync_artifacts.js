@@ -16,7 +16,7 @@ const path   = require("path");
 const crypto = require("crypto");
 
 const sync        = require("../../app/sync");
-const store       = require("../../app/artifact_store");
+const store       = require("../../app/packs/artifact_store");
 const httpClient  = require("../../app/http_client");
 const hostBridge  = require("../../app/host_bridge");
 

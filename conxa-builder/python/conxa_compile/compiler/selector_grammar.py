@@ -1,11 +1,11 @@
 """Round-trip grammar conversion between Playwright internal: grammar and public editor display.
 
 The editor's selector list uses PUBLIC Playwright grammar (e.g. `role=button[name="New"]`,
-`text="New"`) because edited selectors flow through `run.js:root.locator(str)` which accepts
+`text="New"`) because edited selectors flow through `page/locators.js:root.locator(str)` which accepts
 the public engines but NOT `internal:` (a non-public Playwright API).
 
 The IdentityBundle signals are stored in INTERNAL grammar (`internal:role=button[name="New"]`,
-`internal:text="New"`) because `runtime/resolve_adapter.js:signalToLocator` pre-parses them
+`internal:text="New"`) because `runtime/app/recovery/resolve_adapter.js:signalToLocator` pre-parses them
 into `getByRole`/`getByText` calls rather than relying on `.locator()` to accept internal: strings.
 
 These two functions are the only place in the codebase that converts between the two forms.

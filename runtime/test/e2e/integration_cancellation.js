@@ -3,7 +3,7 @@
 // Proof that execution honours cancellation *during* the Tier 1/2 recovery cascade — not only at
 // the between-step boundary. This is the runtime side of the MCP cancellation contract: when the
 // client sends notifications/cancelled (which it also does when its own request times out), the
-// SDK aborts a signal that server.js maps onto activeExecution.cancelRequested → runPlan's
+// SDK aborts a signal that server/execute/tracking.js maps onto activeExecution.cancelRequested → runPlan's
 // cancelCheck. Without a yield inside recoverStep, a step already grinding through recovery would
 // run the whole cascade before noticing, leaving the client waiting and a browser parked.
 //
@@ -96,7 +96,7 @@ async function main() {
     }
 
     // ── Case 3: wall-clock deadline → the execution watchdog supplies a time-based cancelCheck ──
-    // server.js's _execCancelled returns true once Date.now() passes the per-execution deadline.
+    // server/execute/tracking.js's _execCancelled returns true once Date.now() passes the per-execution deadline.
     // This is the fix that stops a doomed run *before* the MCP client's request timeout instead of
     // letting one step burn the whole budget. A deadline already in the past must abort the run with
     // a { cancelled } error, exactly like an explicit cancel.

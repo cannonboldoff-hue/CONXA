@@ -699,7 +699,7 @@ def _assertion_health_by_step(records: list[dict[str, Any]], limit: int | None =
     """Aggregate runtime `verify_result` events into a per-step assertion pass-rate view.
 
     `verify_result` carries `{si, ok, n, advFail, ct}` for every step that ran post-condition
-    assertions (`runtime/run.js::verifyStep`'s full audit, emitted on the primary execution
+    assertions (`runtime/app/proof/assertions.js::verifyStep`'s full audit, emitted on the primary execution
     path). This is the fleet-wide early-warning signal for assertion decay: an advisory check
     that's starting to fail more often is visible here before it ever becomes a required-
     assertion hard failure. Sorted worst-pass-rate first so decaying steps surface at the top.

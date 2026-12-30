@@ -26,5 +26,5 @@ def test_bridge_js_matches_identity_bundle() -> None:
 
 
 def test_resolver_js_matches_identity_bundle() -> None:
-    resolver = _words(ROOT / "runtime/app/resolver.js", r"OPTION_CONTENT_TAGS\s*=\s*new Set\(\[([^\]]*)\]")
+    resolver = _words(ROOT / "runtime/app/page/resolver.js", r"OPTION_CONTENT_TAGS\s*=\s*new Set\(\[([^\]]*)\]")
     assert resolver == set(_OPTION_CONTENT_TAGS)

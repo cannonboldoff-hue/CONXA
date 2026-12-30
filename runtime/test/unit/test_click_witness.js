@@ -7,7 +7,7 @@ const assert = require("node:assert");
 
 const pageScripts = require("../../app/page_scripts");
 const { clickWithWitness } = require("../../app/handlers");
-const { classifyException, CLASS } = require("../../app/recovery");
+const { classifyException, CLASS } = require("../../app/recovery/recovery");
 
 // A stand-in for the page realm: just enough window and elements for the two page scripts.
 function fakePage(dispatchTo) {

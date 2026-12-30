@@ -174,9 +174,9 @@ def reconcile_inputs_with_step_values(document: dict[str, Any]) -> tuple[dict[st
     date_defaults = _date_pick_defaults(steps)
     choice_specs = _choice_specs(steps)
     # Two families of {{placeholder}} are populated automatically at replay time and must never
-    # become a user-facing input: a for_each loop's own {{<as>_id}}/{{<as>_index}} (run.js sets
+    # become a user-facing input: a for_each loop's own {{<as>_id}}/{{<as>_index}} (run/nested_steps.js sets
     # them from the loop's row/items list) and the {{downloaded_file*}}/{{downloaded_files_dir}}
-    # family (run.js's download_observed handler binds them from an earlier download in the same
+    # family (handlers/files.js's download_observed handler binds them from an earlier download in the same
     # run — see upload_binding.py). The compile handler used to rely on a SEPARATE downstream
     # filter_runtime_only_inputs() call to strip the latter after this function ran, but two
     # editor RPCs (handlers/workflow_editor.py's patch-value and replace-literal paths) call this

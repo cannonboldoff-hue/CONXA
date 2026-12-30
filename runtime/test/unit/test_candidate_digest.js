@@ -11,7 +11,7 @@ const {
   deriveSelectorForEntry,
   buildIndexedDigest,
   DIGEST_CHAR_BUDGET,
-} = require("../../app/candidate_digest");
+} = require("../../app/recovery/candidate_digest");
 
 const TARGET = {
   tag: "button",

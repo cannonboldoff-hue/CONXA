@@ -17,9 +17,9 @@ fs.writeFileSync(process.env.CONXA_RECORDER_BRIDGE, "window.__SKILL_CAPTURE_PROF
 const test = require("node:test");
 const { chromium } = require("playwright");
 const { runPlan } = require("../../app/run");
-const learned = require("../../app/learned_steps");
-const { signatureOf } = require("../../app/popup_memory");
-const { printed } = require("../../app/dismiss_patterns");
+const learned = require("../../app/popups/learned_steps");
+const { signatureOf } = require("../../app/popups/popup_memory");
+const { printed } = require("../../app/popups/dismiss_patterns");
 
 let browser;
 test.before(async () => { browser = await chromium.launch({ headless: true }); });
@@ -73,7 +73,7 @@ const sigOf = async (html) => {
   await page.setContent(html);
   const probe = await page.evaluate(require("../../app/page_scripts").dialogProbe, true);
   await page.close();
-  return signatureOf(printed(probe)); // as run.js::observeDialog reads it
+  return signatureOf(printed(probe)); // as run/page_watch.js::observeDialog reads it
 };
 const waitBar = (page) => page.locator("#__conxa_handover_banner__").waitFor();
 

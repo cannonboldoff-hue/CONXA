@@ -2,7 +2,7 @@
 
 Detects, for a step whose target sits inside a repeating list/table row, a Playwright selector
 matching every sibling row plus the identifying text that picks out THIS run's row —
-runtime/app/resolution.js::entityRoots narrows resolution to it before any signal is scored, so
+runtime/app/resolution/rows.js::entityRoots narrows resolution to it before any signal is scored, so
 recovery can never substitute a same-looking element from a different row.
 
 Deterministic only, built from the ancestor chain and outer_html the recorder already captures
@@ -485,7 +485,7 @@ def _is_suggestion_row(row: dict[str, Any], parent: dict[str, Any], segments: li
 
 def row_holds_only_inside(ev: Step, value: str) -> bool:
     """True when the recorded row that shows the typed ``value`` shows it only inside longer words ("[Feature] <value>").
-    The runtime's whole-value match (page_scripts.js::rowsHoldingWholeValue) then finds no row at all, not even on the
+    The runtime's whole-value match (page_scripts/rows.js::rowsHoldingWholeValue) then finds no row at all, not even on the
     recorded page (MD-09)."""
     want = " ".join(value.lower().split())
     for row in (ev.get("ancestors") or [])[:_MAX_ROW_SEARCH_DEPTH]:
@@ -519,7 +519,7 @@ def _position_binding(ev: Step, dom_html: str | None) -> EntityBinding | None:
     """A captured value whose words change every run ("Rs. 400", the first result's price, BUILD-101 (7)) cannot name
     its row, and the row's other words change with the search too. What stays is its place: the Nth row of a list that
     is the only such list on the saved page, the recorded row found there exactly once. The binding is inert until the
-    person answers "Always the first result?" with yes (conversation/clarify.py, runtime/app/resolution.js::
+    person answers "Always the first result?" with yes (conversation/clarify.py, runtime/app/resolution/rows.js::
     isInertBinding). No saved page, no binding."""
     extras = ev.get("extras") if isinstance(ev.get("extras"), dict) else {}
     spec = extras.get("extract") if isinstance(extras.get("extract"), dict) else {}

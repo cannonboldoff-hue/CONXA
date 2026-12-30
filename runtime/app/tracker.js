@@ -7,7 +7,7 @@ const fs     = require("fs");
 const path   = require("path");
 const crypto = require("crypto");
 const { canonicalJSON } = require("./canonical_json");
-const { noteAccess } = require("./access_refused");
+const { noteAccess } = require("./sign_in/access_refused");
 
 const MAX_QUEUE   = 50;
 const FLUSH_EVERY = 10;   // events before auto-flush
@@ -28,7 +28,7 @@ function _spillPath() {
 // A spilled record carries its own delivery destination (`_dest: {url, token, rv}`) rather
 // than relying on whichever tracker instance later calls drainSpill to happen to own the
 // right workspace's credentials — createTracker is instantiated fresh per execute_skill
-// call (server.js:910), so the tracker draining the file is very often not the one that
+// call (server/execute/tracking.js), so the tracker draining the file is very often not the one that
 // wrote a given line.
 function _spillAppend(envelope, dest) {
   const p = _spillPath();
@@ -88,7 +88,7 @@ function _isPermanentRejection(status) {
 }
 
 // Drain every spilled batch, best-effort, using each line's own recorded destination.
-// Called once at runtime startup (server.js) before any run's own traffic.
+// Called once at runtime startup (server/startup.js) before any run's own traffic.
 async function drainSpill(log) {
   const p = _spillPath();
   let lines;
@@ -122,7 +122,7 @@ async function drainSpill(log) {
 
 /**
  * Map a runtime error to a compact failure reason code.
- * Exported so server.js can reuse it for wf_fail.
+ * Exported so server/ can reuse it for wf_fail.
  */
 function mapErrorToCode(err) {
   const msg = (err && err.message) ? err.message : String(err || "");

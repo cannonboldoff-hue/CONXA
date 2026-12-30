@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { createTabRegistry, resolveStepPage, stepNamesTab, stepInheritsPage, closeExtraTabs } = require("../../app/tabs");
+const { createTabRegistry, resolveStepPage, stepNamesTab, stepInheritsPage, closeExtraTabs } = require("../../app/page/tabs");
 
 // Minimal fake Playwright Page/BrowserContext — enough surface for tabs.js, no real browser.
 function fakePage(id, { url = "" } = {}) {
@@ -266,7 +266,7 @@ test("a site-opened tab still waits for its popup to leave about:blank", async (
 });
 
 // Regression: the actual reported bug. A skill's own step 0 navigate step lands on a fresh
-// tab_0 that is still on about:blank (server.js deliberately skips its own pre-navigation when
+// tab_0 that is still on about:blank (server/execute/open_browser.js deliberately skips its own pre-navigation when
 // step 0 is a navigate). tab_0 carries no `tab` block at all, so this used to fall into the same
 // "wait for an external navigation" branch as a site-opened popup — burning the full settle
 // timeout waiting for a navigation that the navigate step itself was about to perform one line
@@ -303,7 +303,7 @@ test("a site-opened popup's navigation wait is capped below the full settle time
 });
 
 // EXEC-14: a second tab a multi-tab run opens must not outlive the run in the headless/cached-
-// context path (watch: false) — nothing else closes it there. See server.js's _openedTabs +
+// context path (watch: false) — nothing else closes it there. See server/execute.js's _openedTabs +
 // closeExtraTabs(_openedTabs, ...) call on every exit path.
 // Regression (2026-08-23, mega-workflow A→B→A): returning to the initial page used to skip
 // settlement entirely — resolveStepPage's tab_0 shortcut returned the page raw, so the return
@@ -446,7 +446,7 @@ test("closeExtraTabs: empty tracked set is a no-op", async () => {
 // Studio's test browser keeps a transparent "hands off" page over the run's page. It is the first new page the run's
 // context sees, and a site-opened-tab step binds the first pending page, so it must never be handed out as a tab.
 test("the test browser's hands-off page is never bound as a recorded tab", async () => {
-  const { isShieldPage } = require("../../app/tabs");
+  const { isShieldPage } = require("../../app/page/tabs");
   const ctx = fakeContext();
   const registry = registryWith(ctx);
   const shield = fakePage("shield", { url: "about:blank?conxa_shield=1" });

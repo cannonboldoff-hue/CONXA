@@ -23,7 +23,7 @@ class _FilesMixin:
     def _unique_download_name(fname: str, taken: set[str]) -> str:
         # Two downloads in one recording can suggest the same filename — reserve a distinct
         # name so the second doesn't silently overwrite the first, same idea already shipped
-        # on the runtime replay side (run.js::uniqueDownloadName, EXEC-11).
+        # on the runtime replay side (page/uploads.js::uniqueDownloadName, EXEC-11).
         base, ext = os.path.splitext(fname)
         candidate, n = fname, 2
         while candidate in taken:

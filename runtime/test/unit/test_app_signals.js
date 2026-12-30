@@ -15,10 +15,10 @@ const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
 
 const pageScripts = require("../../app/page_scripts");
-const knowledge = require("../../app/app_knowledge");
-const { classifySample, waitForCompletion } = require("../../app/completion");
-const { classifyCompletionFailure } = require("../../app/fault_classify");
-const { valueFreeWords } = require("../../app/effect_probes");
+const knowledge = require("../../app/popups/app_knowledge");
+const { classifySample, waitForCompletion } = require("../../app/proof/completion");
+const { classifyCompletionFailure } = require("../../app/proof/fault_classify");
+const { valueFreeWords } = require("../../app/proof/effect_probes");
 const { runPlan } = require("../../app/run");
 
 const CLEAN = { busyCount: 0, regions: [] };

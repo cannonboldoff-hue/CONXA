@@ -1,5 +1,5 @@
 "use strict";
-// Unit tests for the pure date-picker replay math (runtime/app/date_picker.js). No browser, no
+// Unit tests for the pure date-picker replay math (runtime/app/page/date_picker.js). No browser, no
 // mocks — every function here is pure by construction (see the file's own header comment).
 
 const test = require("node:test");
@@ -16,7 +16,7 @@ const {
   machineCellSelector,
   dayNumberSelector,
   monthLabel,
-} = require("../../app/date_picker");
+} = require("../../app/page/date_picker");
 const { _dateValueMatches, HANDLERS } = require("../../app/handlers");
 
 test("parseDateValue: plain ISO date", () => {
@@ -207,7 +207,7 @@ test("date_pick: an unreadable date on a format-aware step is a badInput error, 
 
 // Relative dates: the recorded date was only ever an offset from the day it was recorded.
 test("dateFromOffset: today, later and earlier, across month and year ends", () => {
-  const { dateFromOffset } = require("../../app/date_picker");
+  const { dateFromOffset } = require("../../app/page/date_picker");
   const now = new Date(2026, 11, 28, 15, 30); // 28 Dec 2026, mid-afternoon: the time of day never matters
   assert.strictEqual(dateFromOffset(0, now), "2026-12-28");
   assert.strictEqual(dateFromOffset(7, now), "2027-01-04");
@@ -216,7 +216,7 @@ test("dateFromOffset: today, later and earlier, across month and year ends", () 
 });
 
 test("date_pick: date_offset_days ignores the recorded value and works the date out now", async () => {
-  const { dateFromOffset } = require("../../app/date_picker");
+  const { dateFromOffset } = require("../../app/page/date_picker");
   const pageScripts = require("../../app/page_scripts");
   const filled = [];
   const item = {

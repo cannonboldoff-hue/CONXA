@@ -110,12 +110,12 @@ def apply_for_each_loop_suggestion(
         # `url.replace(template_literal, ...)` would silently no-op whenever the literal
         # contains a URL-reserved character (the recorded filename is decoded, the step's own
         # url field is not), leaving the loop hardcoded to one file with no error. The returned
-        # URL is the decoded form, which page.goto() (runtime/app/handlers.js) accepts fine.
+        # URL is the decoded form, which page.goto() (runtime/app/handlers/navigation.js) accepts fine.
         templated = replace_url_literal(url, template_literal, f"{{{{{as_name}_id}}}}")
         if templated is not None:
             wrapped["url"] = templated
         # EXEC-44: url is not the only field that can carry the recorded filename. A body step's
-        # entity_binding.identifier is what runtime/app/resolution.js::entityRoots actually
+        # entity_binding.identifier is what runtime/app/resolution/rows.js::entityRoots actually
         # narrows the live page to on EVERY iteration — left as the one recorded row's literal
         # text, iteration 1 (matching the original recording) passes and every other iteration
         # fails closed (entityRoots requires exactly one hasText match). Same match rule and same

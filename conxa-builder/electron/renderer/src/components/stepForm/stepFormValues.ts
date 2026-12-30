@@ -108,7 +108,7 @@ function presetForSpanAnswer(schema: unknown): FormValues['agent_span_answer_pre
   return 'custom'
 }
 
-// Every action the agent can be given (runtime/app/agent_span.js ALLOWED_KINDS); done, give up, wait and
+// Every action the agent can be given (runtime/app/runs/agent_span.js ALLOWED_KINDS); done, give up, wait and
 // read page text are always available.
 export const SPAN_ACTION_KINDS: ReadonlyArray<{ kind: string; label: string }> = [
   { kind: 'click', label: 'Click' },

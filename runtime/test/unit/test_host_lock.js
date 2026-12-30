@@ -13,7 +13,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const hostLock = require("../../app/host_lock");
+const hostLock = require("../../app/runs/host_lock");
 
 function holder(runId, slug = "some-skill") {
   return { runId, slug };
@@ -107,7 +107,7 @@ test("a run with no resolvable target host acquires immediately (fail open, not 
 });
 
 test("RT-15: two calls of one public-site skill (group with no sign-in apps) run one after the other", async () => {
-  const { resolveTargetHosts } = require("../../app/target_hosts");
+  const { resolveTargetHosts } = require("../../app/runs/target_hosts");
   const entry = { workspace_id: "acme", slug: "wiki_search", manifest: { group_id: "g1", target_url: "https://en.wikipedia.org/" } };
   const hosts = () => resolveTargetHosts([{ entry }], { resolveGroup: () => ({ id: "g1", apps: [] }) });
   const a = await hostLock.acquireHosts(hosts(), holder("r1", "wiki_search"), {});

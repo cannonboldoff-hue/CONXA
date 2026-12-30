@@ -1,7 +1,7 @@
 "use strict";
 // Failures no retry or recovery can fix: bad input, another name on the button, record not found, sign-in.
 
-const pageStatus = require("../../page_status");
+const pageStatus = require("../../page/page_status");
 const { stepFailure, unconfirmedStop } = require("../failures");
 const { isAuthFailure, signInPopup } = require("../sign_in");
 const { askWhichOption, askWhichElement, elementChangedMessage, waitForPerson } = require("../ask_person");
@@ -26,7 +26,7 @@ async function refuseStep(s) {
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
   }
 
-  // The page shows an element with a different name than the recorded one (resolution.js::nameDoubt). Before the cascade:
+  // The page shows an element with a different name than the recorded one (resolution/names.js::nameDoubt). Before the cascade:
   // every stage there would refuse the same element again, and the person can be asked (or the run stopped) now.
   if (primaryErr && primaryErr.elementDoubt) {
     if (!primaryErr.mayHaveActed) askWhichElement(ctx, state, step, page, i, primaryErr.doubt, await maySkipChanged(ctx, state, step, page, nextStep));
@@ -73,10 +73,10 @@ async function refuseStep(s) {
   }
 
   // A login redirect is an auth condition, not a selector/DOM problem the T1/T2 cascade can
-  // fix — running it anyway just burns ~10s against a login page before server.js's own
+  // fix — running it anyway just burns ~10s against a login page before server/execute/run_skills.js's own
   // isAuthFailure check (which triggers the re-auth window) gets a turn. Skip straight to
   // stepFailure so that check runs immediately.
-  // A popup asking for the same thing is one too: the run goes to the site's own login page (server.js), never the popup.
+  // A popup asking for the same thing is one too: the run goes to the site's own login page (server/execute/sign_in_lost.js), never the popup.
   const signIn = await signInPopup(ctx, state, steps, step, page);
   if (signIn || await isAuthFailure(page, steps, step)) {
     if (signIn) Object.assign(primaryErr, { signInPopup: true, decisionDialog: { title: signIn.title, buttons: signIn.buttons } });

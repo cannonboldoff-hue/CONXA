@@ -3,7 +3,7 @@
 
 const path = require("path");
 const fs = require("fs");
-const runRegistry = require("../run_registry");
+const runRegistry = require("../runs/run_registry");
 const { CONXA_DIR, RUNTIME_VERSION, INSTALL_ID, MAX_RECOVERY_TIER, AGENT_RECOVERY_ENABLED } = require("./settings");
 const { getSkillIndex } = require("./skill_index");
 const { getUpdateGate } = require("./startup");
@@ -23,7 +23,7 @@ async function cancelExecution(args) {
     if (requestedId) {
       let ok = runRegistry.requestCancel(requestedId);
       // A run paused for a person's yes is no longer active but still holds the run slot: let it go now.
-      const parkedKey = ok ? null : require("../recovery_park").keyForRun(requestedId);
+      const parkedKey = ok ? null : require("../recovery/recovery_park").keyForRun(requestedId);
       if (parkedKey) { await _discardPark(parkedKey, "cancelled"); ok = true; }
       return text(JSON.stringify(ok
         ? { cancelled: true, run_id: requestedId }

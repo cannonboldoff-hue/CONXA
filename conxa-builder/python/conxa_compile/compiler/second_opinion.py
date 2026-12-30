@@ -74,7 +74,7 @@ def rename_binding_in_step(step: SkillStep, old: str, new: str) -> None:
 
 def popup_fingerprint(said: Any) -> str:
     """The popup a recorded close was made in, title and text without the numbers in them, as a fingerprint: the words are
-    never shipped. Mirrors runtime/app/dismiss_patterns.js::popupFingerprint. "" when the recording did not see one."""
+    never shipped. Mirrors runtime/app/popups/dismiss_patterns.js::popupFingerprint. "" when the recording did not see one."""
     if not isinstance(said, dict) or not (said.get("title") or said.get("message")):
         return ""
     words = re.sub(r"[0-9\s]+", "", f"{said.get('title') or ''}|{said.get('message') or ''}")

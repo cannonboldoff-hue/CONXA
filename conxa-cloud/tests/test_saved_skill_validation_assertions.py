@@ -2,7 +2,7 @@
 reach execution.json, not just the compiler's in-memory step model.
 
 _copy_saved_common used to copy identity_bundle/confidence/handler_hints/compiled_selectors but
-never `validation` — so runtime/app/assertions.js's stepAssertions() (which reads
+never `validation` — so runtime/app/proof/assertions.js's stepAssertions() (which reads
 step.validation.assertions) always saw an empty list, and Phase 8 post-action VERIFY was a
 silent no-op on every published pack: it always returned "no-assertions" and passed, regardless
 of what the compiler actually computed. This pins the fix.

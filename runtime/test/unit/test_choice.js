@@ -1,11 +1,11 @@
 "use strict";
-// Unit tests for the pure multiple-choice replay math (runtime/app/choice.js). No browser, no
+// Unit tests for the pure multiple-choice replay math (runtime/app/popups/choice.js). No browser, no
 // mocks — every function here is pure by construction (see the file's own header comment).
 
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { matchOption, matchOptions, optionsSummary } = require("../../app/choice");
+const { matchOption, matchOptions, optionsSummary } = require("../../app/popups/choice");
 
 const GENDER_OPTIONS = [
   { value: "male", label: "Male", selector: "#g1" },
@@ -86,7 +86,7 @@ test("optionsSummary: joins labels for the bad-input error message", () => {
 });
 
 test("optionSelector: a selector shared by the group falls back to group name + value", () => {
-  const { optionSelector } = require("../../app/choice");
+  const { optionSelector } = require("../../app/popups/choice");
   const shared = ["male", "female", "other"].map((v) => ({ value: v, label: v, selector: 'input[name="gender"]' }));
   const choice = { kind: "radio", group_key: "gender", options: shared };
   assert.strictEqual(optionSelector(shared[1], choice), 'input[type="radio"][name="gender"][value="female"]');
@@ -97,7 +97,7 @@ test("optionSelector: a selector shared by the group falls back to group name + 
 });
 
 test("optionSelector: a quote in the value is escaped", () => {
-  const { optionSelector } = require("../../app/choice");
+  const { optionSelector } = require("../../app/popups/choice");
   const shared = [{ value: 'a"b', selector: "x" }, { value: "c", selector: "x" }];
   assert.strictEqual(
     optionSelector(shared[0], { kind: "radio", group_key: "g", options: shared }),
@@ -106,13 +106,13 @@ test("optionSelector: a quote in the value is escaped", () => {
 });
 
 test("optionSelector: distinct selectors are used as recorded", () => {
-  const { optionSelector } = require("../../app/choice");
+  const { optionSelector } = require("../../app/popups/choice");
   const choice = { kind: "radio", group_key: "gender", options: GENDER_OPTIONS };
   assert.strictEqual(optionSelector(GENDER_OPTIONS[1], choice), "#g2");
 });
 
 test("optionSelector: no group name to fall back on keeps the recorded selector", () => {
-  const { optionSelector } = require("../../app/choice");
+  const { optionSelector } = require("../../app/popups/choice");
   const shared = [{ value: "a", selector: ".x" }, { value: "b", selector: ".x" }];
   assert.strictEqual(optionSelector(shared[0], { kind: "radio", options: shared }), ".x");
 });

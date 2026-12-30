@@ -55,7 +55,7 @@ _SHORTCUT_TAIL_RE = re.compile(
     re.IGNORECASE,
 )
 # GitHub adds a bracketed key hint: "Create ( control ⌃ enter ⏎ )". Only a bracket made of key names or key
-# symbols counts, so "(optional)" and "(2)" stay. Mirrored in runtime/app/accessible_name.js (same list).
+# symbols counts, so "(optional)" and "(2)" stay. Mirrored in runtime/app/page/accessible_name.js (same list).
 _KEY_TOKEN = r"(?:ctrl|control|alt|option|opt|shift|cmd|command|meta|win|windows|enter|return|esc|escape|tab|backspace|f(?:[1-9]|1[0-9]|2[0-4])|[⌃⌥⇧⌘⏎↵⎋⇥⌫⌦↑↓←→⎵⇪])"
 _KEY_BODY = _KEY_TOKEN + r"(?:\s*\+\s*(?:" + _KEY_TOKEN + r"|[A-Za-z0-9])|\s+" + _KEY_TOKEN + r")*"   # a letter only after "+"
 _KEY_HINT_TAIL_RE = re.compile(r"\s+(?:\(\s*" + _KEY_BODY + r"\s*\)|\[\s*" + _KEY_BODY + r"\s*\])\s*$", re.IGNORECASE)
@@ -287,10 +287,10 @@ def generate_deterministic_signals(
 # text" walk — which named a bare avatar <img> after the paragraph above it and produced
 # `internal:role=img[name="Hover over the image for additional information"]`, a name
 # Playwright never computes, so the whole 0.95 signal matched nothing at replay.
-# runtime/app/resolver.js's scoreCandidate already refuses to score on label_text for the
+# runtime/app/page/resolver.js's scoreCandidate already refuses to score on label_text for the
 # same reason; emitting selectors from it here was the other half of that mismatch.
 # Tag OR role — a control named by its label is a form control under either name, and
-# runtime/app/cascade.js's a11yRecoveryName applies the identical gate so compile-time
+# runtime/app/recovery/cascade.js's a11yRecoveryName applies the identical gate so compile-time
 # naming and recovery-time naming cannot disagree.
 _LABELLED_TAGS = frozenset({
     "input", "select", "textarea",
@@ -313,7 +313,7 @@ _NAME_FROM_CONTENT_ROLES = frozenset({
 
 
 # Visible text longer than this is a paragraph, not a name. Pinned by the "text over 80 characters" row of
-# runtime/test/fixtures/fingerprint_name_cases.json; runtime/app/accessible_name.js uses the same number.
+# runtime/test/fixtures/fingerprint_name_cases.json; runtime/app/page/accessible_name.js uses the same number.
 _MAX_NAME_CHARS = 80
 
 

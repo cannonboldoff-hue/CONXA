@@ -13,8 +13,8 @@ const { chromium } = require("playwright");
 const { HANDLERS } = require("../../app/handlers");
 const { shownValue } = require("../../app/page_scripts");
 const { runPlan } = require("../../app/run");
-const pickMemory = require("../../app/pick_memory");
-const { failureKind } = require("../../app/failure_response");
+const pickMemory = require("../../app/popups/pick_memory");
+const { failureKind } = require("../../app/recovery/failure_response");
 
 const FIXTURE = fs.readFileSync(path.join(__dirname, "..", "fixtures", "react_select_picker.html"), "utf8");
 

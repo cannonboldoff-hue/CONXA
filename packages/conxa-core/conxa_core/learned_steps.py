@@ -1,6 +1,6 @@
 """What a person did by hand when a run met something that was not recorded (owner, 2026-12-26): what one kept entry may
 hold. Used by the app, which builds the entry from a recording, and by the cloud, which adds it to the version the admin
-approves. Mirrors runtime/app/learned_steps.js.
+approves. Mirrors runtime/app/popups/learned_steps.js.
 """
 
 from __future__ import annotations

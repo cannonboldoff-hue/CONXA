@@ -3,12 +3,12 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn, countOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, countOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS, SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject, asArray } = require("../step_utils");
-const { pollPositive } = require("../assertions");
+const { pollPositive } = require("../proof/assertions");
 const { pinOnly } = require("../resolution");
-const { ACT_AT_SCORE, isCutLabel, normLabel, matchOption, droppedSymbols, tiedLabels, nearPickNote, optionsSummary } = require("../choice");
+const { ACT_AT_SCORE, isCutLabel, normLabel, matchOption, droppedSymbols, tiedLabels, nearPickNote, optionsSummary } = require("../popups/choice");
 const { clickWithWitness } = require("./click");
 
 // Multiple-choice control kind (radio/select/aria_radio/aria_listbox/checkbox-group) — see
@@ -102,11 +102,11 @@ function _resolveChoiceOption(step, inputs, choice, recorded = "") {
     ? `You asked for "${String(asked).trim()}". I picked "${remembered}", as you chose.`
     : nearPickNote(userValue, option);
   if (!option) {
-    // badInput (see run.js's primaryErr.badInput check, and locators.js's identical existing
+    // badInput (see run/step/refusals.js's primaryErr.badInput check, and locators.js's identical existing
     // upload-handler pattern): no amount of re-resolving the element fixes a value that doesn't
     // match any recorded option -- fail straight through instead of burning Tier 3+ LLM recovery
     // on a mistake this message already explains.
-    // Not acted on, but named: a near match below ACT_AT_SCORE, or a tie. Whether to ask is run.js's decision.
+    // Not acted on, but named: a near match below ACT_AT_SCORE, or a tie. Whether to ask is run/step/recover.js's decision.
     const near = matchOption(userValue, choice.options);
     const nearLabel = near && String(near.label || "").trim();
     const labels = nearLabel ? [nearLabel] : tiedLabels(userValue, choice.options);
@@ -154,7 +154,7 @@ function _optionMissing(label, shown, more) {
 
 // The recorded words are not in the list the page shows now (MD-48: a renamed choice). The same rules as for the recorded
 // options decide on the live ones: a saved answer or a sure match is taken; else the error names the near ones, and
-// run.js decides whether to ask. A step that cannot be undone takes nothing but the recorded words.
+// run/step/recover.js decides whether to ask. A step that cannot be undone takes nothing but the recorded words.
 // Only the person takes a choice that is another recorded one, or one whose symbols differ ("Rh +", "Rh -"): the recorded
 // choice going away does not make its neighbour a new name for it. (Another word order is matchOption's rule.)
 function _liveLabel(step, inputs, choice, option, texts) {

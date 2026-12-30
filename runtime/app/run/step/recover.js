@@ -2,9 +2,9 @@
 // The recovery cascade, what a step it could not heal may still do, and the success that follows.
 
 const { mapErrorToCode } = require("../../tracker");
-const { classifyException, remedyFor, buildRepairEvent } = require("../../recovery");
-const { needsStateChangedBaseline } = require("../../assertions");
-const { recoverStep, createActionGuard } = require("../../cascade");
+const { classifyException, remedyFor, buildRepairEvent } = require("../../recovery/recovery");
+const { needsStateChangedBaseline } = require("../../proof/assertions");
+const { recoverStep, createActionGuard } = require("../../recovery/cascade");
 const { stepFailure } = require("../failures");
 const { confirmCompleted } = require("../completion_gate");
 const { emitVerifyResult, proveStep } = require("../prove");

@@ -2,7 +2,7 @@
 // EZ-12: searching again for the words the recording started on leaves the address unchanged.
 const test = require("node:test");
 const assert = require("node:assert");
-const { evaluateAssertion } = require("../../app/assertions");
+const { evaluateAssertion } = require("../../app/proof/assertions");
 
 const URL_Q = "https://shop.example/search?q=blue+lamp&type=items";
 const check = { type: "url_changed", target: URL_Q, required: true, timeout_ms: 10 };
@@ -29,7 +29,7 @@ test("other words, or a step that cannot be undone: unchanged address still fail
 });
 
 test("that pass is never read as the action having landed", async () => {
-  const { guardDecision, createActionGuard } = require("../../app/cascade");
+  const { guardDecision, createActionGuard } = require("../../app/recovery/cascade");
   const step = { ...ENTER, validation: { assertions: [check] } };
   const page = { url: () => URL_Q, evaluate: async () => null, frames: () => [], mainFrame: () => null };
   const guard = createActionGuard(step, { acted: true });

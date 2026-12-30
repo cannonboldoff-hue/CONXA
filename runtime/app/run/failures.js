@@ -3,9 +3,9 @@
 // and the stops for an unexpected alert or an unconfirmed risky step.
 
 const { plainCause } = require("../errors");
-const { appendRecoveryEvent } = require("../recovery_log");
-const { alertFault, faultMessage } = require("../fault_classify");
-const proof = require("../proof");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const { alertFault, faultMessage } = require("../proof/fault_classify");
+const proof = require("../proof/proof");
 
 // Shared by Build Studio and Conxa Execute, so it names neither app and does not say "test".
 const PAGE_SIZE_MESSAGE = "The browser is not showing the page at its normal size, so a click could land in the wrong place and this step could not be trusted. If the window is minimized, bring it back, then run it again.";
@@ -27,7 +27,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
   err.preShot = preShot;
   // EXEC-36/BUILD-28(a) — plain-language drift/environment-mismatch warnings accumulated over
   // the run so far, so a run that fails BECAUSE of one says so instead of reporting an ordinary
-  // selector/timing failure. See server.js/failure_response.js for where these surface.
+  // selector/timing failure. See server/execute/failed.js/failure_response.js for where these surface.
   if (Array.isArray(warnings) && warnings.length) err.warnings = warnings.slice();
   // `cause` (primaryErr) carries fields the caller needs but that this wrapper Error previously
   // dropped — earlyDomSnapshot silently never reached _buildFailureResponse, so its "prefer the
@@ -66,7 +66,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
     // tell the agent tier this looks like an unrecognized overlay, not a plain missing element.
     if (cause.unknownOverlay) err.unknownOverlay = true;
     // Deliberate stops, not exhausted recovery: without these flags the wrapper looked like an
-    // ordinary selector failure, so server.js parked it and handed it to an armed Tier B round.
+    // ordinary selector failure, so server/execute/failed.js parked it and handed it to an armed Tier B round.
     if (cause.forkDecisionNeeded) err.forkDecisionNeeded = true;
     if (cause.badInput) err.badInput = true;
     if (Array.isArray(cause.tiedLabels)) err.tiedLabels = cause.tiedLabels;

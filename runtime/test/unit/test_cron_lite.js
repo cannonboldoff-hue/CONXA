@@ -7,7 +7,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
-const { parseCron, nextAfter } = require("../../app/cron_lite");
+const { parseCron, nextAfter } = require("../../app/schedule/cron_lite");
 
 // ─── parsing ──────────────────────────────────────────────────────────────────
 

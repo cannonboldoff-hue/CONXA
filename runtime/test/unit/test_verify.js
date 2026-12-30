@@ -5,7 +5,7 @@ const { describe } = test;
 const assert = require("node:assert");
 
 const { verifyStep, capturePreStepSignature } = require("../../app/run");
-const { pollPositive, pollNegative } = require("../../app/assertions");
+const { pollPositive, pollNegative } = require("../../app/proof/assertions");
 
 // Minimal mock page + locator for VERIFY unit testing (no browser).
 function mockPage(url, counts = {}, values = {}) {
@@ -124,7 +124,7 @@ test("url_changed falls back to the recorded target when no baseline was capture
 });
 
 test("url_changed steps capture a pre-action baseline", () => {
-  const { needsStateChangedBaseline } = require("../../app/assertions");
+  const { needsStateChangedBaseline } = require("../../app/proof/assertions");
   assert.strictEqual(needsStateChangedBaseline({ type: "click", validation: { assertions: [{ type: "url_changed", target: "" }] } }), true);
 });
 

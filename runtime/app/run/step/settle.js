@@ -7,9 +7,9 @@ const {
   RECHECK_CAP_MS,
   SETTLE_POLL_MS,
 } = require("../../run_config");
-const { waitForSettle } = require("../../settle");
+const { waitForSettle } = require("../../page/settle");
 const { captureEarlyDomSnapshot } = require("../../resolution");
-const { provesLanded, verifyStep } = require("../../assertions");
+const { provesLanded, verifyStep } = require("../../proof/assertions");
 const { executeStep } = require("../../handlers");
 const { confirmCompleted } = require("../completion_gate");
 const { emitVerifyResult, proveStep } = require("../prove");

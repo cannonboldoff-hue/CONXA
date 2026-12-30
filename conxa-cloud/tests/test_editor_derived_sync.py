@@ -98,8 +98,8 @@ def test_reconcile_noop_when_all_declared() -> None:
 # --- for_each loop variables and the downloaded_file* family never leak into declared inputs --
 # (EXEC-38 items source generalization). Two runtime-populated placeholder families must never
 # surface as a "please supply a value" input: a for_each loop's own {{<as>_id}}/{{<as>_index}}
-# (run.js sets them from the loop's row/items list) and {{downloaded_file*}}/
-# {{downloaded_files_dir}} (run.js's download_observed handler binds them from an earlier
+# (run/nested_steps.js sets them from the loop's row/items list) and {{downloaded_file*}}/
+# {{downloaded_files_dir}} (handlers/files.js's download_observed handler binds them from an earlier
 # download in the same run). Two editor RPCs (handlers/workflow_editor.py's patch-value and
 # replace-literal paths) call reconcile_inputs_with_step_values directly with no downstream
 # filter_runtime_only_inputs() call, so the exclusion has to live here, not only in the compile

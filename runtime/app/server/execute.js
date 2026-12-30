@@ -8,7 +8,7 @@ const { appendRecoveryEvent } = require("../run");
 // ─── Multi-run registry (RT-3) ─────────────────────────────────────────────────
 // Replaces the old single `activeExecution` slot — each concurrent execute_skill/
 // execute_sequence call gets its own tracked run, admitted up to CONXA_MAX_CONCURRENT_RUNS.
-const runRegistry = require("../run_registry");
+const runRegistry = require("../runs/run_registry");
 const { log } = require("./logger");
 const { syncState, getStartupSync } = require("./startup");
 const { GO_ON } = require("./execute/end");
@@ -139,7 +139,7 @@ async function execute(name, args, extra) {
       ...(r.trigger === "scheduled" ? { trig: "sched" } : {}),
     });
     // Do NOT flush/destroy the tracker here — the Tier 3/4 recovery-request and
-    // park-created events (below, and inside _buildFailureResponse) haven't been emitted
+    // park-created events (in execute/pauses.js and execute/failed.js, and inside _buildFailureResponse) haven't been emitted
     // yet. Tearing the tracker down this early silently drops that telemetry. The tracker
     // is flushed once, in `finally`, after every code path in this catch block has had a
     // chance to emit.

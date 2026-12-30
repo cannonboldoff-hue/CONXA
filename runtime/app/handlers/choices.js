@@ -3,10 +3,10 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn } = require("../page_eval");
+const { evalOn } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS } = require("../run_config");
-const { ACT_AT_SCORE, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("../choice");
-const { runLocatorStep, checkboxValue, stepWithSelector } = require("../locators");
+const { ACT_AT_SCORE, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("../popups/choice");
+const { runLocatorStep, checkboxValue, stepWithSelector } = require("../page/locators");
 const { HANDLERS } = require("./table");
 const { clickRadio } = require("./click");
 const {

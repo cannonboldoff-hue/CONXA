@@ -3,7 +3,7 @@
 
 const pageScripts = require("../page_scripts");
 const { typedText } = require("../interpolate");
-const { evalOn, countOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, countOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS, SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject } = require("../step_utils");
 const { rootCandidates, gateLocator } = require("../resolution");
@@ -19,8 +19,8 @@ const {
   monthLabel,
   dateFromOffset,
   MAX_NAV_CLICKS,
-} = require("../date_picker");
-const { markMayHaveActed, runLocatorStep } = require("../locators");
+} = require("../page/date_picker");
+const { markMayHaveActed, runLocatorStep } = require("../page/locators");
 const { HANDLERS } = require("./table");
 
 // --- date_pick adapter: the Playwright-touching half of date_picker.js's pure math -----------
@@ -47,7 +47,7 @@ function _isoFor(parsed) {
 // — a real signal the browser accepted it. For a custom widget (isCustomPicker at the call site)
 // with no compiled display_format, raw ISO text landing back in the field proves nothing: it's
 // just our own literal fill() echoed unparsed, not evidence the widget registered that date (see
-// handlers.js's date_pick handler for the jQuery-UI-shaped case this was found against — a plain
+// date_pick.js's date_pick handler for the jQuery-UI-shaped case this was found against — a plain
 // text field that happily holds any string typed into it). Callers for that case pass false so an
 // unverifiable typed attempt correctly falls through to the grid strategy instead of a false pass.
 function _dateValueMatches(actual, parsed, displayFormat, { trustIsoEquality = true } = {}) {

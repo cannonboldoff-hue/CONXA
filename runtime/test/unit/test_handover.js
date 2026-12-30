@@ -23,9 +23,9 @@ const test   = require("node:test");
 const assert = require("node:assert");
 const http   = require("http");
 
-const handover = require("../../app/handover");
+const handover = require("../../app/runs/handover");
 const { runPlan } = require("../../app/run");
-const { createTabRegistry } = require("../../app/tabs");
+const { createTabRegistry } = require("../../app/page/tabs");
 
 test.after?.(() => {
   fs.rmSync(tmpDataDir, { recursive: true, force: true });

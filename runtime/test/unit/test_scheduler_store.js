@@ -12,7 +12,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 
-const { createStore } = require("../../app/scheduler_store");
+const { createStore } = require("../../app/schedule/scheduler_store");
 
 const KEY_HEX = crypto.randomBytes(32).toString("hex");
 

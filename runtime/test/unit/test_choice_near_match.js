@@ -3,7 +3,7 @@
 // winner, codes and numbers exact, nothing near before a step that cannot be undone, and the pick said out loud.
 const test = require("node:test");
 const assert = require("node:assert");
-const { matchOption, nearPickNote } = require("../../app/choice");
+const { matchOption, nearPickNote } = require("../../app/popups/choice");
 
 const opts = (...labels) => labels.map((label) => ({ label, value: label.toLowerCase().replace(/\W+/g, "_") }));
 const pick = (value, labels, how) => (matchOption(value, opts(...labels), how) || {}).label || null;
@@ -59,14 +59,14 @@ test("a changed letter is another word, never a spelling slip", () => {
 });
 
 test("every near pick in a group of boxes is said", () => {
-  const { nearPickNotes } = require("../../app/choice");
+  const { nearPickNotes } = require("../../app/popups/choice");
   const options = opts("Annual Report", "Summary");
   assert.deepStrictEqual(nearPickNotes("annual, Summary", options), ['You asked for "annual". I picked "Annual Report" (closest match).']);
   assert.deepStrictEqual(nearPickNotes(["Summary"], options), []);
 });
 
 test("a tie of two or three clearly different options can be put to the person; anything else cannot", () => {
-  const { tiedLabels } = require("../../app/choice");
+  const { tiedLabels } = require("../../app/popups/choice");
   const tie = (value, labels, how) => tiedLabels(value, opts(...labels), how);
   assert.deepStrictEqual(tie("QR", ["QR Recent", "QR Old", "Annual"]), ["QR Old", "QR Recent"]);   // closest first (ASK-BELOW-90)
   assert.strictEqual(tie("QR", ["QR Recent", "Annual"]), null);                  // one winner: no question

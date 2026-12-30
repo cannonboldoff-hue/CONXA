@@ -6,7 +6,7 @@
 const test   = require("node:test");
 const assert = require("node:assert");
 
-const { DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("../../app/resolver");
+const { DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("../../app/page/resolver");
 const { NOOP_STEP_TYPES } = require("../../app/run");
 
 test("resolver's default unique margin is pinned at 0.15", () => {
@@ -28,7 +28,7 @@ test("frame markers are declared no-recovery no-op step types", () => {
 });
 
 test("tab/popup markers stay out of the blanket no-op list", () => {
-  // Deliberate (see run.js comment above NOOP_STEP_TYPES): tab_open/tab_switch/
+  // Deliberate (see handlers/plan_steps.js comment above NOOP_STEP_TYPES): tab_open/tab_switch/
   // popup get their own explicit handling because something DOES happen around
   // those steps — folding them into the blanket list would hide that.
   assert.ok(!NOOP_STEP_TYPES.includes("tab_open"));
@@ -37,7 +37,7 @@ test("tab/popup markers stay out of the blanket no-op list", () => {
 });
 
 test("upload_intent remains a defensive no-op entry", () => {
-  // Defensive dead code per run.js's own comment: real packs collapse
+  // Defensive dead code per handlers/plan_steps.js's own comment: real packs collapse
   // upload_intent to type "upload" at build time. If this ever fires in a real
   // pack, that collapsing rule regressed — the pin makes the removal a visible
   // decision, not silent rot.

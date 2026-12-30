@@ -6,9 +6,9 @@ const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
 
 const pageScripts = require("../../app/page_scripts");
-const evidence = require("../../app/evidence");
-const { freshLook } = require("../../app/fresh_look");
-const { evaluateChecks } = require("../../app/effect_probes");
+const evidence = require("../../app/proof/evidence");
+const { freshLook } = require("../../app/proof/fresh_look");
+const { evaluateChecks } = require("../../app/proof/effect_probes");
 
 // A page whose context can open one more tab. `counts` is what that tab reports, call after call (the last repeats).
 function setup({ counts = [3], url = "https://drive.test/folder", newPageError = null } = {}) {

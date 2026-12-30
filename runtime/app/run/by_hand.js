@@ -1,9 +1,9 @@
 "use strict";
 // Doing a step by hand and repeating what a person did on an earlier run.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const learnedSteps = require("../learned_steps");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const learnedSteps = require("../popups/learned_steps");
 const { asArray } = require("../step_utils");
 const { stepKeyOf } = require("./step_info");
 const { observeDialog } = require("./page_watch");
@@ -11,7 +11,7 @@ const { mayHandOver, waitForPerson } = require("./ask_person");
 const { confirmForkDialogClosed } = require("./popup_controls");
 
 // The person did something on the page, or it was done again from memory. The plan does not show what it was, so a run
-// that needs a new sign-in never starts over after it: it could be done twice (server.js). Holds the ids of the learned
+// that needs a new sign-in never starts over after it: it could be done twice (server/execute/sign_in_lost.js). Holds the ids of the learned
 // steps done so far; it travels with the inputs over every pause, so none that cannot be undone is done again after one.
 const byHandNow = (state, id) => { state.inputs.__by_hand = [...asArray(state.inputs.__by_hand), ...(id ? [id] : [])]; };
 

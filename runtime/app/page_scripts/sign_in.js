@@ -22,7 +22,7 @@ function passwordBoxProbe() {
   return false;
 }
 
-// What the login wait (browser.js) sees on one page: "sign_in" = a way to sign in is on screen; "app" = something to
+// What the login wait (browser/login_watch.js) sees on one page: "sign_in" = a way to sign in is on screen; "app" = something to
 // click and no such thing; "text" = words only; "empty" = not drawn yet. A page that builds itself with JavaScript
 // has no password box at first, so "no box" alone never means signed in.
 // A button's words alone ("Sign in with Google" to link an account) do not count on a page that also offers to sign out.
@@ -93,7 +93,7 @@ function storageKeyCounts() {
 }
 
 // One page's own origin + localStorage, in Playwright storageState's `origins[]` entry shape —
-// browser.js::_captureState reads a host-owned (Conxa Execute) context page by page with this.
+// browser/session_files.js::_captureState reads a host-owned (Conxa Execute) context page by page with this.
 function originStorage() {
   const localStorage = [];
   try {
@@ -107,7 +107,7 @@ function originStorage() {
 
 // AUTH-8 — "Signed in as ___". Unlike every probe above, this one is DELIBERATELY text-reading:
 // the whole point is to surface the actual account name as a positive confirmation, best-effort
-// and never blocking (see browser.js's call site — a miss is silent, never a warning). Looks for
+// and never blocking (see browser/signed_in.js's call site — a miss is silent, never a warning). Looks for
 // a short (2-60 char) label on or near a marker that plausibly identifies an account/profile
 // control, never a value with no such marker nearby (avoids grabbing arbitrary page headings).
 function accountNameProbe() {

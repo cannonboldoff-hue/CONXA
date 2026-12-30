@@ -13,7 +13,7 @@ fs.writeFileSync(process.env.CONXA_RECORDER_BRIDGE, "window.__SKILL_CAPTURE_PROF
 const test = require("node:test");
 const { chromium } = require("playwright");
 const { runPlan } = require("../../app/run");
-const learned = require("../../app/learned_steps");
+const learned = require("../../app/popups/learned_steps");
 
 let browser;
 test.before(async () => { browser = await chromium.launch({ headless: true }); });

@@ -54,7 +54,7 @@ function writeSkill(skillPacksDir, workspaceId, slug, targetUrl, navigatePath) {
 }
 
 // A Workflow-Group skill: its manifest declares group_id, so
-// server.js's resolveTargetHosts unions EVERY group app's success_url/login_url
+// runs/target_hosts.js's resolveTargetHosts unions EVERY group app's success_url/login_url
 // host into the run's lock set — not just where the skill starts.
 function writeGroupSkill(skillPacksDir, workspaceId, slug, groupId, targetUrl, navigatePath) {
   const dir = path.join(skillPacksDir, workspaceId, "_default", slug, "current");

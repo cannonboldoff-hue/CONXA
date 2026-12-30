@@ -4,8 +4,8 @@
 const fs = require("fs");
 const path = require("path");
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
-const loginSignals = require("../login_signals");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
+const loginSignals = require("../sign_in/login_signals");
 const {
   CONXA_DIR,
   LOGIN_TIMEKEEPER_BUDGET_MS,

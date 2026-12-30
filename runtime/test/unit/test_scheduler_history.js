@@ -6,7 +6,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { appendRunHistory } = require("../../app/scheduler_daemon");
+const { appendRunHistory } = require("../../app/schedule/scheduler_daemon");
 
 test("appendRunHistory keeps the newest first, one row per run id, and drops the oldest past the cap", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sched-hist-")), "scheduler", "history.json");

@@ -3,9 +3,9 @@ others. The embedded test browser stayed zoomed and clipped because Playwright's
 rewrote the size the host panel had set. Two rules keep that from coming back:
 
   1. Only the host panel (the app's browser_panel.js) sets or clears the page size.
-  2. Every runtime screenshot goes through runtime/app/page_geometry.js (raw CDP, no clip).
+  2. Every runtime screenshot goes through runtime/app/page/page_geometry.js (raw CDP, no clip).
 
-See docs/TRD.md ("Page size") and runtime/app/page_geometry.js."""
+See docs/TRD.md ("Page size") and runtime/app/page/page_geometry.js."""
 import re
 from pathlib import Path
 

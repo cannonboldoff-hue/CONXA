@@ -2,9 +2,9 @@
 // Clicking with proof the element got the click, and ticking radios.
 
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS } = require("../run_config");
-const { markMayHaveActed, clickFirst } = require("../locators");
+const { markMayHaveActed, clickFirst } = require("../page/locators");
 
 // A click, plus the page's own word on where it went. A click Playwright dispatched can still land on something else (a
 // banner in front) or on nothing, and a step that clicked nothing must not be reported as done. Only a click that

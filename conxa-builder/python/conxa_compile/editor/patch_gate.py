@@ -63,7 +63,7 @@ AGENT_SPAN_ALLOWED_KEYS = frozenset({
     "agent_span_answer_schema", "agent_span_output_name", "agent_span_on_failure",
     "agent_span_default_value", "agent_span_attach",
 })
-# Mirrors runtime/app/agent_span.js ALLOWED_KINDS (done / give_up / wait / read_text are always available).
+# Mirrors runtime/app/runs/agent_span.js ALLOWED_KINDS (done / give_up / wait / read_text are always available).
 AGENT_SPAN_KINDS = (
     "click", "fill", "select", "scroll", "send_keys", "navigate", "go_back", "open_tab", "switch_tab", "close_tab",
 )
@@ -71,7 +71,7 @@ AGENT_SPAN_KINDS = (
 AGENT_SPAN_UNTIL_TYPES = ("text_present", "text_absent", "url_changed", "url_pattern", "state_changed")
 AGENT_SPAN_MAX_ACTIONS = 100
 AGENT_SPAN_MAX_SECONDS = 1800
-# The most free agent spans one run may start; the runtime stops before the next (run.js MAX_AGENT_SPANS_PER_RUN).
+# The most free agent spans one run may start; the runtime stops before the next (run/agent_span_rules.js MAX_AGENT_SPANS_PER_RUN).
 MAX_AGENT_SPANS_PER_RUN = 5
 BRANCH_ALLOWED_KEYS = frozenset({"intent", "semantic_description", "action", "target", "frame", "branch", "validation", "recovery"}) | _RUN_IF
 FOR_EACH_ALLOWED_KEYS = frozenset({"intent", "semantic_description", "action", "frame", "for_each"}) | _RUN_IF

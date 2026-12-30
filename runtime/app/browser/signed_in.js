@@ -3,8 +3,8 @@
 
 const hostBrowser = require("../host_browser");
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
-const loginSignals = require("../login_signals");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
+const loginSignals = require("../sign_in/login_signals");
 const { VERIFY_NAV_TIMEOUT_MS, LOGIN_POLL_MS } = require("./settings");
 const { AUTH_VALIDATION_TTL_MS } = require("./session_files");
 const { _newSessionPage, _closeSessionPage, STEALTH_CONTEXT_OPTIONS } = require("./contexts");
@@ -189,7 +189,7 @@ async function _isAuthenticated(session, page, entryUrl, app = {}) {
 // ── Multi-signal login-completion detection ─────────────────────────────────────────────────
 // See login_signals.js's header for the vocabulary. This section is the Playwright-touching
 // half (signal gathering); login_signals.js is the pure decision half. Shared by both
-// _waitForSessionLogin and _waitForInteractiveAuth below so the two never grow independently
+// _waitForSessionLogin and _waitForInteractiveAuth in login_window.js so the two never grow independently
 // drifting copies of the same rule.
 
 // Judge: re-ask the login entry URL in the background, in a throwaway tab of the SAME context —

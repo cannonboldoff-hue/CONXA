@@ -376,7 +376,7 @@ def test_role_signal_falls_back_to_label_text_name() -> None:
     <label>, not aria-labelledby) previously produced only a durability-0.01 xpath since
     ax_name didn't consider label_text at all. label_text must stay the LAST fallback
     (after placeholder) since, unlike the element's own attributes, it can mis-capture a
-    sibling's text — see runtime/run.js's a11yRecoveryName, which documents the same risk.
+    sibling's text — see runtime/app/recovery/cascade.js's a11yRecoveryName, which documents the same risk.
     """
     ev = {
         "target": {"tag": "input", "role": "textbox", "label_text": "Edit phone number"},

@@ -1,6 +1,6 @@
 """compiler/build_checks.py::_build_assertions must keep a value_equals assertion's `expected`
 templated ({{binding}}) when the step's own value is templated, instead of overwriting it
-with the literal recorded DOM readback. runtime/app/assertions.js interpolates `expected`
+with the literal recorded DOM readback. runtime/app/proof/assertions.js interpolates `expected`
 against the CURRENT run's inputs — a literal recorded string never expands, so it would
 compare a freshly-typed (correct, different) value against this recording's stale answer
 and fail every run whose inputs differ from the recording (mega-workflow investigation).

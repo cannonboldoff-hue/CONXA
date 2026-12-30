@@ -99,7 +99,7 @@ def test_no_compiled_assertion_pins_the_recorded_date_for_an_anchored_field():
     """Regression: date_picker.py used to bake the RECORDED date into a required value_equals
     assertion while step.value was the {{binding}} token — so VERIFY failed for every
     caller-supplied date other than the one recorded, even after a correct pick. The runtime's
-    own format-aware readback (handlers.js) is now the enforced post-condition instead."""
+    own format-aware readback (handlers/date_pick.js) is now the enforced post-condition instead."""
     open_step = _step("focus", "opener")
     day_step = _step("click", "day")
     out = collapse_date_picker_runs([open_step, day_step], [_open_event(), _day_event()], {})

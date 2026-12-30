@@ -4,7 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { copySavedFiles } = require("../../app/scheduler_daemon");
+const { copySavedFiles } = require("../../app/schedule/scheduler_daemon");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-saved-"));
 const source = path.join(tmp, "a.txt");

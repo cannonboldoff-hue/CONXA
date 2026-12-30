@@ -12,12 +12,12 @@ const NOOP_STEP_TYPES = [
   "frame_enter", "frame_exit",
   // "upload_intent" (native-OS-file-picker provenance) never actually reaches this dispatch as
   // its own type in a real skill pack — skill_package_builder_saved_skill.py's
-  // _saved_step_to_execution_step collapses it to type "upload" (real handler below) at build
+  // _saved_step_to_execution_step collapses it to type "upload" (real handler in files.js) at build
   // time, same value/selector. Kept here only as defensive dead code in case that collapsing
   // rule ever regresses; don't read it as "upload_intent uploads are a no-op" — they aren't.
   "upload_intent", "dialog_appeared",
   "file_chooser_opened", "clipboard_copy", "clipboard_paste",
-  // dialog_accept/dialog_dismiss are NOT here — see their real handlers below. Without one,
+  // dialog_accept/dialog_dismiss are NOT here — see their real handlers in dialogs.js. Without one,
   // a live alert/confirm/prompt during replay falls back to Playwright's own default (silent
   // auto-DISMISS), the opposite of what a recorded "accept" step expects.
 ];
@@ -37,7 +37,7 @@ function enrichStepsWithRecovery(steps, recovery) {
     // builder (2026-09) and the `fallback_selectors` this used to synthesize from them had no
     // reader left once the fallback-selector walk was deleted from the cascade. `alternatives` is
     // still spread here rather than dropped, because a pack built before that change still
-    // carries it and `candidates` IS live — `try_dismiss` steps read it (handlers.js above).
+    // carries it and `candidates` IS live — `try_dismiss` steps read it (handlers/branches.js).
     const recCandidates = unique([
       selectorContext.primary,
       ...asArray(selectorContext.alternatives),

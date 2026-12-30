@@ -80,7 +80,7 @@ function makePage(url, title = "My App", passwordBoxes = 0) {
   // Regression (2026-09-02, mega-workflow): a skill that deliberately records a login page —
   // the-internet.herokuapp.com/login, whose form the workflow itself fills in — was reported as
   // "your saved sign-in expired" for an app the failing step never touched, AND lost its whole
-  // Tier 1-4 recovery cascade (run.js short-circuits to stepFailure on an auth verdict).
+  // Tier 1-4 recovery cascade (run/step/refusals.js short-circuits to stepFailure on an auth verdict).
   const RECORDED_LOGIN_STEPS = [
     { type: "navigate", url: "https://the-internet.herokuapp.com/login" },
     { type: "type", selector: "role=textbox[name=\"Username\"]" },
@@ -155,7 +155,7 @@ function makePage(url, title = "My App", passwordBoxes = 0) {
   // exposed the old hostname-equality bug.
 
   console.log("\nsession encryption fallback logging (SG-11):");
-  const authManager = require("../../app/auth_manager");
+  const authManager = require("../../app/sign_in/auth_manager");
   const fs = require("fs");
   const path = require("path");
   const os = require("os");

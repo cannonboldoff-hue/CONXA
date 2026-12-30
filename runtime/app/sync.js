@@ -3,13 +3,13 @@ const fs     = require("fs");
 const path   = require("path");
 const crypto = require("crypto");
 const httpClient = require("./http_client");
-const artifactStore = require("./artifact_store");
+const artifactStore = require("./packs/artifact_store");
 const { ARTIFACT_INDEX_FILE } = artifactStore;
-const { noteAccess } = require("./access_refused");
-const agentSignin = require("./agent_signin");
-const popupMemory = require("./popup_memory");
-const stepSkipMemory = require("./step_skip_memory");
-const learnedSteps = require("./learned_steps");
+const { noteAccess } = require("./sign_in/access_refused");
+const agentSignin = require("./sign_in/agent_signin");
+const popupMemory = require("./popups/popup_memory");
+const stepSkipMemory = require("./popups/step_skip_memory");
+const learnedSteps = require("./popups/learned_steps");
 const { loadInstallId } = require("./install_identity");
 
 // Prefer the host-bridged instance (bootstrap.js sets this) so every layer shares one
@@ -178,8 +178,8 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   }
   const changed = (delta.skills || []).filter((s) => s.action === "update");
 
-  // {skill_slug: {code, at}} — reported to the cloud via server.js's phone-home
-  // (see runtime/sync_errors.js) so the Deployment dashboard can show a real
+  // {skill_slug: {code, at}} — reported to the cloud via server/startup.js's phone-home
+  // (see runtime/app/packs/sync_errors.js) so the Deployment dashboard can show a real
   // "failed" status. Seeded from last round so an error survives an unrelated
   // sync pass; cleared the moment the skill activates successfully below.
   const syncErrors = { ...(pack.last_sync_errors || {}) };

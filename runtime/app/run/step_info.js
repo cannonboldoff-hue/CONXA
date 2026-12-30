@@ -2,16 +2,16 @@
 // Small pure reads of a step or a plan: upload names, file and tab follow-ups, run_if, outputs
 // and pick notes.
 
-const { resolveStepPage, shownAnswer, tabsNow } = require("../tabs");
+const { resolveStepPage, shownAnswer, tabsNow } = require("../page/tabs");
 const { interpolate } = require("../interpolate");
 const { PAGE_LOAD_TIMEOUT_MS } = require("../run_config");
-const proof = require("../proof");
-const effectProbes = require("../effect_probes");
-const { wantedIdentity } = require("../result_probes");
+const proof = require("../proof/proof");
+const effectProbes = require("../proof/effect_probes");
+const { wantedIdentity } = require("../proof/result_probes");
 const { asArray, asObject } = require("../step_utils");
 const { openedInTab } = require("../handlers");
-const { resolveUploadPaths } = require("../uploads");
-const agentSpan = require("../agent_span");
+const { resolveUploadPaths } = require("../page/uploads");
+const agentSpan = require("../runs/agent_span");
 
 // The one file an upload step sends, by name, or null (not an upload, several files, or no readable path). Only the
 // name is ever used, and only to look for it on a page.
@@ -128,7 +128,7 @@ function runIfDecision(step, inputs) {
 const flattenAnswer = agentSpan.flattenAnswer;
 
 // Every extract / agent_span answer output_name, nested bodies included. `withPrivate` also lists a
-// clipboard_read's name: it must survive a pause (server.js carries it across) but is never reported
+// clipboard_read's name: it must survive a pause (server/execute/end.js carries it across) but is never reported
 // to the caller, because the clipboard may hold anything the person copied.
 function declaredOutputNames(steps, withPrivate = false) {
   const names = [];

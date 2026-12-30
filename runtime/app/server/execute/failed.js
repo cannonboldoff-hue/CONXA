@@ -3,8 +3,8 @@
 
 const { plainCause } = require("../../errors");
 const { appendRecoveryEvent, stepAssertions, frameScopedInventory } = require("../../run");
-const { closeExtraTabs } = require("../../tabs");
-const proofMod = require("../../proof");
+const { closeExtraTabs } = require("../../page/tabs");
+const proofMod = require("../../proof/proof");
 const { CONXA_DATA_DIR, SKILL_PACKS_DIR, _effectiveRecoveryTier, PARK_TTL_MS } = require("../settings");
 const { log } = require("../logger");
 const { _discardPark } = require("../parks");
@@ -14,14 +14,14 @@ const { closeDown, parkPage } = require("./end");
 // ─── Build failure response ───────────────────────────────────────────────────
 // Payload assembly lives in failure_response.js (extracted verbatim so the
 // Tier 3/4 prompt text is unit-testable without loading this server). This
-// wrapper binds the late-assigned module state (appendRecoveryEvent,
-// stepAssertions, frameScopedInventory are set inside the SDK try block above)
+// wrapper binds the module state (appendRecoveryEvent,
+// stepAssertions, frameScopedInventory come from run.js)
 // at call time. `exec` is the calling run's own registry entry (RT-3) — never
 // a shared/global execution slot — so its sentVisualRefs set is scoped to
 // this run alone.
 async function _buildFailureResponse(page, errObj, resolvedEntry, runTracker, steps = null, exec = null, inputs = null) {
   const { maxRecoveryTier, agentRecoveryEnabled } = _effectiveRecoveryTier(resolvedEntry && resolvedEntry.manifest);
-  return require("../../failure_response").buildFailureResponse(
+  return require("../../recovery/failure_response").buildFailureResponse(
     page, errObj, resolvedEntry, runTracker, steps,
     {
       agentRecoveryEnabled,
@@ -105,7 +105,7 @@ async function failed(r, runErr) {
   // What kind of failure it was, as a code the app can act on (a list stops at once on a website outage).
   if (failResp) {
     failResp._meta = { ...(failResp._meta || {}),
-      "conxa/failure": { kind: require("../../failure_response").failureKind(runErr), step_index: runErr.failedAt, run_id: r.runId } };
+      "conxa/failure": { kind: require("../../recovery/failure_response").failureKind(runErr), step_index: runErr.failedAt, run_id: r.runId } };
   }
   if (failResp && Array.isArray(failResp.content)) {
     // EXEC-36/BUILD-28(a) — same warnings a passing run would have surfaced, so a run that
@@ -146,7 +146,7 @@ async function failed(r, runErr) {
     && !runErr.destructiveHalt && !runErr.entityNotFound && !runErr.partlyDone
     && !runErr.forkDecisionNeeded && !runErr.badInput && !runErr.elementDoubt && !runErr.fault && !runErr.agentSpanRefused && !runErr.handoverFailed;
   if (parkable) {
-    // The lease (if any — see _leaseKey above), the host lock (see _hostRelease above), and
+    // The lease (if any — see _leaseKey in server/execute.js), the host lock (see _hostRelease in server/execute.js), and
     // this call's own page-listener closures are handed to the park, not released/detached
     // here: the park keeps the browser leased and the target platform locked (RT-3 — a
     // headless park must survive its full TTL, not the idle-cache's 90s; and a sibling run

@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const { humanCheckBlocking, HUMAN_CHECK_MESSAGE } = require("../../app/human_check");
+const { humanCheckBlocking, HUMAN_CHECK_MESSAGE } = require("../../app/page/human_check");
 
 const frame = (url, visible) => ({ url: () => url, frameElement: async () => ({ isVisible: async () => visible }) });
 const page = (...frames) => ({ frames: () => frames });
@@ -36,7 +36,7 @@ test("the runtime and the compiler name the same robot-check frames", { skip: !f
 });
 
 test("robotCheckShowing: a provider's visible frame only (LFB-018)", async () => {
-  const { robotCheckShowing } = require("../../app/human_check");
+  const { robotCheckShowing } = require("../../app/page/human_check");
   const frame = (url, visible = true) => ({ url: () => url, frameElement: async () => ({ isVisible: async () => visible }) });
   const page = (...frames) => ({ frames: () => frames });
   const anchor = "https://www.google.com/recaptcha/api2/anchor?ar=1&k=x";

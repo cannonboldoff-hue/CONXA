@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
-const { capturePreStepSignature, evaluateAssertion } = require("../../app/assertions");
+const { capturePreStepSignature, evaluateAssertion } = require("../../app/proof/assertions");
 
 test("what a visible text box holds is on the screen; a password or file picker is not (WF-2 Segment E)", async () => {
   const browser = await chromium.launch({ headless: true });

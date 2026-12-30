@@ -808,7 +808,7 @@ class TestSavedSkillJsonBuild:
 
     def test_saved_skill_recovery_carries_the_labeled_phase(self, tmp_path):
         """BUILD-25 stage e: the compiler's second-opinion pass's label_phase
-        finding, read by runtime/app/failure_response.js's Tier B recovery
+        finding, read by runtime/app/recovery/failure_response.js's Tier B recovery
         prompt. Absent on any step the pass never labeled."""
         saved_skill = {
             "meta": {"id": "skill_123", "title": "Delete Database"},
@@ -1552,7 +1552,7 @@ def _upload_step(value, action="upload_intent"):
 
 class TestUploadStepSerialization:
     """Uploads are always parameterised: the compiled step must carry {{file_path}} so the real
-    path arrives as a runtime input, and so the required-input gate in server.js can enforce it."""
+    path arrives as a runtime input, and so the required-input gate in server/execute/load_skills.js can enforce it."""
 
     def test_upload_is_a_supported_action(self):
         assert is_supported_action("upload") is True

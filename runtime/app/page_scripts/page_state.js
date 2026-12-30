@@ -61,7 +61,7 @@ function environmentSignature() {
   };
 }
 
-// Page fingerprint used by server.js for change detection.
+// Page fingerprint used by recovery_park.js for change detection.
 function pageFingerprint() {
   return {
     interactiveCount: document.querySelectorAll(

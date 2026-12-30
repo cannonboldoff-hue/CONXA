@@ -51,7 +51,7 @@ let _minimized = false;
 let _lastRect = null; // the last real pane rect, so a run's first view is placed without waiting for a report
 const _validRect = (r) => !!r && r.width > 0 && r.height > 0;
 const _hideView = (view) => view.setVisible(false);
-// The page height a fit-to-width pane may ask for. runtime/app/page_geometry.js mirrors MIN_H
+// The page height a fit-to-width pane may ask for. runtime/app/page/page_geometry.js mirrors MIN_H
 // (a pytest keeps them equal).
 const MIN_H = 480, MAX_H = 1440;
 
@@ -295,7 +295,7 @@ async function capture(runId, tabId, { type = "jpeg", quality = 80 } = {}) {
 // blocking it blocks the run's own clicks). So a transparent view sits on top of the page and takes the native input,
 // while the runtime's CDP input still goes straight to the page beneath it. The person's own tabs are never covered,
 // and the shield is lifted when the run ends, is adopted by a recorder or is closed.
-// The marker keeps the runtime from mistaking this page for a tab the run opened (runtime/app/tabs.js::isShieldPage).
+// The marker keeps the runtime from mistaking this page for a tab the run opened (runtime/app/page/tabs.js::isShieldPage).
 const SHIELD_URL = "about:blank?conxa_shield=1";
 const SHIELD_JS = `(() => {
   document.documentElement.style.background = "transparent";

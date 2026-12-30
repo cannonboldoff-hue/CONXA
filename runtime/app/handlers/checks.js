@@ -4,8 +4,8 @@
 const { interpolate } = require("../interpolate");
 const { SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject } = require("../step_utils");
-const { pollPositive } = require("../assertions");
-const { withLocator } = require("../locators");
+const { pollPositive } = require("../proof/assertions");
+const { withLocator } = require("../page/locators");
 const { HANDLERS } = require("./table");
 
 // Shared by the check/assert handlers below — see their comment for why they're one function.
@@ -64,7 +64,7 @@ async function _evaluateCheckLikeStep(page, step, inputs) {
 }
 
 // wait_until: default and ceiling for one wait. The ceiling keeps a single wait well inside the
-// ~210 s a whole MCP call may run (server.js EXECUTION_DEADLINE_MS).
+// ~210 s a whole MCP call may run (server/settings.js EXECUTION_DEADLINE_MS).
 const WAIT_UNTIL_DEFAULT_MS = 30000;
 const WAIT_UNTIL_MAX_MS = 120000;
 
@@ -79,7 +79,7 @@ Object.assign(HANDLERS, {
 
   // Waits for something that happens on its own: an element shows or goes, text appears, the address
   // gains a fragment, the page finishes loading. Event waits only -- one MCP call is cut off at about
-  // 210 s (server.js EXECUTION_DEADLINE_MS), so a single wait never runs longer than 120 s, and a clock
+  // 210 s (server/settings.js EXECUTION_DEADLINE_MS), so a single wait never runs longer than 120 s, and a clock
   // time or an hours-long wait is not this step's job. A timeout is a plain, non-retryable failure
   // (re-finding an element cannot make a thing happen) unless the author chose `on_timeout: "continue"`.
   wait_until: async (page, step, inputs) => {

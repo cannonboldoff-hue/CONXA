@@ -3,8 +3,8 @@
 
 const path = require("path");
 const fs = require("fs");
-const accessRefused = require("../access_refused");
-const appKnowledgeFile = require("../app_knowledge");
+const accessRefused = require("../sign_in/access_refused");
+const appKnowledgeFile = require("../popups/app_knowledge");
 const { SKILL_PACKS_DIR } = require("./settings");
 const { log } = require("./logger");
 const { getSkillIndex, _refreshSkillIndex, _resolveSkill } = require("./skill_index");

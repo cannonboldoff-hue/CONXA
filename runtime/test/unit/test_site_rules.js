@@ -38,7 +38,7 @@ test("a row is found across pages up to a bound, and never guessed between two",
 
 test("failures the runtime now names get their own code", () => {
   const { mapErrorToCode } = require("../../app/tracker");
-  const { failureKind } = require("../../app/failure_response");
+  const { failureKind } = require("../../app/recovery/failure_response");
   assert.strictEqual(mapErrorToCode(Object.assign(new Error("x"), { tiedLabels: ["a", "b"] })), "pick_ambiguous");
   assert.strictEqual(mapErrorToCode(Object.assign(new Error("x"), { fileNotDownloaded: true, badInput: true })), "file_not_downloaded");
   assert.strictEqual(failureKind({ fileNotDownloaded: true, badInput: true }), "file_not_downloaded");

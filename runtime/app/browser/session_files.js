@@ -4,16 +4,16 @@
 const fs = require("fs");
 const path = require("path");
 const hostBrowser = require("../host_browser");
-const sessionBucket = require("../session_bucket");
+const sessionBucket = require("../sign_in/session_bucket");
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
-const loginSignals = require("../login_signals");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
+const loginSignals = require("../sign_in/login_signals");
 const { SESSIONS_DIR } = require("./settings");
 const { _rejectReasonForProtectedUrl } = require("./sites");
 const { _appKey } = require("./groups");
 const { mergeStorageStates } = require("./saved_state");
 
-const authCache = require("../auth_cache")(SESSIONS_DIR);
+const authCache = require("../sign_in/auth_cache")(SESSIONS_DIR);
 const { AUTH_VALIDATION_TTL_MS, readValidationCache: _readValidationCache, writeValidationCache: _writeValidationCache, readLanding: _readLanding } = authCache;
 
 function _mtimeOrZero(p) {

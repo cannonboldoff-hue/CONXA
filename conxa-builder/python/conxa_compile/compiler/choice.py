@@ -4,7 +4,7 @@ radiogroup/listbox widgets.
 Mirrors compiler/date_picker.py's structure and role in the pipeline — a recorded control that
 needs its own replay strategy gets a bridge.js observation (`choice_context` here,
 `date_context` there), a compile-time derivation module (this file), and a runtime-side pure
-module (runtime/app/choice.js) plus a handlers.js adapter branch dispatched via
+module (runtime/app/popups/choice.js) plus a handlers/choices.js adapter branch dispatched via
 handler_hints.control_kind. See CLAUDE.md's multiple-choice plan for the full design.
 
 Two entry points:
@@ -110,7 +110,7 @@ def collapse_choice_group_runs(
     set_checkbox step carrying every group member and which ones ended up checked. Absolute, not
     relative: the runtime sets each member's checked state to match this snapshot rather than
     replaying individual toggles against an unknown starting state (a stray earlier click, a
-    site default) -- see runtime/app/handlers.js's set_checkbox choice branch.
+    site default) -- see runtime/app/handlers/choices.js's set_checkbox choice branch.
 
     bridge.js::buildChoiceContext queries every group member's LIVE `.checked` property at the
     moment each event fires, so the last event in a run already carries the group's final state

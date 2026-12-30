@@ -2,8 +2,8 @@
 // Typed boxes noted after typing and re-read before a later step relies on them.
 
 const pageScripts = require("../page_scripts");
-const { evalOn } = require("../page_eval");
-const { appendRecoveryEvent } = require("../recovery_log");
+const { evalOn } = require("../page/page_eval");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
 const { interpolate } = require("../interpolate");
 const { asArray, asObject } = require("../step_utils");
 const { resolveStep } = require("../resolution");

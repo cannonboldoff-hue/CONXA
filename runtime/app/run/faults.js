@@ -2,14 +2,14 @@
 // App faults and sign-in walls seen on the page, before or after a step.
 
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
-const { SIGN_IN_PAGE_RE, pathOf } = require("../login_paths");
-const fork = require("../fork");
-const pageStatus = require("../page_status");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
+const { SIGN_IN_PAGE_RE, pathOf } = require("../sign_in/login_paths");
+const fork = require("../popups/fork");
+const pageStatus = require("../page/page_status");
 const { isSecretInput } = require("../redact");
-const { classifyFault, faultMessage, wallAfter } = require("../fault_classify");
+const { classifyFault, faultMessage, wallAfter } = require("../proof/fault_classify");
 const { asObject } = require("../step_utils");
-const { HUMAN_CHECK_MESSAGE, robotCheckShowing } = require("../human_check");
+const { HUMAN_CHECK_MESSAGE, robotCheckShowing } = require("../page/human_check");
 const { stepFailure, unexpectedAlert } = require("./failures");
 const { landedAsRecorded } = require("./sign_in");
 

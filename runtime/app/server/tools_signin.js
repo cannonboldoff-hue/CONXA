@@ -1,9 +1,9 @@
 "use strict";
 // The sign-in tools: check_sign_ins and authenticate.
 
-const authManager = require("../auth_manager");
+const authManager = require("../sign_in/auth_manager");
 const { getAuthContext, awaitAuthPending, describeAuthWait, getGroupAuthStatus, _resolveGroup: resolveGroup } = require("../browser");
-const runRegistry = require("../run_registry");
+const runRegistry = require("../runs/run_registry");
 const { log } = require("./logger");
 const { _resolveSkill } = require("./skill_index");
 const { text, err } = require("./replies");

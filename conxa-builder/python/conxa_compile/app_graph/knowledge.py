@@ -8,7 +8,7 @@ string already went through ``app_graph.scrub``. It is advisory: an old or missi
 the runtime knows nothing extra, and the file only ever changes when the skill is published again
 (the same approval-by-publishing rule as every other skill file).
 
-Runtime side: ``runtime/app/app_knowledge.js`` + ``run.js::runForkStep`` (an unrecognised popup that
+Runtime side: ``runtime/app/popups/app_knowledge.js`` + ``run/fork_step.js::runForkStep`` (an unrecognised popup that
 the map knows) -- see docs/TRD.md section 11.5.
 """
 

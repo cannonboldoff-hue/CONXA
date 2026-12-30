@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { click, PAGE, run, bar } = require("../fixtures/learned_steps_page");
-const learned = require("../../app/learned_steps");
+const learned = require("../../app/popups/learned_steps");
 
 test("a step whose button is gone is done by the person, once, and that way again later", async () => {
   const moved = PAGE('<button onclick="did(\'dispatch\')">Dispatch parcel</button>');

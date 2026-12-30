@@ -674,7 +674,7 @@ def _ask_confirm_row(out: list[dict[str, Any]], steps: list[dict[str, Any]], key
 def _ask_pick_suggestion(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any]) -> None:
     # 2c ─ a pick from a suggestion list whose item shows the words that were typed ("Amelia Brown" for "Amelia"): fixed
     #      text, or whichever suggestion shows what is typed next time? Only the person's yes changes it (the binding is
-    #      inert until then, runtime/app/resolution.js::isInertBinding), as for a fixed click label.
+    #      inert until then, runtime/app/resolution/rows.js::isInertBinding), as for a fixed click label.
     for i, s in enumerate(steps):
         eb = s.get("entity_binding")
         ident = str(eb.get("identifier") or "") if isinstance(eb, dict) else ""

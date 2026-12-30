@@ -1,8 +1,8 @@
 "use strict";
 // One tool call: records how a run ended, then hands the name to its tool.
 
-const accessRefused = require("../access_refused");
-const runRegistry = require("../run_registry");
+const accessRefused = require("../sign_in/access_refused");
+const runRegistry = require("../runs/run_registry");
 const { getSkillIndex, _resolveSkill } = require("./skill_index");
 const { setHandler } = require("./reenter");
 const { err } = require("./replies");

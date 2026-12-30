@@ -1,7 +1,7 @@
 "use strict";
 // The run's evidence notebook: tabs watched, opened, closed and what was sent.
 
-const evidence = require("../evidence");
+const evidence = require("../proof/evidence");
 
 // The pages this run owns (never the whole browser context: a borrowed host browser also holds other
 // runs' views, and another run's refusal must not fail this one).

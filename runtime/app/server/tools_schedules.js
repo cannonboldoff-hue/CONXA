@@ -1,10 +1,10 @@
 "use strict";
 // The schedule tools and the schedule store they share.
 
-const authManager = require("../auth_manager");
+const authManager = require("../sign_in/auth_manager");
 const { scheduleRefusal } = require("../run");
 const { _resolveGroup: resolveGroup } = require("../browser");
-const { resolveTargetHosts } = require("../target_hosts");
+const { resolveTargetHosts } = require("../runs/target_hosts");
 const { CONXA_DATA_DIR } = require("./settings");
 const { log } = require("./logger");
 const { _resolveSkill, _loadSkillSteps } = require("./skill_index");
@@ -17,7 +17,7 @@ const { text, err } = require("./replies");
 let _schedulerStoreInst = null;
 function _schedulerStore() {
   if (!_schedulerStoreInst) {
-    _schedulerStoreInst = require("../scheduler_store").createStore({
+    _schedulerStoreInst = require("../schedule/scheduler_store").createStore({
       dataDir: CONXA_DATA_DIR,
       getSessionKeyFn: () => authManager.getSessionKey("scheduler-v1", log),
       log,
@@ -53,7 +53,7 @@ async function createSchedule(args) {
     } catch (e) {
       return err(`Could not create schedule: ${e.message}`);
     }
-    const next = require("../cron_lite").nextAfter(rec.cron, new Date());
+    const next = require("../schedule/cron_lite").nextAfter(rec.cron, new Date());
     await _schedulerStore().update(rec.id, { next_run_at: next ? next.toISOString() : null });
     let targetHosts = [];
     try {

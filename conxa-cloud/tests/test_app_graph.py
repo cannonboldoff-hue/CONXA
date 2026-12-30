@@ -344,7 +344,7 @@ def test_list_and_get_commands(hooked):
         h.cmd_get_app_graph({"workspace_id": row["workspace_id"], "app_key": "nope.test"}, "r")
 
 
-# ─── the runtime scrubber (runtime/app/scrub.js) must agree with this one ──────────────────────
+# ─── the runtime scrubber (runtime/app/popups/scrub.js) must agree with this one ──────────────────────
 
 def test_python_scrubber_agrees_with_the_shared_cases_the_runtime_also_runs():
     from conxa_compile.compiler.navigation_effects import route_template

@@ -2,7 +2,7 @@
 // The background wait for a person to sign in, after which the same run is asked for again.
 
 const { awaitAuthPending, describeAuthWait, authAppStatus } = require("../browser");
-const runRegistry = require("../run_registry");
+const runRegistry = require("../runs/run_registry");
 const { AUTH_DETACH_MAX_WAIT_MS } = require("./settings");
 const { log } = require("./logger");
 const { _handleTool } = require("./reenter");
@@ -11,7 +11,7 @@ const { _handleTool } = require("./reenter");
 // A run that needs a human to sign in does not hold its execute_skill call open: it returns at once
 // (so no MCP client ever sees a hung request or a timeout mid-MFA), and this task waits for the
 // sign-in tabs in the background, then re-issues the SAME request. That second call finds the warm,
-// already-signed-in browser session the login parked (browser.js) — same Chromium, same context —
+// already-signed-in browser session the login parked (browser/login_window.js) — same Chromium, same context —
 // and executes exactly like any run, so nothing about execution changes; only who waits does.
 function _joinNames(names) {
   if (names.length <= 1) return names[0] || "the application";

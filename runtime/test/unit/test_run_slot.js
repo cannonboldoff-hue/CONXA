@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const runSlot = require("../../app/run_slot");
+const runSlot = require("../../app/runs/run_slot");
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "conxa-slot-"));
 

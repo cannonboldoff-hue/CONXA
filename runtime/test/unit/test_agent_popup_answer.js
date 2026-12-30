@@ -15,9 +15,9 @@ process.env.CONXA_GATE = "0";
 const test = require("node:test");
 const assert = require("node:assert");
 
-const fork = require("../../app/fork");
+const fork = require("../../app/popups/fork");
 const { runPlan, askAboutBlockingPopup } = require("../../app/run");
-const { buildForkRequest, validateForkAnswer } = require("../../app/fork_pause");
+const { buildForkRequest, validateForkAnswer } = require("../../app/popups/fork_pause");
 const { applyStepOverrides } = require("../../app/handlers");
 
 const QUESTION = {

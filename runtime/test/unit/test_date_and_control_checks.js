@@ -8,9 +8,9 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
-const { parseDate, countDates } = require("../../app/assertions");
+const { parseDate, countDates } = require("../../app/proof/assertions");
 const { verifyStep, capturePreStepSignature } = require("../../app/run");
-const proof = require("../../app/proof");
+const proof = require("../../app/proof/proof");
 
 test("every common way of writing one date reads as the same date", () => {
   const want = parseDate("21 Nov 2026");

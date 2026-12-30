@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const scrub = require("../../app/scrub");
+const scrub = require("../../app/popups/scrub");
 
 const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", "scrub_cases.json"), "utf8"));
 const FN = { text: scrub.scrubText, label: scrub.scrubLabel, tokens: (s) => scrub.scrubTokens(s), route: scrub.routeTemplate };

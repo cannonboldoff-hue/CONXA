@@ -3,10 +3,10 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { risky } = require("../fork");
-const { appendRecoveryEvent } = require("../recovery_log");
+const { risky } = require("../popups/fork");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
 const { asObject } = require("../step_utils");
-const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { newPin, held } = require("./pins");
 
 // PROD-3 entity binding — narrows already frame-scoped roots to the ONE container holding this
@@ -19,7 +19,7 @@ async function entityRoots(roots, step, inputs) {
   if (eb.container_selector && boundPlace(eb)) return isInertBinding(eb) ? roots : placeRoots(roots, eb);
   if (!eb.container_selector || !eb.identifier) return roots;
   if (isInertBinding(eb)) return roots;
-  // The row a person named when several held the value (run.js asks): that one, and only as it read then.
+  // The row a person named when several held the value (run/ask_person.js asks): that one, and only as it read then.
   const suggestion = eb.match === "contains" && eb.self_target === true;
   const named = suggestion && step._pick_answer != null ? String(step._pick_answer) : "";
   // "reads": a result's title must be the value and nothing more; a highlighted word inside another title is not it.

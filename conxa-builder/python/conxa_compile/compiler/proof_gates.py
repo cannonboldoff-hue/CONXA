@@ -9,7 +9,7 @@ step's own identity bundle.
   url_stays          the compiler saw this step land on a different address (an advisory ``url_pattern`` assertion)
                      and that address is not the one the step started on.
   row_with_identity  a save or send, after a value the run enters was typed on the same page: that value must show
-                     up on the page one more time than before (``runtime/app/result_probes.js``). A delete on one row
+                     up on the page one more time than before (``runtime/app/proof/result_probes.js``). A delete on one row
                      of a list: that row's identifying text must show one time fewer.
   value_equals       a save, after such a value was typed: a fresh copy of the page must still hold it. Rung
                      ``completed``, not ``result_exists``: a form that restores a draft shows the value without
@@ -17,7 +17,7 @@ step's own identity bundle.
   later_step         a later step only works if this one did: it consumes a file this step makes (``produces`` /
                      ``consumes``, probe ``step``), or, after a save or send, it acts on the row named by a value typed
                      for this one (``entity_binding``, probe ``row_step``). A row counts only when the run saw the name
-                     was not on the page before this step (run.js). The row probe has no ``step`` key, so an older
+                     was not on the page before this step (run/prove.js). The row probe has no ``step`` key, so an older
                      runtime ignores it instead of counting it without that look.
 """
 
@@ -127,7 +127,7 @@ def _later_row(steps: list[SkillStep], i: int) -> EffectCheck | None:
     typed = ["{{" + b + "}}" for b in _typed_in_this_entry(steps, i)]
     for j in range(i + 1, len(steps)):
         row = steps[j].entity_binding
-        # A "contains" binding nobody agreed to is inert at run time (resolution.js::isInertBinding).
+        # A "contains" binding nobody agreed to is inert at run time (resolution/rows.js::isInertBinding).
         if (row is not None and row.container_selector and row.identifier in typed
                 and (row.match != "contains" or row.confirmed)):
             return EffectCheck(rung="completed", witness="later_step",

@@ -15,7 +15,7 @@ process.env.CONXA_GATE = "0";
 const test = require("node:test");
 const assert = require("node:assert");
 
-const appKnowledge = require("../../app/app_knowledge");
+const appKnowledge = require("../../app/popups/app_knowledge");
 const { runPlan } = require("../../app/run");
 
 const PROBE = {

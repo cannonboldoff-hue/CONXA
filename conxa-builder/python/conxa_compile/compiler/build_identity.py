@@ -142,7 +142,7 @@ def _build_element_fingerprint(ev: dict[str, Any]) -> ElementFingerprint:
 def _fingerprint_is_weak(fp: ElementFingerprint) -> bool:
     """No strong identity signal recorded — a future runtime recovery case waiting to happen.
 
-    Mirrors the three fields runtime/resolver.js::scoreCandidate weights most heavily
+    Mirrors the three fields runtime/app/page/resolver.js::scoreCandidate weights most heavily
     (testid, aria_label/name, inner_text). A fingerprint carrying none of them can only
     ever be rescued by the resolver's trusted-contract escape hatch or full recovery.
     """
@@ -502,7 +502,7 @@ def _build_target(
         target_type = "button"
     elif target_type not in {"button", "input"}:
         target_type = "input" if target_type in {"textarea", "select"} else target_type
-    # Plain CSS/text selector for the recovery cascade (`run.js` baseSelector reads target.css)
+    # Plain CSS/text selector for the recovery cascade (`page/locators.js` baseSelector reads target.css)
     # and the drag_drop destination — both need a raw locator string, not Playwright internal:
     # grammar. Prefer the recorded css; fall back to the deterministic primary.
     css_for_recovery = str(selectors.get("css") or "").strip()

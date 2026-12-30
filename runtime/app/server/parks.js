@@ -3,11 +3,11 @@
 
 const { sameAddress } = require("../run");
 const { releaseCachedBrowser } = require("../browser");
-const runRegistry = require("../run_registry");
+const runRegistry = require("../runs/run_registry");
 const { log } = require("./logger");
 
-const _getParkedRecovery    = require("../recovery_park").getParked;
-const _discardParkImpl      = require("../recovery_park").discardPark;
+const _getParkedRecovery    = require("../recovery/recovery_park").getParked;
+const _discardParkImpl      = require("../recovery/recovery_park").discardPark;
 
 // BUILD-106 (1): a park key whose question about the page's own OK/Cancel box got no answer in time -> that step's
 // index. The box was answered Cancel and the park closed; the late answer is told the run ended as "couldn't confirm".

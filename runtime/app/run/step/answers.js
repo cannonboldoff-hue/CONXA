@@ -1,10 +1,10 @@
 "use strict";
 // First look at a step: cancel, run_if, the person's answers, a left-over alert and the agent's verdict.
 
-const { appendRecoveryEvent } = require("../../recovery_log");
+const { appendRecoveryEvent } = require("../../recovery/recovery_log");
 const { interpolate } = require("../../interpolate");
-const fork = require("../../fork");
-const pickMemory = require("../../pick_memory");
+const fork = require("../../popups/fork");
+const pickMemory = require("../../popups/pick_memory");
 const { askedName } = require("../../resolution");
 const { stepFailure, failOnUnexpectedAlert } = require("../failures");
 const { runIfDecision, markPick } = require("../step_info");
@@ -55,7 +55,7 @@ function applyAnswers(s) {
     ctx.tracker.emit("fork_decided", { si: i, st: "pick", opt: "label", mode: "run", src: "human" });
     step._pick_answer = said;
   } else if (ctx.savedPicks && step.handler_hints && step.handler_hints.choice && typeof step.value === "string") {
-    // The person chose between these options on an earlier run: that label is tried first (handlers.js checks it is still offered).
+    // The person chose between these options on an earlier run: that label is tried first (handlers/choice.js checks it is still offered).
     step._saved_pick = pickMemory.recall(ctx.savedPicks, step.source_step_key || String(i), interpolate(step.value, state.inputs));
   }
   // A pre-filled dropdown's list can show the wanted row twice; the rows are only known once it is open (EZ-93).

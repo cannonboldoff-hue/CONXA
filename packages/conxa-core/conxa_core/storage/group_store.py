@@ -52,7 +52,7 @@ def group_auth_dir(group_id: str) -> Path:
 def builder_bucket_path() -> Path:
     """The builder bucket: the ONE saved-sign-in file Build Studio keeps per computer, for recording and testing.
     Every group app's ``storage_state_path`` points here once signed in, so Google signed in once serves every app
-    and every group. The chat bucket (for runs) is the runtime's own file (runtime/app/session_bucket.js)."""
+    and every group. The chat bucket (for runs) is the runtime's own file (runtime/app/sign_in/session_bucket.js)."""
     p = settings.data_dir / "auth"
     p.mkdir(parents=True, exist_ok=True)
     return p / "builder.json"

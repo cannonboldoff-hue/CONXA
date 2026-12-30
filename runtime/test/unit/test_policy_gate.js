@@ -12,7 +12,7 @@ const os = require("os");
 const path = require("path");
 const http = require("http");
 
-const policyGate = require("../../app/policy_gate");
+const policyGate = require("../../app/runs/policy_gate");
 const { canonicalJSON } = require("../../app/canonical_json");
 
 // ── evaluate(): deny-list ────────────────────────────────────────────────────

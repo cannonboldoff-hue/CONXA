@@ -8,7 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { runPlan } = require("../../app/run");
-const pickMemory = require("../../app/pick_memory");
+const pickMemory = require("../../app/popups/pick_memory");
 
 let browser;
 test.before(async () => { browser = await chromium.launch(); });

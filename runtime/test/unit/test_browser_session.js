@@ -14,10 +14,10 @@ function check(name, fn) {
     .catch((e) => { console.log(`  ✗ ${name}: ${e.message}`); process.exitCode = 1; });
 }
 
-const sessions = require("../../app/browser_session");
+const sessions = require("../../app/sign_in/browser_session");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// A stand-in for what browser.js hands the registry: something with a liveness-checkable
+// A stand-in for what browser/contexts.js hands the registry: something with a liveness-checkable
 // context (pages() throws once closed) and its own close().
 function fake(label) {
   const s = {
@@ -184,7 +184,7 @@ async function run() {
     sessions.closeAll();
     const f = factory();
     const a = await sessions.acquire("k", { create: f.create, max: 5 });
-    a.session.closed = true; // server.js tears a visible run's browser down itself, then releases
+    a.session.closed = true; // server/execute/end.js tears a visible run's browser down itself, then releases
     sessions.release(a.id);
     assert.strictEqual(sessions.size(), 0);
   });

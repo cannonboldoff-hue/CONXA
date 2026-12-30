@@ -42,7 +42,7 @@ test("upload throws when the value is an empty string", async () => {
 
 // The regression this file exists for: before the fix an unresolved {{file_path}} interpolated
 // to "" and the handler returned silently, so the skill reported success having uploaded
-// nothing. server.js's required-input gate should reject this first, but the handler must not
+// nothing. server/execute/load_skills.js's required-input gate should reject this first, but the handler must not
 // depend on that.
 test("upload throws when {{file_path}} is declared but not supplied", async () => {
   await assert.rejects(
@@ -268,7 +268,7 @@ test("an unreadable multiple probe stays permissive rather than refusing", async
 });
 
 // conxa_compile/compiler/upload_binding.py compiles a matched bulk upload's value to the literal
-// string "{{downloaded_files_dir}}"; server.js sets inputs.downloaded_files_dir to this run's
+// string "{{downloaded_files_dir}}"; server/execute/run_skills.js sets inputs.downloaded_files_dir to this run's
 // own isolated download folder before runPlan starts. A rename on either side of that contract
 // breaks the handoff silently (falls through to a plain-file-not-found error deep in
 // Playwright) — pin the placeholder name and the full interpolate -> resolveUploadPaths ->
@@ -290,7 +290,7 @@ test("the compiled downloaded_files_dir placeholder resolves to every file this 
 });
 
 // BUILD-31: unlike downloaded_file/downloaded_file_N (bound only once a real file exists, and
-// throwing badInput otherwise), server.js sets inputs.downloaded_files_dir unconditionally at
+// throwing badInput otherwise), server/execute/run_skills.js sets inputs.downloaded_files_dir unconditionally at
 // run start — it is never the empty string, so the "no file path" guard above never fires for
 // it. A directory that was never created (no download landed in this run) used to fall straight
 // through to setInputFiles via resolveUploadPaths's own ENOENT-swallowing fallback.

@@ -41,7 +41,7 @@ from conxa_compile.editor.patch_gate import (
 )
 
 # One line per insertable kind, naming what the RUNTIME (not the editor) actually requires or
-# ignores — see runtime/app/handlers.js + run.js. Hand-maintained because it describes behaviour
+# ignores — see runtime/app/handlers/ + run/. Hand-maintained because it describes behaviour
 # outside this codebase's Python; kept short and factual, not a copy of the dispatch table.
 RUNTIME_NOTES: dict[str, str] = {
     "navigate": "Navigates the step's own tab; the next step waits for domcontentloaded.",
@@ -141,7 +141,7 @@ _PER_KIND_ALLOWED_KEYS: dict[str, frozenset[str]] = {
 }
 
 # The eight assertion `type` values the runtime's verifyStep actually evaluates
-# (runtime/app/assertions.js) — anything else silently passes, which is worth the model knowing.
+# (runtime/app/proof/assertions.js) — anything else silently passes, which is worth the model knowing.
 ASSERTION_TYPES = (
     "url_changed", "url_pattern", "selector_present", "selector_absent",
     "text_present", "text_absent", "value_equals", "state_changed",

@@ -3,7 +3,7 @@
 
 const { interpolate } = require("../interpolate");
 const { asObject, asArray } = require("../step_utils");
-const { countOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { countOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 
 // Frame roots are driven solely by identity_bundle.frame_chain (durability-ranked signals per
 // iframe level). Each frame signal selector is a CSS attribute selector (iframe[name=…] etc.),

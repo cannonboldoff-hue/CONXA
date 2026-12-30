@@ -1,9 +1,9 @@
 "use strict";
 // Decision popups: the outcome_fork step, late forks and running the chosen option.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const appKnowledge = require("../app_knowledge");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const appKnowledge = require("../popups/app_knowledge");
 const { stepFailure } = require("./failures");
 const { safePageUrl, emitAppObs, observeDialog } = require("./page_watch");
 const { agentPopupPause } = require("./ask_person");
@@ -123,7 +123,7 @@ async function actOnForkDecision(ctx, state, step, page, i, decision, { stateId,
 
   if (decision.do === "pause") {
     // A decision a person asked to be asked about (policy.reviewed). Park the page and hand
-    // server.js the question; it resumes through __fork_choice_<i>. Never answered by a model on
+    // server/execute/pauses.js the question; it resumes through __fork_choice_<i>. Never answered by a model on
     // the person's behalf.
     ctx.tracker.emit("fork_paused", { si: i, st: stateId });
     appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, state: stateId, mode: "pause", reason: decision.reason, title });
@@ -193,7 +193,7 @@ async function runForkStep(ctx, state, step, page, i) {
     throw stepFailure(step, i, Object.assign(new Error("outcome_fork step has no states"), { badInput: true }), null, state.warnings);
   }
 
-  // Resuming after a person answered: server.js bound their choice under __fork_choice_<i>.
+  // Resuming after a person answered: server/execute/resume_fork.js bound their choice under __fork_choice_<i>.
   const choiceKey = `__fork_choice_${i}`;
   if (Object.prototype.hasOwnProperty.call(state.inputs, choiceKey)) {
     const choice = String(state.inputs[choiceKey]);

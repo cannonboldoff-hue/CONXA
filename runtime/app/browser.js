@@ -1,7 +1,7 @@
 "use strict";
 
-const sessions = require("./browser_session");
-const { RUN_VIEWPORT } = require("./page_geometry");
+const sessions = require("./sign_in/browser_session");
+const { RUN_VIEWPORT } = require("./page/page_geometry");
 const { _rejectReasonForProtectedUrl, _loginEntryUrl, _successPrefix } = require("./browser/sites");
 const { _resolveGroup } = require("./browser/groups");
 const { mergeStorageStates, _withoutHosts, refreshAppState } = require("./browser/saved_state");

@@ -1,11 +1,11 @@
 "use strict";
 // The planned pauses a step is: a hand-over to a person, or a span the caller's agent carries out.
 
-const { appendRecoveryEvent } = require("../../recovery_log");
-const { classifyFault, faultMessage } = require("../../fault_classify");
-const { capturePreStepSignature } = require("../../assertions");
-const handover = require("../../handover");
-const agentSpan = require("../../agent_span");
+const { appendRecoveryEvent } = require("../../recovery/recovery_log");
+const { classifyFault, faultMessage } = require("../../proof/fault_classify");
+const { capturePreStepSignature } = require("../../proof/assertions");
+const handover = require("../../runs/handover");
+const agentSpan = require("../../runs/agent_span");
 const { stepFailure } = require("../failures");
 const { flattenAnswer } = require("../step_info");
 const { MAX_AGENT_SPANS_PER_RUN, isConfirmOnlySpan } = require("../agent_span_rules");
@@ -21,10 +21,10 @@ async function pauseStep(s) {
   // Two speeds (see handover.js's header): most hand-overs finish inside HANDOVER_INCALL_MS and
   // never leave this function — the person clicks the in-page banner and execution just
   // continues in this same call. If they haven't by then, this throws a distinct non-recovery
-  // signal (mirroring agent_span_pause) that server.js parks the page on and returns a pause
+  // signal (mirroring agent_span_pause) that server/execute/pauses.js parks the page on and returns a pause
   // response for; the SAME armed banner/file/http signals stay live on the parked page, so the
   // eventual resume is driven by the person's own click, not by another MCP call polling in.
-  // A resumed call binds `__handover_done_<i>` into inputs (server.js's resume path) after
+  // A resumed call binds `__handover_done_<i>` into inputs (server/execute/resume_handover.js's resume path) after
   // re-validating the page — this interception just consumes that marker and moves on.
   if (step.type === "handover") {
     const doneKey = `__handover_done_${i}`;
@@ -49,7 +49,7 @@ async function pauseStep(s) {
     }
     const waited = await waitForPerson(ctx, state, step, i, page);
     if (waited.winner) return finish(waited.winner, true);
-    // In-call wait expired — hand the still-armed signal sources to server.js so it can park
+    // In-call wait expired — hand the still-armed signal sources to server/execute/pauses.js so it can park
     // the page and let the eventual resume drive itself; disarm() is NOT called here, the park
     // owns armed's lifetime until it resumes or discards.
     throw Object.assign(new Error("handover_pause"), { handoverPause: true, stepIndex: i, step, page, armed: waited.armed, dryRun: ctx.dryRun });
@@ -58,7 +58,7 @@ async function pauseStep(s) {
   // Engine v2 C4: an author-placed span the caller's agent carries out, one action at a time (see
   // agent_span.js). It also does what the removed ai_review step did: with an `answer` it asks a question and
   // binds the structured reply. A planned pause beside handover: no selector, never reaches
-  // executeStep/HANDLERS or the recovery cascade. server.js drives the rounds on the parked page and, when the
+  // executeStep/HANDLERS or the recovery cascade. server/execute/resume_span.js drives the rounds on the parked page and, when the
   // span ends well, binds `__agent_span_done_<i>` (and `__agent_span_answer_<i>`) into inputs before the resume;
   // this just consumes them. It never asks a person itself, and it fails closed wherever no agent is there to answer.
   if (step.type === "agent_span") {

@@ -37,7 +37,7 @@ Seven kinds (BUILD-25's problem families):
     (stochastic across recordings); this only judges hints that already exist,
     it never invents one.
   - label_phase — labels a run of steps login/navigate/act/verify/cleanup.
-    Read by runtime/app/failure_response.js's Tier B recovery prompt
+    Read by runtime/app/recovery/failure_response.js's Tier B recovery prompt
     (BUILD-25 stage e); a label only, unlike group_steps.
   - group_steps (stage f): "these consecutive steps pick one date". The model
     names the first and last step; compiler/date_picker.py::apply_date_groups

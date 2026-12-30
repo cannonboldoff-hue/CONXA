@@ -41,7 +41,7 @@ test("resume refuses (exit 1) with no daemon running", async () => {
 
 test("run-now refuses (exit 1) with no daemon running, even for a real schedule id", async () => {
   const dir = tmpDataDir();
-  const { createStore } = require("../../app/scheduler_store");
+  const { createStore } = require("../../app/schedule/scheduler_store");
   const store = createStore({ dataDir: dir, getSessionKeyFn: async () => require("crypto").randomBytes(32).toString("hex"), log: () => {} });
   const rec = await store.create({ slug: "s", cron: "0 6 * * *" });
 

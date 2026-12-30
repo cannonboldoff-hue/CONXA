@@ -4,7 +4,7 @@ A landing check (`url_pattern`, and the `url_stays` look built from it) is writt
 (navigation_effects.py::generalize_url_pattern). When the person later changes the workflow's start page to another
 site of the same app, the check still names the old site and fails a run that did exactly what it should. A check whose
 site is the recording's start site is stamped with that site (`start_origin`); the runtime swaps it for the site the run
-starts on (runtime/app/start_origin.js). A check on any other site (a sign-in host, a payment page) is not stamped, so
+starts on (runtime/app/page/start_origin.js). A check on any other site (a sign-in host, a payment page) is not stamped, so
 it keeps naming where it was recorded.
 
 Pure, no model. Reaches every step including popup-option, loop and branch bodies, whatever form the step is in (a

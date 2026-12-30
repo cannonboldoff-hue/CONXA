@@ -8,7 +8,7 @@ const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { runPlan } = require("../../app/run");
 const { HANDLERS } = require("../../app/handlers");
-const { provesLanded } = require("../../app/assertions");
+const { provesLanded } = require("../../app/proof/assertions");
 
 let browser;
 test.before(async () => { browser = await chromium.launch(); });
@@ -109,7 +109,7 @@ test("review 2: a press that went to a cover is not a pick, whatever words the c
 });
 
 test("review 4: an ignored press that cannot be undone, or that sent data, says to check before running again", async () => {
-  const pageStatus = require("../../app/page_status");
+  const pageStatus = require("../../app/page/page_status");
   for (const [script, over] of [["", { destructive: true }], ['fetch("http://sent.test/x", { method: "POST" }).catch(() => {});', {}]]) {
     const page = await browser.newPage();
     pageStatus.attach(page);

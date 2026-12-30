@@ -2,11 +2,11 @@
 // Getting the run its page: the parked one, or the policy gate, a new browser and the sign-in check.
 
 const hostBridge = require("../../host_bridge");
-const authManager = require("../../auth_manager");
+const authManager = require("../../sign_in/auth_manager");
 const { appendRecoveryEvent } = require("../../run");
 const { getCachedBrowser, awaitAuthPending, describeAuthWait, _resolveGroup: resolveGroup } = require("../../browser");
-const { resolveTargetHosts } = require("../../target_hosts");
-const policyGate = require("../../policy_gate");
+const { resolveTargetHosts } = require("../../runs/target_hosts");
+const policyGate = require("../../runs/policy_gate");
 const { CONXA_DATA_DIR, SIGN_IN_HERE_MAX_WAIT_MS, CONXA_API } = require("../settings");
 const { log } = require("../logger");
 const { _withCallees } = require("../skill_index");
@@ -22,9 +22,9 @@ async function openBrowser(r) {
     r.page = r.park.page;
     r.hostOwned = Boolean(r.park.hostOwned);
     // EXEC-41 Stage 2 fix: restore the ORIGINAL run's id from the park, not this resumed
-    // call's own freshly-generated _runId — see _hostRunId's declaration comment above for
+    // call's own freshly-generated _runId — see _hostRunId's declaration comment in server/execute.js for
     // why the two diverge here and nowhere else. _park.runId is set when the park is first
-    // created (below, in the review/handover/failed branches) and survives every resume.
+    // created (in pauses.js and failed.js) and survives every resume.
     r.hostRunId = r.park.runId || r.runId;
     // The park's own listener closures (bound to the PREVIOUS call's runtimeLog/downloadQueue/
     // _openedTabs) are still attached to this same long-lived context — remove them before
@@ -36,7 +36,7 @@ async function openBrowser(r) {
     r.runTracker.emit("park_resumed", { si: r.primary.resumeFrom });
 
     // EXEC-21: a hand-over park released its host lock when it was created (see the
-    // handoverPause branch below) so a long human-scale wait doesn't starve every sibling
+    // handoverPause branch in pauses.js) so a long human-scale wait doesn't starve every sibling
     // run touching the same platform — see handover.js's header. `_hostRelease` just came
     // back null from that destructure, so re-acquire before resuming execution. The policy
     // gate does NOT re-run here, matching review's resume above: it already passed once, at
@@ -173,7 +173,7 @@ async function openBrowser(r) {
         };
       }
       // No valid session — a login window was just opened for the user. Nothing ran yet,
-      // so there's no failedAt/page to report; the outer catch below turns this into an
+      // so there's no failedAt/page to report; the outer catch in server/execute.js turns this into an
       // actionable "sign in, then re-run" response instead of a raw failure.
       throw Object.assign(new Error(_authResult.message), { session_expired: true, login_url: _authResult.loginUrl,
         apps: _appRefs(_pendingApps), notStarted: !args.resume_from && !args._mid_run_reauth,

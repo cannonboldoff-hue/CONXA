@@ -6,8 +6,8 @@ const fs = require("fs");
 const { LOG_FILE } = require("./settings");
 
 // The stderr copy goes through a worker so a parent that never reads stderr cannot freeze this process (stderr_sink.js).
-const _stderrSink = require("../stderr_sink").createStderrSink();
-require("../stderr_sink").takeOverProcessStderr(_stderrSink); // console.error / Node warnings / dependencies too
+const _stderrSink = require("./stderr_sink").createStderrSink();
+require("./stderr_sink").takeOverProcessStderr(_stderrSink); // console.error / Node warnings / dependencies too
 // Every line goes through redact.js: no secret-looking address value or secret run input is ever written down.
 const _redact = require("../redact");
 function log(level, msg, extra = {}) {

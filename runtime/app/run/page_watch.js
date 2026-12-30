@@ -3,14 +3,14 @@
 // dialog observation and parking for a blocker.
 
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const pageStatus = require("../page_status");
-const appKnowledge = require("../app_knowledge");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const pageStatus = require("../page/page_status");
+const appKnowledge = require("../popups/app_knowledge");
 const { PAGE_LOAD_TIMEOUT_MS } = require("../run_config");
 const { isNonIdempotent } = require("../step_utils");
-const { printed } = require("../dismiss_patterns");
+const { printed } = require("../popups/dismiss_patterns");
 
 // Step types that may trigger a real page navigation and need waitForLoadState after them.
 // tab_open/tab_switch/popup are included so the first real step after a tab-boundary marker

@@ -33,7 +33,7 @@ test("an AI part inside a loop, a branch or a popup option is seen too", () => {
 });
 
 test("a run that ended for a sign-in records that, so whoever follows it need not read the words", () => {
-  const registry = require("../../app/run_registry");
+  const registry = require("../../app/runs/run_registry");
   const lost = { step_index: null, apps: [{ name: "Salesforce" }], not_started: true };
   registry.recordCallResult("r_si", "s", { content: [{ type: "text", text: "not signed in (run_id: r_si)" }], _meta: { "conxa/session_expired": lost } }, { continuation: true });
   assert.deepStrictEqual(registry.status("r_si").sign_in, lost);

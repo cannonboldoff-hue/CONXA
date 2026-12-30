@@ -2,11 +2,11 @@
 // The agent-override selector's uniqueness gate, and whether a page holds lookalikes.
 
 const pageScripts = require("../page_scripts");
-const { scoreCandidate, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("../resolver");
-const { gatherCandidates, bundleFingerprint } = require("../resolve_adapter");
+const { scoreCandidate, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("../page/resolver");
+const { gatherCandidates, bundleFingerprint } = require("../recovery/resolve_adapter");
 const { interpolate } = require("../interpolate");
 const { asObject, asArray } = require("../step_utils");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { rootCandidates, isFrameNotFound } = require("./roots");
 const { entityRoots, isEntityNotFound } = require("./rows");
 

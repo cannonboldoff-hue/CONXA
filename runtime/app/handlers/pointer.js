@@ -12,7 +12,7 @@ const {
   hasTarget,
   walkHoverChain,
   parseDragSelectors,
-} = require("../locators");
+} = require("../page/locators");
 const { HANDLERS } = require("./table");
 const { MAX_REPEAT_CLICKS, clickWithWitness } = require("./click");
 const { confirmedPick, pickSuggestion } = require("./suggestions");
@@ -21,7 +21,7 @@ Object.assign(HANDLERS, {
   // A click the person repeated on purpose ("Add Element" x 50): the compiled step carries `count`. Each click resolves
   // afresh (the page changes under it) and goes through the same click-received check as a single click, with a short
   // pause so the page can react. Capped, and one failed click stops the run: never "most of them". Once one press was made,
-  // `partlyDone` keeps the settle retry and recovery from starting the count over (run.js, cascade.js).
+  // `partlyDone` keeps the settle retry and recovery from starting the count over (run/step/verdicts.js, cascade.js).
   repeat_click: async (page, step, inputs) => {
     const count = Math.max(1, Math.min(Number(step.count) || 1, MAX_REPEAT_CLICKS));
     for (let n = 0; n < count; n++) {

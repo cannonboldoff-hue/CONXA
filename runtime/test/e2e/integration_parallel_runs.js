@@ -33,7 +33,7 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
     : path.join(os.homedir(), ".conxa", "chromium");
 }
 
-// browser.js reads CONXA_DIR/CONXA_DATA_DIR from process.env at module-load time — must be set
+// browser/settings.js reads CONXA_DIR/CONXA_DATA_DIR from process.env at module-load time — must be set
 // before the first require of ../../app/browser (or ../../app/run, which requires it transitively).
 const _tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-rt3-e2e-"));
 const CONXA_DIR = path.join(_tmpRoot, "install");
@@ -80,7 +80,7 @@ async function testConcurrentRunPlans(url) {
 
     // Run A completes normally; Run B is cancelled via its own cancelCheck. Each run's
     // cancelCheck is a plain local closure (no shared registry involved at the runPlan layer),
-    // mirroring how server.js wires exec.cancelRequested per run.
+    // mirroring how server/execute/tracking.js wires exec.cancelRequested per run.
     let bCancelRequested = false;
     const [resultA, resultBErr] = await Promise.all([
       runPlan(pageA, [clickStep("go")], {}, 0, "run-a", { tracker: quietTracker, cancelCheck: () => false }),

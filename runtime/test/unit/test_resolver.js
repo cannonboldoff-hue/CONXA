@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { resolve, scoreCandidate } = require("../../app/resolver");
+const { resolve, scoreCandidate } = require("../../app/page/resolver");
 
 // Mock root: maps selector → node array.
 function mockRoot(map) {
@@ -315,7 +315,7 @@ test("a uniquely matched <select> resolves instead of missing", () => {
 });
 
 test("W1: language-neutral fields (id, form-field name, input type, label) are charged only when both sides have them", () => {
-  const { scoreCandidate } = require("../../app/resolver");
+  const { scoreCandidate } = require("../../app/page/resolver");
   const fp = { tag: "input", element_id: "permanentAddress", name: "permAddr", input_type: "text", label_text: "Permanent Address" };
   // A page in another language: the words changed, the id and field name did not.
   const translated = { role: "", name: "Dauerhafte Adresse", nameAttr: "permAddr", elId: "permanentAddress", inputType: "text", label: "Dauerhafte Adresse" };
@@ -366,7 +366,7 @@ test("near-miss: a unique test id still breaks an earlier tie", () => {
 });
 
 test("a required star and the spaces around it do not change a name (BUG-12)", () => {
-  const { scoreCandidate } = require("../../app/resolver");
+  const { scoreCandidate } = require("../../app/page/resolver");
   const fp = { tag: "input", role: "textbox", label_text: "Repository name *", name: "Repository name *" };
   const mk = (n) => ({ role: "textbox", name: n, text: "", label: n });
   assert.strictEqual(scoreCandidate(mk("Repository name*"), fp, true), 1);

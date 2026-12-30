@@ -8,7 +8,7 @@ process.env.CONXA_MAX_CONCURRENT_RUNS = "3";
 const test = require("node:test");
 const assert = require("node:assert");
 
-const runRegistry = require("../../app/run_registry");
+const runRegistry = require("../../app/runs/run_registry");
 
 function makeExec(runId, overrides = {}) {
   return Object.assign({
@@ -99,7 +99,7 @@ const {
   getParked,
   setParked,
   discardPark,
-} = require("../../app/recovery_park");
+} = require("../../app/recovery/recovery_park");
 
 function fakeParkedPage() {
   let closed = false;

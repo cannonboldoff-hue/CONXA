@@ -361,7 +361,7 @@ def wrap_variant_branch(document: dict[str, Any], start: int, segment_steps: lis
     workflow already has from ``start`` become one option and ``segment_steps`` (the new recording, which
     picked up at ``start``) the other. Each option is found on the page by its own first step's identity
     bundle, so the run takes whichever way the page offers. One ``wait_for_one_of`` step with
-    ``branch.flow`` set replaces everything from ``start`` on (see runtime/app/run.js runVariantBranchStep).
+    ``branch.flow`` set replaces everything from ``start`` on (see runtime/app/run/nested_steps.js runVariantBranchStep).
 
     Refuses when the two ways begin with the same element: the page cannot tell them apart, so a branch
     would always take the first and the new recording would never run."""
@@ -401,7 +401,7 @@ def add_popup_answer(
     often: str | None = None, step_key: str | None = None,
 ) -> dict[str, Any]:
     """A person's answer to a popup nobody recorded, kept in the workflow so every computer repeats it
-    (runtime/app/popup_memory.js reads ``popup_answers`` from the manifest). One answer per popup, newest wins.
+    (runtime/app/popups/popup_memory.js reads ``popup_answers`` from the manifest). One answer per popup, newest wins.
     A choice that deletes, replaces, pays or sends is refused: that popup is asked about every time."""
     return {**document, "popup_answers": with_answer(document.get("popup_answers"), signature, choice, fills, often, step_key)}
 

@@ -24,9 +24,9 @@ process.env.CONXA_RECOVERY_LOCATOR_TIMEOUT_MS = "600";
 
 const { chromium } = require("playwright");
 const { runPlan, applyStepOverrides } = require("../../app/run");
-const { buildFailureResponse } = require("../../app/failure_response");
+const { buildFailureResponse } = require("../../app/recovery/failure_response");
 const { frameScopedInventory } = require("../../app/resolution");
-const { stepAssertions } = require("../../app/assertions");
+const { stepAssertions } = require("../../app/proof/assertions");
 
 // The real, recorded target: a compiled identity that matches nothing but its own testid/label —
 // so when it's uncovered, only itself can satisfy the click, and when it's covered, the failure

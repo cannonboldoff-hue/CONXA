@@ -5,10 +5,10 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
 
-const { urlStays, rowWithIdentity, valueEquals, runLooks, wantedValue, typedWords } = require("../../app/result_probes");
-const { evaluateChecks } = require("../../app/effect_probes");
+const { urlStays, rowWithIdentity, valueEquals, runLooks, wantedValue, typedWords } = require("../../app/proof/result_probes");
+const { evaluateChecks } = require("../../app/proof/effect_probes");
 const { resolveLaterProofs } = require("../../app/run");
-const { judge } = require("../../app/proof");
+const { judge } = require("../../app/proof/proof");
 
 const PATTERN = "^https:\\/\\/app\\.test\\/items\\/[^/?#]+";
 const urlCheck = { id: "c9", probe: { type: "url_stays", pattern: PATTERN } };

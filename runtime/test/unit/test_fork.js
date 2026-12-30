@@ -1,6 +1,6 @@
 "use strict";
 
-// Outcome forks: fork.js (pure state matching + policy) and run.js::runForkStep (observe the page,
+// Outcome forks: fork.js (pure state matching + policy) and run/fork_step.js::runForkStep (observe the page,
 // apply the policy, run the chosen option through the real executeOneStep). Option steps here are
 // plain `navigate` steps: the mock page records which URL it was sent to, which tells us exactly
 // which option ran without simulating the click/GATE chain (test_for_each.js uses the same idea).
@@ -8,7 +8,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const fork = require("../../app/fork");
+const fork = require("../../app/popups/fork");
 const { runPlan } = require("../../app/run");
 
 const idleContext = { on: () => {} };
@@ -507,7 +507,7 @@ test("an older runtime's unknown-step failure path is not used: outcome_fork is 
 
 // ─── fork_pause.js ─────────────────────────────────────────────────────────────────────────
 
-const { validateForkAnswer, buildForkRequest } = require("../../app/fork_pause");
+const { validateForkAnswer, buildForkRequest } = require("../../app/popups/fork_pause");
 
 test("validateForkAnswer accepts {choice} or a bare id, only from the offered list", () => {
   const ids = ["replace", "keep_both", "__stop__"];

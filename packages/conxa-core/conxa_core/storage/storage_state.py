@@ -3,7 +3,7 @@
 A WorkflowGroup can hold several authenticated applications, each captured as
 its own storageState file. To record or run a workflow that crosses those
 apps in one Chromium context, their sessions need to be combined into a
-single storageState. See runtime/browser.js's mergeStorageStates for the JS
+single storageState. See runtime/app/browser/saved_state.js's mergeStorageStates for the JS
 twin used at execution time.
 """
 

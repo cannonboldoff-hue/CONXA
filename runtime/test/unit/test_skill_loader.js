@@ -16,7 +16,7 @@ const {
   verifySkillIntegrity,
   hotReloadSkill,
   ensureSkillIntegrity,
-} = require("../../app/skill_loader");
+} = require("../../app/packs/skill_loader");
 
 function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), "skill-loader-")); }
 

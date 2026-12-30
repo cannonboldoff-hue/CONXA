@@ -1,7 +1,7 @@
 """A person's answer to a popup nobody recorded: what may be repeated, and how a list of answers is changed.
 
 Used by the app (it edits the workflow) and by the cloud (it builds the version the admin approves). The word lists are
-also the compiler's (compiler/outcome_fork.py) and mirror runtime/app/fork.js::mayReplay.
+also the compiler's (compiler/outcome_fork.py) and mirror runtime/app/popups/fork.js::mayReplay.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def is_irreversible_label(label: Any) -> bool:
 
 
 def is_risky_label(text: Any) -> bool:
-    """Words that say a press removes, changes, sends or pays. Mirrors runtime/app/fork.js::risky."""
+    """Words that say a press removes, changes, sends or pays. Mirrors runtime/app/popups/fork.js::risky."""
     return is_irreversible_label(text) or bool(CONSEQUENTIAL_RE.search(str(text or "")))
 
 
@@ -49,7 +49,7 @@ def may_replay(signature: dict[str, Any], choice: str) -> bool:
 def _identity(signature: Any) -> tuple[Any, ...]:
     sig = signature if isinstance(signature, dict) else {}
     words = lambda key: tuple(sorted(str(w).strip().lower() for w in sig.get(key) or []))  # noqa: E731
-    if sig.get("exact"):   # the popup word for word (runtime/app/popup_memory.js::signatureOf)
+    if sig.get("exact"):   # the popup word for word (runtime/app/popups/popup_memory.js::signatureOf)
         return (str(sig["exact"]),)
     return (str(sig.get("title") or "").strip().lower(), words("button_labels"), words("field_labels"))
 

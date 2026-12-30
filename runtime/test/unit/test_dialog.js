@@ -67,10 +67,10 @@ test("answerDialog is safe to call twice on the same dialog (pre-arm racing the 
 // does when it triggers a native dialog — until something calls the registered dialog
 // listener. If runPlan doesn't pre-arm the answer before dispatching the click, this test
 // hangs (and node --test's own timeout fails it) instead of completing.
-// dialogQueue mirrors server.js's real, permanent `pg.on("dialog", d => _dialogQueue.push(d))`
-// listener (handlers.js's HANDLERS["dialog_accept"] drains it for a pack compiled before this
+// dialogQueue mirrors server/execute/listeners.js's real, permanent `pg.on("dialog", d => _dialogQueue.push(d))`
+// listener (handlers/dialogs.js's HANDLERS["dialog_accept"] drains it for a pack compiled before this
 // fix). A real page fires every registered "dialog" listener for one dialog — both that
-// permanent one AND run.js's one-shot pre-arm — so the mock must too, or it isn't exercising
+// permanent one AND run/step/prepare.js's one-shot pre-arm — so the mock must too, or it isn't exercising
 // the real interaction between the two paths.
 function mockDialogBlockingPage(dialogType, dialogMessage, dialogQueue) {
   const listeners = { dialog: [(d) => dialogQueue.push(d)] };

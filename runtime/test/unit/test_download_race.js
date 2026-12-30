@@ -1,6 +1,6 @@
 "use strict";
 
-// Regression: server.js's page.on("download", ...) listener only pushes an entry onto
+// Regression: server/execute/listeners.js's page.on("download", ...) listener only pushes an entry onto
 // ctx.downloadQueue once Playwright's download event actually fires — which can trail the
 // triggering click by real wall-clock time (server round-trip, header negotiation). The
 // download_observed handler used to check the queue exactly once and bail silently if it was
@@ -49,7 +49,7 @@ test("download_observed throws if nothing is ever queued", async () => {
 
 test("download_observed throws when the download entry never resolves in time", async () => {
   const inputs = {};
-  // A promise that never settles — simulates server.js's save still being in flight when the
+  // A promise that never settles — simulates server/execute/listeners.js's save still being in flight when the
   // race's own timeout (the same DOWNLOAD_WAIT_TIMEOUT_MS budget) elapses.
   const queue = [new Promise(() => {})];
   await assert.rejects(
@@ -61,7 +61,7 @@ test("download_observed throws when the download entry never resolves in time", 
 
 test("download_observed throws when the save itself failed (entry resolves null)", async () => {
   const inputs = {};
-  // server.js's download listener resolves null (never rejects) when saveAs() itself throws —
+  // server/execute/listeners.js's download listener resolves null (never rejects) when saveAs() itself throws —
   // this is the shape that reaches the handler.
   const queue = [Promise.resolve(null)];
   await assert.rejects(

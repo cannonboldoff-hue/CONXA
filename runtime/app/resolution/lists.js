@@ -2,7 +2,7 @@
 // Reading lists and tables: enumerate rows, split list inputs, read table rows.
 
 const pageScripts = require("../page_scripts");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 
 // EXEC-38 — the inverse of entityRoots: given a for_each step's row spec, list every row
 // matching the container selector (top-level page only — no iframe scoping in this first cut)

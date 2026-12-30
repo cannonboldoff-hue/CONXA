@@ -3,7 +3,7 @@
 
 const pageScripts = require("../page_scripts");
 const { asObject, asArray } = require("../step_utils");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { rootCandidates } = require("./roots");
 
 const FRAME_INVENTORY_CAP = 50;

@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const pageScripts = require("../../app/page_scripts");
-const { resolve } = require("../../app/resolver");
+const { resolve } = require("../../app/page/resolver");
 
 const CASES = { file: "button", reset: "button", submit: "button", range: "slider", search: "searchbox", number: "spinbutton", text: "textbox" };
 

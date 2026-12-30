@@ -1,10 +1,10 @@
 "use strict";
 // What ends a failed step before recovery: an app fault, a missing option, part done, a late file, data sent.
 
-const { appendRecoveryEvent } = require("../../recovery_log");
-const { faultMessage } = require("../../fault_classify");
+const { appendRecoveryEvent } = require("../../recovery/recovery_log");
+const { faultMessage } = require("../../proof/fault_classify");
 const { RECHECK_CAP_MS } = require("../../run_config");
-const { verifyStep } = require("../../assertions");
+const { verifyStep } = require("../../proof/assertions");
 const { stepFailure, unconfirmedStop } = require("../failures");
 const { detectFault } = require("../faults");
 const { confirmCompleted } = require("../completion_gate");
@@ -26,7 +26,7 @@ async function judgeFailure(s) {
   }
 
   // The open list no longer has the recorded choice, but has near ones (MD-48). Here and not sooner: a slow list had its
-  // second look above. No recovery stage can choose, so the person is asked, or the run stops.
+  // second look in settle.js. No recovery stage can choose, so the person is asked, or the run stops.
   if (primaryErr.optionMissing && primaryErr.tiedLabels) {
     askWhichOption(ctx, state, step, page, i, primaryErr);
     ctx.tracker.emit("step_fail", { si: i, fc: "pick_ambiguous" });

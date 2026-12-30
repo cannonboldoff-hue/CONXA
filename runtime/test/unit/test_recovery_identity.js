@@ -12,7 +12,7 @@ process.env.CONXA_ACTION_TIMEOUT_MS = "600";
 process.env.CONXA_SECONDARY_ACTION_TIMEOUT_MS = "400";
 
 const { chromium } = require("playwright");
-const { recoverStep, createActionGuard } = require("../../app/cascade");
+const { recoverStep, createActionGuard } = require("../../app/recovery/cascade");
 
 let browser;
 test.before(async () => { browser = await chromium.launch({ headless: true }); });
@@ -202,7 +202,7 @@ test("review: the dialog retry never presses a differently worded button for a l
   }
   // Its own words in the dialog, longer than the page reader keeps, are still the same words.
   const longer = `${LONG} and in the following quarter as well`;
-  const { recoverWithDialogScope } = require("../../app/cascade");
+  const { recoverWithDialogScope } = require("../../app/recovery/cascade");
   const same = await page_(html(longer));
   assert.strictEqual(await recoverWithDialogScope(same, words("button", longer), {}, "s", 0, "button.rec", { emit() {} }), true);
   assert.deepStrictEqual(await hits(same), ["dialog"]);
@@ -214,7 +214,7 @@ test("review: a plain element's short words, kept only in its signals, still tel
   const step = { type: "click", selector: "span.rec", identity_bundle: { signals: [
     { engine: "css", selector: "span.rec", durability: 0.3 }, { engine: "text_based", selector: 'internal:text="Keep it"', durability: 0.35 }],
     fingerprint: { role: "", tag: "span", section_heading: "Confirm" } } };
-  const { recoverWithDialogScope } = require("../../app/cascade");
+  const { recoverWithDialogScope } = require("../../app/recovery/cascade");
   assert.strictEqual(await recoverWithDialogScope(page, step, {}, "s", 0, "span.rec", { emit() {} }), false);
   assert.deepStrictEqual(await hits(page), []);
   await page.close();
@@ -274,7 +274,7 @@ test("EZ-101: a watched run asks and uses the answer; a scheduled run and a loop
   assert.deepStrictEqual(watched.pressed, []);
   assert.ok(JSON.stringify(watched.error.info).includes("None of these"));
   assert.ok(JSON.stringify(watched.error.info).includes(OTHER));
-  const pickMemory = require("../../app/pick_memory");
+  const pickMemory = require("../../app/popups/pick_memory");
   const kept = await firstTry(OTHER, LONG, { ctx: { scheduled: true, savedPicks: { [pickMemory.keyOf("0@element", LONG)]: OTHER } } });
   assert.deepStrictEqual(kept.pressed, ["it"]);
   const scheduled = await firstTry(OTHER, LONG, { ctx: { answerPopups: true, scheduled: true } });
@@ -339,7 +339,7 @@ test("EZ-101: a step that reads or types is not compared by long words", async (
 
 test("an answer kept for a long-named element is used by the next run", async () => {
   const { runPlan } = require("../../app/run");
-  const pickMemory = require("../../app/pick_memory");
+  const pickMemory = require("../../app/popups/pick_memory");
   const step = () => {
     const s = words("a", LONG);
     s.identity_bundle.signals.pop();

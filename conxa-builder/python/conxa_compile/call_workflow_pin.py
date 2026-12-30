@@ -10,7 +10,7 @@ are being written, every call is checked and stamped with the version of the wor
   * the inputs handed over must be ones the called workflow takes, every one it requires must be given
     (or have a default), and every result asked for must be one it produces.
 
-The runtime repeats these checks at run start (runtime/app/call_workflow.js) and refuses to run when the
+The runtime repeats these checks at run start (runtime/app/runs/call_workflow.js) and refuses to run when the
 installed version of a called workflow differs from the pinned one.
 """
 from __future__ import annotations

@@ -3,12 +3,12 @@
 
 const path = require("path");
 const { teardownExecBrowser, _resolveGroup: resolveGroup } = require("../../browser");
-const { resolveTargetHosts } = require("../../target_hosts");
+const { resolveTargetHosts } = require("../../runs/target_hosts");
 
 // Per-external-host mutual exclusion (RT-3 follow-up) — two runs touching the SAME external
 // platform serialize against each other; runs on different platforms stay fully parallel.
-const hostLock = require("../../host_lock");
-const runSlot = require("../../run_slot");
+const hostLock = require("../../runs/host_lock");
+const runSlot = require("../../runs/run_slot");
 const { CONXA_DATA_DIR } = require("../settings");
 const { log } = require("../logger");
 const { _withCallees } = require("../skill_index");
@@ -43,10 +43,10 @@ async function relockAfterHandover(r) {
   r.exec.waitingForHost = null;
   if (!_lock.release) {
     _slot.release();
-    // The park slot is already empty (adopted and cleared above) — discardPark has
+    // The park slot is already empty (adopted and cleared by the resume files) — discardPark has
     // nothing left to find, so close what we already destructured by hand. A hand-over
     // park is always a visible (watch:true), uncached browser (see the watch-forcing
-    // check earlier in this handler), so there is no cache lease to release here.
+    // check in server/execute/admit.js), so there is no cache lease to release here.
     try { await r.page.close(); } catch (_) {}
     await teardownExecBrowser({ browser: r.browser, context: r.context, hostOwned: r.hostOwned, runId: r.hostRunId });
     throw Object.assign(new Error("Execution cancelled while re-acquiring a platform lock after hand-over."), {
@@ -73,7 +73,7 @@ async function lockFresh(r, _targetHosts) {
     _slot.release();
     // _execCancelled() already flipped exec.deadlineExceeded (and logged/emitted it) if
     // that's why we gave up, or exec.cancelRequested was already true — either way this is
-    // now indistinguishable, to the catch block below, from a cancellation/deadline hit
+    // now indistinguishable, to the catch block in server/execute.js, from a cancellation/deadline hit
     // inside runPlan itself. hostLockWait carries the extra context for the message there.
     throw Object.assign(new Error("Execution cancelled while waiting for a platform lock."), {
       cancelled: true,

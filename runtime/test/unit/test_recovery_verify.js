@@ -1,6 +1,6 @@
 "use strict";
 
-// Proves the "recovered but unverified must still fail" gap (run.js recoverWithSelector) is
+// Proves the "recovered but unverified must still fail" gap (recovery/cascade.js recoverWithSelector) is
 // closed, and that a verify-fail (classified VERIFY_FAIL -> "descend-layer2") skips the L1
 // single-remedy retry instead of wastefully re-running the same action against unchanged DOM.
 

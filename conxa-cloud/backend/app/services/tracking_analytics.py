@@ -174,7 +174,7 @@ def _completed(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 # A run stuck at status "running" for longer than this with no fresh activity is abandoned
 # (its evidence never arrived), not merely slow. 10 minutes comfortably exceeds
-# CONXA_EXECUTION_DEADLINE_MS's 210s default (server.js) with room for the receipt/spill
+# CONXA_EXECUTION_DEADLINE_MS's 210s default (server/settings.js) with room for the receipt/spill
 # retry path to still catch up.
 _ABANDONED_GRACE_MS = 10 * 60 * 1000
 
@@ -255,7 +255,7 @@ def step_recovery_paths(record: dict[str, Any]) -> dict[int | None, dict[str, An
     sequence observed for that step — the path a Sankey needs.
 
     Outcome is derived from ``step_fail`` / the run's ``failed_step_id`` rather than from
-    ``step_ok``: ``run.js`` does not reliably emit a per-step success event, so treating a
+    ``step_ok``: ``run/`` does not reliably emit a per-step success event, so treating a
     recovered step as healed unless it is positively known to have failed is the only rule
     that holds across runtime versions.
     """
@@ -464,7 +464,7 @@ def workflow_analytics(
 ) -> list[dict[str, Any]]:
     """Per-skill rollups, newest-activity first, with a per-version breakdown.
 
-    ``workflow_id`` in telemetry is the individual skill's slug (``runtime/server.js`` passes
+    ``workflow_id`` in telemetry is the individual skill's slug (``runtime/app/server/execute/tracking.js`` passes
     ``entry.slug``), so grouping by it gives genuine per-skill attribution. The nested
     version rows are what make a regression visible: "v0.3.0 is 8 points worse than v0.2.0"
     is actionable in a way that a single blended success rate never is.

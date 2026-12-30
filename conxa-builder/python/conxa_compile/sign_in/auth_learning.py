@@ -2,7 +2,7 @@
 
 Build Studio's Connect flow used to save nothing but a session (storageState) — the runtime then
 had to *guess* whether a saved session was still valid using generic page heuristics (see
-runtime/app/login_signals.js). This module is the other half: it turns three observations of the
+runtime/app/sign_in/login_signals.js). This module is the other half: it turns three observations of the
 same probe URL, gathered once at Connect's Done, into a small structured "auth definition" the
 runtime can evaluate cheaply and deterministically, with no LLM involved (that rule — Tier A costs
 zero tokens — extends here: detection stays zero-token at both learn time and runtime).
@@ -18,7 +18,7 @@ exactly two observations —
 
     RELOAD — the same probe url, fetched in a fresh context restored from the saved session
 
-`evaluate()` below is the twin of runtime/app/login_signals.js::evaluateAuthDefinition — same
+`evaluate()` below is the twin of runtime/app/sign_in/login_signals.js::evaluateAuthDefinition — same
 decision rule, kept honest by one shared fixture (runtime/test/fixtures/auth_definition_cases.json)
 exercised by both languages' unit tests. `learn()`/`self_test()` have no JS equivalent; they only
 run at Connect time, in Studio.
@@ -158,7 +158,7 @@ def evaluate(definition: dict | None, observation: dict | None) -> dict:
 
 
 # ── Session check (Check now / Check all, the recording gate, and the runtime's pre-flight) ────
-# Twin of runtime/app/login_signals.js::classifySession; kept honest by one shared fixture,
+# Twin of runtime/app/sign_in/login_signals.js::classifySession; kept honest by one shared fixture,
 # runtime/test/fixtures/session_check_cases.json, run by both languages' unit tests.
 # Visible control names that only appear when nobody is signed in.
 _SIGNED_OUT_MARKER_RE = re.compile(

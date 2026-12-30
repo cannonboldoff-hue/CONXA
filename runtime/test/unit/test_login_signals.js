@@ -27,7 +27,7 @@ const {
   classifySession,
   looksLikeSessionLogin,
   matchesSuccessUrl,
-} = require("../../app/login_signals");
+} = require("../../app/sign_in/login_signals");
 
 test("ticketSignature sorts names/keys so signature comparison isn't order-sensitive", () => {
   const sig = ticketSignature({ cookieNames: ["b", "a"], storageKeyCounts: { z: 1, a: 2 } });
@@ -206,7 +206,7 @@ test("alreadySignedIn: a real login page, or no snapshot at all, is not already 
 
 // ── sameAddress / isSignedInAgainstBaseline ─────────────────────────────────────────────────────
 // The mechanism that replaced host/redirect/IdP-list matching for pre-flight validation and the
-// prover (browser.js::_isAuthenticated, ::_signedOutBaseline). `baseline` here is a GENUINE
+// prover (browser/signed_in.js::_isAuthenticated, ::_signedOutBaseline). `baseline` here is a GENUINE
 // signed-out snapshot (fresh, cookie-less context), unlike judgeFromSnapshots's "before" — so
 // "same as baseline" is a definite "still signed out", not merely inconclusive.
 
@@ -347,8 +347,8 @@ for (const c of LOGIN_PATH_CASES) {
   });
 }
 
-// The same file also pins two uses that only exist in the runtime: run.js::isAuthFailure (a page with no
-// password box and an ordinary title) and browser.js::_rejectReasonForProtectedUrl (sign-in capture).
+// The same file also pins two uses that only exist in the runtime: run/sign_in.js::isAuthFailure (a page with no
+// password box and an ordinary title) and browser/sites.js::_rejectReasonForProtectedUrl (sign-in capture).
 for (const c of LOGIN_PATH_CASES) {
   test(`isAuthFailure fixture: ${c.name}`, async () => {
     const { isAuthFailure } = require("../../app/run");

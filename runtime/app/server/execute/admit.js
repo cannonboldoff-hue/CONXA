@@ -2,8 +2,8 @@
 // Letting a run in: reading the request, the gates before the skills are loaded, and its place among the running ones.
 
 const { checkRetryBudget } = require("../../run");
-const { parkKey } = require("../../recovery_park");
-const runRegistry = require("../../run_registry");
+const { parkKey } = require("../../recovery/recovery_park");
+const runRegistry = require("../../runs/run_registry");
 const { _effectiveRecoveryTier, EXECUTION_DEADLINE_MS } = require("../settings");
 const { log } = require("../logger");
 const { getUpdateGate } = require("../startup");
@@ -90,7 +90,7 @@ function admitRun(r) {
   r.primary = r.resolved[0];
   // PROD-3 "Strict Mode": every agent-mediated recovery decision below (override/resume/park)
   // is gated on the PRIMARY skill's own effective ceiling — the only skill park/resume ever
-  // applies to (both are already gated on resolved.length === 1 below).
+  // applies to (both are already gated on resolved.length === 1 in adopt_park.js and failed.js).
   ({ maxRecoveryTier: r.effMaxTier, agentRecoveryEnabled: r.effAgentEnabled } =
     _effectiveRecoveryTier(r.primary.entry.manifest));
 
@@ -124,7 +124,7 @@ function admitRun(r) {
     deadlineExceeded: false,
     sentVisualRefs:  new Set(), // P5: tracks which (slug:stepIndex) visual refs were sent this execution
     waitingForHost:  null, // set while blocked in host_lock.js; see run_registry.list()
-    trigger: r.trigger, // "scheduled" (PROD-5 daemon) | "chat" — surfaced in execute_start below
+    trigger: r.trigger, // "scheduled" (PROD-5 daemon) | "chat" — surfaced in execute_start in tracking.js
   };
   // No `await` since the pre-resolve cap check above, so this can only fail here if that check
   // ever stops being the sole gate — kept as the authoritative admission rather than trusting

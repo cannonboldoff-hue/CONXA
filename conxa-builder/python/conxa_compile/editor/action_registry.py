@@ -45,7 +45,7 @@ ACTION_KIND_ORDER = (
     "screenshot",
     # Read one value off the page into a named output the run returns to its caller. Target comes
     # from the recording (full IdentityBundle) like any click; the step's `value` is the output name
-    # and its `extract` block says what to read. See runtime/app/handlers.js::extract.
+    # and its `extract` block says what to read. See runtime/app/handlers/extract.js::extract.
     "extract",
     # EXEC-21 (hand-over shape): pauses execution and yields the live page to a PERSON for the
     # part only they can do (2FA, a CAPTCHA, an e-signature) — the human sibling of the
@@ -56,7 +56,7 @@ ACTION_KIND_ORDER = (
     # patch_gate.py, same convention as the span's own `agent_span_*` fields.
     "handover",
     # Engine v2 C4: an author-placed Browser-Use-style span the caller's agent carries out one action at a time
-    # (runtime/app/agent_span.js). It also replaces the removed ai_review step (2026-11-06): with an answer schema and no
+    # (runtime/app/runs/agent_span.js). It also replaces the removed ai_review step (2026-11-06): with an answer schema and no
     # allowed actions it is a question whose structured answer is bound into `inputs`. No selector (the agent
     # picks from elements the runtime lists) and no recovery; the generic value is the goal and everything else
     # is a top-level `agent_span_*` field validated by patch_gate.py, same convention as handover above.

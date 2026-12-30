@@ -17,7 +17,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-session-buckets-"));
 process.env.CONXA_DATA_DIR = tmp;
 process.env.CONXA_DIR = tmp;
 
-const buckets = require("../../app/session_bucket");
+const buckets = require("../../app/sign_in/session_bucket");
 const browser = require("../../app/browser");
 const SESSIONS = path.join(tmp, "cache", "sessions");
 const cookie = (name, value) => ({ name, value, domain: "example.test", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" });

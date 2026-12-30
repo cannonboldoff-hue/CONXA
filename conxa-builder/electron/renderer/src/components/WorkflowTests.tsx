@@ -52,7 +52,7 @@ type InputSpec = {
 // eslint-disable-next-line no-control-regex
 const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g
 
-// Raw causes the runtime throws (run.js/resolution.js/handlers.js/browser.js) mapped to plain
+// Raw causes the runtime throws (run/, resolution/, handlers/, browser/) mapped to plain
 // English. Checked as substring matches against the cause text, in order, first match wins.
 const CAUSE_PATTERNS: Array<[RegExp, string]> = [
   [/Executable doesn't exist/i, 'The test browser isn’t installed. Restarting Conxa should install it automatically.'],
@@ -325,7 +325,7 @@ export function WorkflowTestRow({
       // A compiled skill's input.json is authoritative — including when it declares none.
       // The compiler deliberately omits runtime-bound placeholders such as
       // {{downloaded_file_dir}} (upload_binding.py::filter_runtime_only_inputs), because
-      // run.js's download_observed handler binds them from this run's own download.
+      // handlers/files.js's download_observed handler binds them from this run's own download.
       // Guessing inputs back out of execution.json would prompt for exactly the values the
       // download->upload binding exists to supply automatically.
       let declared: unknown = null

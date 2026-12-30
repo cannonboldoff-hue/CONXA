@@ -1,5 +1,5 @@
 "use strict";
-// PROD-3 entity binding — runtime\app\resolution.js::entityRoots / isEntityNotFound.
+// PROD-3 entity binding — runtime\app\resolution\rows.js::entityRoots / isEntityNotFound.
 
 const test = require("node:test");
 const assert = require("node:assert");

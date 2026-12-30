@@ -4,7 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
-const evidence = require("../../app/evidence");
+const evidence = require("../../app/proof/evidence");
 
 test("a closed notebook still reads new words, and listens to nothing", async () => {
   let regions = [];

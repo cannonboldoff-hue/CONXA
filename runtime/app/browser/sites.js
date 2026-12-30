@@ -1,7 +1,7 @@
 "use strict";
 // Address questions: sign-in addresses, hosts and domains, and where signing in starts.
 
-const { ANY_RE, SIGN_IN_PAGE, SSO_HOP } = require("../login_paths");
+const { ANY_RE, SIGN_IN_PAGE, SSO_HOP } = require("../sign_in/login_paths");
 
 // Used only by _rejectReasonForProtectedUrl (an interactive-login *capture* sanity check — did the
 // window get closed on an obvious login/auth page instead of a real app page?), never by sign-in
@@ -20,7 +20,7 @@ function _looksLikeSignInAddress(url) {
 
 // The navigable prefix of a success_url pattern — "https://drive.google.com/{}" is a matcher, not
 // an address; goto() on it lands on /%7B%7D. Python twin: recorder/session_probe.py::_probe_group_sessions_sync (which navigates to login_url).
-// Still used to pre-navigate a freshly authenticated run to a sensible starting page (server.js) —
+// Still used to pre-navigate a freshly authenticated run to a sensible starting page (server/execute/open_browser.js) —
 // NOT for sign-in detection, which no longer needs success_url at all (see _signedOutBaseline).
 function _successPrefix(app) {
   return String(app.success_url || "").split("{}", 1)[0];
@@ -82,14 +82,14 @@ function _rejectReasonForProtectedUrl(url) {
 
 // Resolve which app died from a mid-execution auth failure and describe it clearly —
 // but do NOT open a re-auth window here. Authentication is pre-flight only (see
-// getGroupAuthContext above): a run that hits an auth failure mid-execution always fails
+// getGroupAuthContext in group_auth.js): a run that hits an auth failure mid-execution always fails
 // immediately, full stop, and re-authentication happens on the user's NEXT attempt, via
 // the normal pre-flight gate at the top of the next execute_skill call — which re-validates
 // this exact app and opens its login window then. Opening a window right here, at the
 // moment of failure (the previous behavior), interrupted an already-dead run instead of
 // waiting for a fresh attempt, which is what made it a mid-run auto-login rather than a
-// pre-flight one. Called from server.js on auth failure. Group-aware: picks the app whose
-// success_url/login_url host matches the failing page's own URL (server.js passes the page
+// pre-flight one. Called from server/execute/run_skills.js on auth failure. Group-aware: picks the app whose
+// success_url/login_url host matches the failing page's own URL (server/execute/run_skills.js passes the page
 // that actually bounced to a login screen, not the manifest's start-app URL — a group
 // pack's target_url is the app the workflow STARTS in, which is the wrong app when a
 // sibling dies mid-run). Falls back to opts.fallbackUrl's host (manifest.target_url) if the

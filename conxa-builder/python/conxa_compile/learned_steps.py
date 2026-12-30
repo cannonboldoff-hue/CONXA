@@ -1,4 +1,4 @@
-"""Turns what a person did by hand in a run (runtime/app/handover_recorder.js) into steps, the way a recording becomes
+"""Turns what a person did by hand in a run (runtime/app/runs/handover_recorder.js) into steps, the way a recording becomes
 steps: the same recorder code reads the reports, the same compiler builds the identity and selectors, and no model is
 ever asked (owner, 2026-12-26). The raw reports are deleted as soon as they are read.
 """

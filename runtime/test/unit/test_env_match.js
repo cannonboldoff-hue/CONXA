@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { compareEnvironment, primaryLangSubtag, crossesBreakpoint } = require("../../app/env_match");
+const { compareEnvironment, primaryLangSubtag, crossesBreakpoint } = require("../../app/page/env_match");
 
 const REC = { locale: "en-US", timezone: "America/New_York", utc_offset_minutes: -300, viewport: { w: 1920, h: 1080 } };
 

@@ -1,7 +1,7 @@
 "use strict";
 
 // AUTH-6 — the "I'm done signing in" file-drop signal. Pure filesystem behavior: existence-only,
-// consumed on the way past, rooted at CONXA_DIR (not CONXA_DATA_DIR — see browser.js's own
+// consumed on the way past, rooted at CONXA_DIR (not CONXA_DATA_DIR — see browser/settings.js's own
 // comment on LOGIN_DONE_DIR for why: Conxa Execute's Electron process resolves and forwards
 // CONXA_DIR but never learns CONXA_DATA_DIR, which only this runtime process computes).
 

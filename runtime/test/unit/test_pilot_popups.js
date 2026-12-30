@@ -54,7 +54,7 @@ test("watched: a popup with plain buttons is asked about by its buttons", async 
 });
 
 test("an answer to such a popup counts only when it is a person's", () => {
-  const { validateForkAnswer } = require("../../app/fork_pause");
+  const { validateForkAnswer } = require("../../app/popups/fork_pause");
   assert.strictEqual(validateForkAnswer({ choice: "Got it" }, ["Got it"], [], true).valid, false);
   assert.strictEqual(validateForkAnswer({ choice: "Got it", by: "person" }, ["Got it"], [], true).valid, true);
   assert.strictEqual(validateForkAnswer({ choice: "__stop__" }, ["Got it", "__stop__"], [], true).valid, true);
@@ -84,7 +84,7 @@ test("watched: Done with the popup still there stops the run, it does not ask fo
 // ── A recorded "close this if it shows" ─────────────────────────────────────────────────────────────────────────────
 
 // A close carries the fingerprint of the popup it was recorded on (compiler/second_opinion.py::popup_fingerprint).
-const { popupAt } = require("../../app/dismiss_patterns");
+const { popupAt } = require("../../app/popups/dismiss_patterns");
 const closeOf = async (html, candidates = ["[data-x]"]) => {
   const page = await openPage();
   await page.setContent(PAGE(html));
@@ -166,7 +166,7 @@ test("the popup's own box is never pressed in place of its recorded button", asy
 });
 
 test("a recorded close is not pressed on a popup that could not be read", async () => {
-  const { onlyPersonAnswers } = require("../../app/dismiss_patterns");
+  const { onlyPersonAnswers } = require("../../app/popups/dismiss_patterns");
   const page = await openPage();
   await page.setContent(dialog(`<h2>Keep both files?</h2><button id="c">Cancel</button><button>Keep both</button>`));
   assert.strictEqual(await onlyPersonAnswers(page.locator("#c")), true);

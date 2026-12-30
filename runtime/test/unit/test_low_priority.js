@@ -7,7 +7,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 test("a background run lowers its own priority, and what it starts inherits that", () => {
-  const mod = path.join(__dirname, "../../app/low_priority.js");
+  const mod = path.join(__dirname, "../../app/runs/low_priority.js");
   const code = `require(${JSON.stringify(mod)}).lowerPriority({ CONXA_LOW_PRIORITY: "1" });
     const child = require("child_process").execFileSync(process.execPath, ["-e", "process.stdout.write(String(require('os').getPriority()))"]);
     process.stdout.write(require("os").getPriority() + " " + child);`;
@@ -17,14 +17,14 @@ test("a background run lowers its own priority, and what it starts inherits that
 });
 
 test("without the setting nothing changes", () => {
-  const { lowerPriority } = require("../../app/low_priority");
+  const { lowerPriority } = require("../../app/runs/low_priority");
   const before = os.getPriority();
   lowerPriority({});
   assert.strictEqual(os.getPriority(), before);
 });
 
 test("scheduled runs wait their turn: one at a time unless set otherwise", () => {
-  const { scheduledParallel } = require("../../app/low_priority");
+  const { scheduledParallel } = require("../../app/runs/low_priority");
   assert.strictEqual(scheduledParallel({}), 1);
   assert.strictEqual(scheduledParallel({ CONXA_MAX_CONCURRENT_RUNS: "3" }), 3);
 });

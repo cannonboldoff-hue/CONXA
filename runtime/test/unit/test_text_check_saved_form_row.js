@@ -7,7 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
-const { capturePreStepSignature, evaluateAssertion } = require("../../app/assertions");
+const { capturePreStepSignature, evaluateAssertion } = require("../../app/proof/assertions");
 
 const FORM = `<input id=f value="Cara"><button id=add>Add record</button><table><tbody id=rows></tbody></table>
 <script>document.getElementById("add").onclick = () => {

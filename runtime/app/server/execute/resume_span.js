@@ -2,9 +2,9 @@
 // Resuming an agent_span pause: one of the agent's actions on the parked page per call.
 
 const { appendRecoveryEvent } = require("../../run");
-const agentSpanMod = require("../../agent_span"); // Engine v2 C4: the agent_span step (rounds are driven below)
-const _getParkedRecovery    = require("../../recovery_park").getParked;
-const _setParkedRecovery    = require("../../recovery_park").setParked;
+const agentSpanMod = require("../../runs/agent_span"); // Engine v2 C4: the agent_span step (rounds are driven below)
+const _getParkedRecovery    = require("../../recovery/recovery_park").getParked;
+const _setParkedRecovery    = require("../../recovery/recovery_park").setParked;
 const { PARK_TTL_MS } = require("../settings");
 const { _discardPark } = require("../parks");
 const { err } = require("../replies");
@@ -13,7 +13,7 @@ const { GO_ON, endEarly } = require("./end");
 async function resumeSpan(r) {
   // Engine v2 C4: resuming an agent_span pause. The agent's nomination is checked and carried out on the
   // PARKED page (agent_span.js::applyRound), one action per call. Not done yet: the park stays and a fresh
-  // request goes back. Done: the park is adopted and `__agent_span_done_<i>` lets run.js step past the span.
+  // request goes back. Done: the park is adopted and `__agent_span_done_<i>` lets run/step/pauses.js step past the span.
   // Failed (budget, gave up, too many refusals, no usable answer): the run ends with a typed reason.
   // It is not gated on _effAgentEnabled and never touches recovery_stage / retry_budget.
   r.resumeSpanStep = r.resolved.length === 1 && r.primary.isResume
@@ -23,7 +23,7 @@ async function resumeSpan(r) {
     const spanPark = _getParkedRecovery(r.parkKey);
     const _endEarly = async (fc) => {
       r.runTracker.emit("wf_fail", { dur: Date.now() - r.wfStartAt, fsi: r.primary.resumeFrom, fc });
-      await endEarly(r); // see recovery_resume_refused above: avoid a no-op double flush
+      await endEarly(r); // see recovery_resume_refused in adopt_park.js: avoid a no-op double flush
     };
     if (!spanPark || !spanPark.spanState || spanPark.spanStepIndex !== r.primary.resumeFrom) {
       appendRecoveryEvent({ event: "span_resume_refused", slug: r.primary.entry.slug, step_index: r.primary.resumeFrom });

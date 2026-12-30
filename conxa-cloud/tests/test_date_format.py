@@ -1,6 +1,6 @@
 """Typed-date format replay: a date the user TYPED into a text field ("25/09/2026") compiles to a
 `date_pick` step that remembers the field's format, so the runtime can turn whatever date the
-caller supplies into the format THIS application accepted (runtime/app/date_picker.js).
+caller supplies into the format THIS application accepted (runtime/app/page/date_picker.js).
 """
 from __future__ import annotations
 

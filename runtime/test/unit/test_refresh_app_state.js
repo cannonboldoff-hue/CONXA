@@ -19,7 +19,7 @@ function check(name, fn) {
     .catch((e) => { console.log(`  ✗ ${name}: ${e.message}`); process.exitCode = 1; });
 }
 
-// browser.js reads env at module load.
+// browser/settings.js reads env at module load.
 const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-refresh-app-state-"));
 process.env.CONXA_DATA_DIR = tmpDataDir;
 process.env.CONXA_DIR = tmpDataDir;

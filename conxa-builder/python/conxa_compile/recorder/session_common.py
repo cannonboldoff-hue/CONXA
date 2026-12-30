@@ -36,7 +36,7 @@ _JS_DIALOG_TIMEOUT_S = 120.0
 # the click that started it (held by bridge.js for up to click_settle_max_ms) lands first.
 _DOWNLOAD_CLICK_GRACE_S = 0.75
 # Saves the file a tab is showing (PG-02), as if its link had been a download. Runs in the page. The runtime repeats it at
-# the same step: the same function is page_scripts.js::saveOpenFile (test_opened_file_is_saved.py compares the two).
+# the same step: the same function is page_scripts/frames.js::saveOpenFile (test_opened_file_is_saved.py compares the two).
 _SAVE_OPEN_FILE_JS = r"""async function saveOpenFile({ url, get, headers, body }) {
   if (location.href.startsWith("about:") || document.readyState !== "complete") return "blank";
   if (url && location.href.split("#")[0] !== url.split("#")[0]) return "blank";

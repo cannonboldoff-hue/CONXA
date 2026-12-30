@@ -30,7 +30,7 @@ GUARD_GO, GUARD_STOP = "Yes, go ahead", "No, stop here"
 _GUARD_PENDING: dict[tuple[str, str], dict[str, Any]] = {}   # (workspace, skill) -> the parked step a run is waiting on
 # The first words of a run that finished; the same list as the scheduler's (runtime classifyRunResult).
 _FINISHED = ("Done.", "Done, please check.", "Submitted.")
-# The engine's words when the installed steps are not the ones that were judged (runtime server.js, PG-35).
+# The engine's words when the installed steps are not the ones that were judged (runtime server/execute/load_skills.js, PG-35).
 _CHANGED_BEFORE = "This workflow changed since it was checked. Nothing was run."
 _CHANGED_WHILE = "This workflow changed while it was waiting, so it ended there."
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
@@ -124,7 +124,7 @@ def _settled(run: dict[str, Any], now: float) -> dict[str, Any]:
 
 
 def _scheduled_history(root: Path) -> list[dict[str, Any]]:
-    """What the scheduler on this computer wrote for each run it made by itself (runtime/app/scheduler_daemon.js), named
+    """What the scheduler on this computer wrote for each run it made by itself (runtime/app/schedule/scheduler_daemon.js), named
     by the workflow's installed name. A row for a workflow no longer installed keeps its slug (BUG-36)."""
     try:
         rows = json.loads((root / "data" / "scheduler" / "history.json").read_text(encoding="utf-8"))
@@ -272,7 +272,7 @@ def write_sign_in(conxa_dir: Path, data_dir: Path, grant: dict[str, Any]) -> Non
     pack.pop("last_synced", None)  # the person asked: do not wait out the five-minute rest
     pack.update(workspace_id=workspace_id, sync_endpoint=grant["sync_endpoint"], tracking=grant.get("tracking") or {})
     if isinstance(grant.get("plan"), dict):
-        pack["plan"] = grant["plan"]  # the runtime stops runs once the plan has ended (runtime/app/plan_gate.js)
+        pack["plan"] = grant["plan"]  # the runtime stops runs once the plan has ended (runtime/app/runs/plan_gate.js)
     pack.setdefault("skills", [])
     _write_json(pack_path, pack)
     _write_json(
@@ -293,7 +293,7 @@ def sign_in(api: Callable[..., dict[str, Any]], conxa_dir: Path, data_dir: Path)
 
 
 def _env(data_dir: Path) -> dict[str, str]:
-    # A run must not make the person's computer feel slow (runtime/app/low_priority.js).
+    # A run must not make the person's computer feel slow (runtime/app/runs/low_priority.js).
     # The recorder's page script lets a hand-over be recorded (learned_steps.py); without it nothing is learned.
     from conxa_compile.learned_steps import write_bridge
 

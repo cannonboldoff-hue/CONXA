@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const { collectSyncErrors } = require("../../app/sync_errors");
+const { collectSyncErrors } = require("../../app/packs/sync_errors");
 
 function mkSkillPacksDir(companies) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "se-test-"));

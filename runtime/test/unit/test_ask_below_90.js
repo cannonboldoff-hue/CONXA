@@ -9,7 +9,7 @@ process.env.CONXA_ACTION_TIMEOUT_MS = "800";
 process.env.CONXA_SECONDARY_ACTION_TIMEOUT_MS = "400";
 const test = require("node:test");
 const assert = require("node:assert");
-const { ACT_AT_SCORE, nearScore, matchOption, tiedLabels } = require("../../app/choice");
+const { ACT_AT_SCORE, nearScore, matchOption, tiedLabels } = require("../../app/popups/choice");
 const { _resolveChoiceOption } = require("../../app/handlers");
 const { mayAskPerson, askWhichOption } = require("../../app/run");
 
@@ -59,7 +59,7 @@ test("a pick: an exact one acts, a near one under the bar is named for a questio
 
 // MD-48b, owner 2026-12-25: the same words in another order can be the opposite choice.
 test("typed words in another order than the recorded choice are never taken alone, only asked about", () => {
-  const { matchOptions } = require("../../app/choice");
+  const { matchOptions } = require("../../app/popups/choice");
   for (const [asked, label] of [["INR to USD", "USD to INR"], ["Sharma Rahul", "Rahul Sharma"], ["Sharma, Rahul", "Rahul Sharma"], ["1 May", "May 1"]]) {
     const { err, step } = run(asked, [label, "Other"]);
     assert.ok(err && err.badInput, `${asked} took ${label}`);
@@ -99,7 +99,7 @@ test("what was asked, when the list offers it exactly, beats an answer saved ear
 });
 
 test("a checkbox group picked below the bar fails the group; an exact one still checks its boxes", () => {
-  const { matchOptions } = require("../../app/choice");
+  const { matchOptions } = require("../../app/popups/choice");
   const how = { strict: false, minScore: ACT_AT_SCORE };
   assert.strictEqual(matchOptions("annual, Summary", opts("Annual Report", "Summary"), how), null);
   assert.strictEqual(matchOptions("annual report, Summary", opts("Annual Report", "Summary"), how).length, 2);
@@ -135,11 +135,11 @@ test("tiedLabels is closest first", () => {
 const { chromium } = require("playwright");
 const { resolveStep } = require("../../app/resolution");
 const { executeStep } = require("../../app/handlers");
-const { recoverStep } = require("../../app/cascade");
+const { recoverStep } = require("../../app/recovery/cascade");
 const { askWhichElement } = require("../../app/run");
-const { failureKind } = require("../../app/failure_response");
+const { failureKind } = require("../../app/recovery/failure_response");
 const { mapErrorToCode } = require("../../app/tracker");
-const mem = require("../../app/pick_memory");
+const mem = require("../../app/popups/pick_memory");
 
 let browser;
 test.before(async () => { browser = await chromium.launch({ headless: true }); });
@@ -445,7 +445,7 @@ test("a typed value never picks a recorded choice with another symbol, also befo
     }
     const slug = { control_kind: "choice", kind: "select", options: [{ label, value: label.toLowerCase().replace(/\W+/g, "_").replace(/_$/, "") }] };
     assert.throws(() => _resolveChoiceOption({ value: asked }, {}, slug), /The closest is/, `${asked} by value`);
-    const { matchOptions } = require("../../app/choice");
+    const { matchOptions } = require("../../app/popups/choice");
     assert.strictEqual(matchOptions([asked], opts(label, "Other"), { minScore: ACT_AT_SCORE }), null);
   }
   assert.strictEqual(run("Rh -", ["Rh +", "RH -"], { _strict_pick: true }).option.label, "RH -");
@@ -462,7 +462,7 @@ test("punctuation, decoration and signs that are part of a value still pick", ()
 });
 
 test("an answer kept for one symbol is not used for another", () => {
-  const memory = require("../../app/pick_memory");
+  const memory = require("../../app/popups/pick_memory");
   const kept = { [memory.keyOf("s", "Rh -")]: "Rh negative" };
   assert.strictEqual(memory.recall(kept, "s", "Rh -"), "Rh negative");
   assert.strictEqual(memory.recall(kept, "s", "rh −"), "Rh negative");

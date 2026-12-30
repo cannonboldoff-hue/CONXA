@@ -59,7 +59,7 @@ def replace_url_literal(url: str, literal: str, replacement: str) -> str | None:
     `url_contains_literal` above) — or None if `literal` isn't present even after decoding.
 
     The returned URL is intentionally the DECODED form (e.g. a literal "+" rather than "%2B").
-    This loses nothing at replay: `runtime/app/handlers.js`'s navigate handler hands the URL
+    This loses nothing at replay: `runtime/app/handlers/navigation.js`'s navigate handler hands the URL
     straight to Playwright's `page.goto()`, which accepts unencoded reserved characters in a
     path and lets the browser encode them on the wire — the same navigation either way.
     """

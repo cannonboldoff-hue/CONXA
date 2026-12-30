@@ -1,5 +1,5 @@
 """What a person did by hand in a run becomes steps through the recorder's and compiler's own code (owner, 2026-12-26).
-The fixture is a real hand-over recorded by runtime/app/handover_recorder.js: a reason typed, a button pressed in a frame,
+The fixture is a real hand-over recorded by runtime/app/runs/handover_recorder.js: a reason typed, a button pressed in a frame,
 then Continue."""
 
 from __future__ import annotations
@@ -183,6 +183,6 @@ def test_the_fingerprint_of_a_popup_is_the_same_in_the_app_and_in_a_run():
     assert build_try_dismiss_from_hint("#x", made)["branch"]["popup"] == made and "popup" not in build_try_dismiss_from_hint("#x")["branch"]
     if node := shutil.which("node"):
         script = "const { popupFingerprint } = require(process.argv[1]); console.log(popupFingerprint(JSON.parse(process.argv[2])))"
-        module = FIXTURE.parents[2] / "app" / "dismiss_patterns.js"
+        module = FIXTURE.parents[2] / "app" / "popups" / "dismiss_patterns.js"
         done = subprocess.run([node, "-e", script, str(module), json.dumps(said)], capture_output=True, text=True, timeout=60)
         assert done.stdout.strip() == made, done.stderr

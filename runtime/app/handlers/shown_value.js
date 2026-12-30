@@ -3,11 +3,11 @@
 
 const pageScripts = require("../page_scripts");
 const { interpolate } = require("../interpolate");
-const { evalOn, countOn } = require("../page_eval");
+const { evalOn, countOn } = require("../page/page_eval");
 const { ACTION_TIMEOUT_MS, SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
-const { pollPositive } = require("../assertions");
+const { pollPositive } = require("../proof/assertions");
 const crypto = require("crypto");
-const { PRIMARY, withLocator } = require("../locators");
+const { PRIMARY, withLocator } = require("../page/locators");
 const { notSet, liveOptionHits, CHOICE_MENU_OPEN_TIMEOUT_MS } = require("./choice");
 
 // EZ-87: a dropdown the page fills by itself (handler_hints.choice.kind "shown"). Already showing the value: nothing is

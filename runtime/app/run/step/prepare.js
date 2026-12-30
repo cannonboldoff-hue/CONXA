@@ -2,13 +2,13 @@
 // Everything read and armed before the action: page size, robot check, baselines, notebook, dialogs.
 
 const pageScripts = require("../../page_scripts");
-const { evalOn } = require("../../page_eval");
-const { tabsNow, ignoreOpenTabs } = require("../../tabs");
-const { appendRecoveryEvent } = require("../../recovery_log");
+const { evalOn } = require("../../page/page_eval");
+const { tabsNow, ignoreOpenTabs } = require("../../page/tabs");
+const { appendRecoveryEvent } = require("../../recovery/recovery_log");
 const { COMPLETION_GATE_ENABLED } = require("../../run_config");
-const { captureCompletionBaseline } = require("../../completion");
-const proof = require("../../proof");
-const { wantedValue, readBlocks, hasTypedWords } = require("../../result_probes");
+const { captureCompletionBaseline } = require("../../proof/completion");
+const proof = require("../../proof/proof");
+const { wantedValue, readBlocks, hasTypedWords } = require("../../proof/result_probes");
 const { isNonIdempotent } = require("../../step_utils");
 const {
   capturePreStepSignature,
@@ -16,12 +16,12 @@ const {
   watchedTexts,
   watchedAbsents,
   countTextAcross,
-} = require("../../assertions");
-const { baseSelector } = require("../../locators");
+} = require("../../proof/assertions");
+const { baseSelector } = require("../../page/locators");
 const { answerDialog, recordedDialogType, promptAnswer } = require("../../handlers");
-const { maybeCapturePreStep } = require("../../cascade");
-const { checkGeometry } = require("../../page_geometry");
-const { HUMAN_CHECK_MESSAGE, humanCheckBlocking, robotCheckShowing } = require("../../human_check");
+const { maybeCapturePreStep } = require("../../recovery/cascade");
+const { checkGeometry } = require("../../page/page_geometry");
+const { HUMAN_CHECK_MESSAGE, humanCheckBlocking, robotCheckShowing } = require("../../page/human_check");
 const { PAGE_SIZE_MESSAGE, PAGE_HIDDEN_MESSAGE, stepFailure, POPUP_OWNERS } = require("../failures");
 const { uploadFileName, identityNeedle, openedTabOf, fileStepAfter, laterCheckOf } = require("../step_info");
 const { waitForPageToAnswer } = require("../page_watch");
@@ -91,12 +91,12 @@ async function prepareAction(s) {
   // etc. do not resolve until the dialog is answered (this is Chromium/CDP behavior, not
   // something Playwright can be told to skip). Waiting for the FOLLOWING dialog_accept/
   // dialog_dismiss step to drain ctx.dialogQueue — which is what a pack compiled before this
-  // fix does, and which HANDLERS["dialog_accept"] still supports below for exactly that
+  // fix does, and which HANDLERS["dialog_accept"] still supports (handlers/dialogs.js) for exactly that
   // reason — therefore deadlocks: that step can never run because this one's action promise
   // never returns. Arming the answer here, one step ahead of dispatch, means Chromium's
   // dialog resolves the instant it opens and THIS step's own action returns normally. Safe to
   // race with the old drain path (answerDialog tolerates being called twice on one dialog —
-  // see its comment in handlers.js).
+  // see its comment in handlers/dialogs.js).
   const nextStep = steps[i + 1];
   completion.nextStep = nextStep;
   const openedTab = openedTabOf(ctx, steps, i, tabsNow(ctx.tabs));

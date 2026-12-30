@@ -27,7 +27,7 @@ const plural = (count: number, word: string) => `${num(count)} ${word}${count ==
 
 // ── Failure codes ────────────────────────────────────────────────────────────────────────
 
-/** Codes the runtime actually emits (`runtime/app/tracker.js::mapErrorToCode`, run.js, server.js). */
+/** Codes the runtime actually emits (`runtime/app/tracker.js::mapErrorToCode`, run/, server/). */
 const FAILURE_LABELS: Record<string, string> = {
   selector_missing: 'Could not find a button or field',
   timeout: 'Page took too long',

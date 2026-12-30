@@ -1,13 +1,13 @@
 "use strict";
 // Step handlers: optional and either-or branches.
 
-const { countOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { countOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 const { SECONDARY_ACTION_TIMEOUT_MS } = require("../run_config");
 const { asObject, asArray, unique } = require("../step_utils");
-const { pollPositive } = require("../assertions");
-const { onlyPersonAnswers, otherPopup } = require("../dismiss_patterns");
+const { pollPositive } = require("../proof/assertions");
+const { onlyPersonAnswers, otherPopup } = require("../popups/dismiss_patterns");
 const { locatorCandidates, resolveStep } = require("../resolution");
-const { baseSelector, stepWithSelector } = require("../locators");
+const { baseSelector, stepWithSelector } = require("../page/locators");
 const { HANDLERS } = require("./table");
 const { executeStep } = require("./execute_step");
 
@@ -99,7 +99,7 @@ Object.assign(HANDLERS, {
         // best-effort — try the next candidate
       }
     }
-    if (ctx && !showed) ctx.nothingToClose = true; // it did not show up: the step has no result to prove (run.js, PG-24)
+    if (ctx && !showed) ctx.nothingToClose = true; // it did not show up: the step has no result to prove (run/step/act.js, PG-24)
   },
 
   wait_for_one_of: async (page, step, inputs, ctx) => {

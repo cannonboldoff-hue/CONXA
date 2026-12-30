@@ -3,7 +3,7 @@
 const { KINDS, stepOf, open, fail, renamed, neverAlone } = require("../fixtures/renamed_choice_cases"); // first: it sets the waits
 const test = require("node:test");
 const assert = require("node:assert");
-const pickMemory = require("../../app/pick_memory");
+const pickMemory = require("../../app/popups/pick_memory");
 
 renamed("drawn");
 renamed("native");

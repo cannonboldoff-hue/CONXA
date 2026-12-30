@@ -1,7 +1,7 @@
 "use strict";
 // One step of a plan: tab, gates, action, recovery and proof.
 
-const { appendRecoveryEvent, enterStepScope } = require("../recovery_log");
+const { appendRecoveryEvent, enterStepScope } = require("../recovery/recovery_log");
 const { asObject } = require("../step_utils");
 const { takePickNote } = require("./step_info");
 const { noteSentData } = require("./notebook");
@@ -30,7 +30,7 @@ const { recoverOrFail } = require("./step/recover");
 // `steps`/`i` are explicit parameters (not closed over from an outer `steps`) because a
 // for_each body is a DIFFERENT array from the top-level plan; `ctx` carries everything that is
 // genuinely constant for the whole run (tabs, watch, dryRun, slug, runCtx, the queues, and the
-// tracker/cancelCheck/onStep/onPhase callbacks server.js supplied to runPlan).
+// tracker/cancelCheck/onStep/onPhase callbacks server/execute/run_skills.js supplied to runPlan).
 // The one entry for running a step (top level, loop body, fork option, branch body, called workflow).
 // It owns two facts every caller used to have to remember:
 //  - WHERE the step is: state.stepPath is the chain of indices from the plan's own list down to this step

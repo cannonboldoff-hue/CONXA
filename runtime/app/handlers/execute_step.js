@@ -1,14 +1,14 @@
 "use strict";
 // Runs one step through the handler table.
 
-const { countOn } = require("../page_eval");
+const { countOn } = require("../page/page_eval");
 const { HANDLERS } = require("./table");
 
-// Step types run.js's executeOneStep intercepts BEFORE ever reaching this dispatcher: agent_span
+// Step types run/step.js's executeOneStep intercepts BEFORE ever reaching this dispatcher: agent_span
 // and handover are planned pauses with no selector or handler at all, for_each is a loop
 // primitive whose body steps re-enter executeOneStep directly. In normal operation `step.type`
 // is never one of these by the time executeStep runs — this set only matters if something calls
-// executeStep directly, bypassing run.js (a test harness, say), where the correct behavior is
+// executeStep directly, bypassing run/step.js (a test harness, say), where the correct behavior is
 // still "do nothing" rather than the throw below.
 const PRE_DISPATCH_STEP_TYPES = new Set(["handover", "agent_span", "for_each", "for_each_rows", "outcome_fork", "call_workflow"]);
 

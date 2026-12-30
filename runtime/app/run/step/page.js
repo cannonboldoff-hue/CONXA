@@ -1,7 +1,7 @@
 "use strict";
 // Which live page a step runs on, and waiting for it to load.
 
-const { resolveStepPage, stepInheritsPage } = require("../../tabs");
+const { resolveStepPage, stepInheritsPage } = require("../../page/tabs");
 const { PAGE_LOAD_TIMEOUT_MS } = require("../../run_config");
 const { stepFailure } = require("../failures");
 const { waitForPageLoad } = require("../page_watch");
@@ -14,7 +14,7 @@ async function openStepPage(s) {
   // block names no tab at all (a recorder mis-stamp, e.g. a popup event attributed to the
   // page that was active when the event drained rather than the page that fired it) — treating
   // that as "go to tab_0" bounces execution back to wherever it started. Since these steps are
-  // no-ops (see NOOP marker handlers below) and every real step still resolves its own tab
+  // no-ops (see NOOP marker handlers in handlers/plan_steps.js) and every real step still resolves its own tab
   // independently, simply staying on the current page is always safe here.
   let page;
   if (state.hasExecutedStep && state.prevPage && stepInheritsPage(step)) {

@@ -18,8 +18,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const cascade = require("../../app/cascade");
-const locators = require("../../app/locators");
+const cascade = require("../../app/recovery/cascade");
+const locators = require("../../app/page/locators");
 
 const { recoverStep } = cascade;
 

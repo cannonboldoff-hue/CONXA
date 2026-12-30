@@ -1,9 +1,9 @@
 "use strict";
 // Resuming an agent pause: answering the popup on a step that is not a fork.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const { verifyStep } = require("../assertions");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const { verifyStep } = require("../proof/assertions");
 const { stepFailure } = require("./failures");
 const { observeDialog } = require("./page_watch");
 const { emitVerifyResult, proveStep } = require("./prove");
@@ -17,7 +17,7 @@ const {
 
 // Resume of an agent pause on a step that is NOT a fork: answer the popup with the chosen button, then
 // either carry on (the step's own action had not run) or only re-check its result (it had: running it
-// again could do the work twice). Called from executeOneStep when server.js bound the answer.
+// again could do the work twice). Called from executeOneStep when server/execute/resume_fork.js bound the answer.
 // Returns true when the step is finished (its result was re-checked), false when it should now run.
 async function answerBlockingPopup(ctx, state, step, page, i, openedTab = null) {
   const choice = String(state.inputs[`__fork_choice_${i}`]);
@@ -25,7 +25,7 @@ async function answerBlockingPopup(ctx, state, step, page, i, openedTab = null) 
   const byAgent = state.inputs[`__fork_agent_${i}`] === 1;
   // Wording only: Studio's test put the popup to the person, not to a model (BUILD-117 (4)). Every rule stays the agent's.
   const byPerson = state.inputs[`__fork_person_${i}`] === 1;
-  const baseline = state.inputs[`__fork_baseline_${i}`] || null; // the page before the step's own action (server.js)
+  const baseline = state.inputs[`__fork_baseline_${i}`] || null; // the page before the step's own action (server/execute/resume_fork.js)
   const shim = state.inputs[`__fork_shim_${i}`] === 1; // the box was refused in the page, none is open (armBoxShim)
   const fills = state.inputs[`__fork_fills_${i}`] || null;
   for (const k of ["choice", "acted", "agent", "person", "baseline", "shim", "fills"]) delete state.inputs[`__fork_${k}_${i}`];

@@ -2,10 +2,10 @@
 // The pre-action GATE: visible, enabled, still and uncovered before acting.
 
 const pageScripts = require("../page_scripts");
-const { STALE_RE } = require("../recovery");
+const { STALE_RE } = require("../recovery/recovery");
 const { envNumber } = require("../run_config");
 const { asObject } = require("../step_utils");
-const { evalOn, EVAL_TIMED_OUT } = require("../page_eval");
+const { evalOn, EVAL_TIMED_OUT } = require("../page/page_eval");
 
 const GATE_ENABLED = process.env.CONXA_GATE !== "0";
 const GATE_BUDGET_MS = envNumber("CONXA_GATE_BUDGET_MS", 600);

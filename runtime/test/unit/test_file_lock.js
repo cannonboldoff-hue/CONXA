@@ -13,8 +13,8 @@ const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 
-const fileLock = require("../../app/file_lock");
-const hostLock = require("../../app/host_lock");
+const fileLock = require("../../app/runs/file_lock");
+const hostLock = require("../../app/runs/host_lock");
 
 function tmpLocksDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "conxa-filelock-"));

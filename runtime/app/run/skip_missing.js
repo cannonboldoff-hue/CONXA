@@ -1,11 +1,11 @@
 "use strict";
 // Skipping a click whose element is not on the page, only after a person said yes.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const stepSkipMemory = require("../step_skip_memory");
-const learnedSteps = require("../learned_steps");
-const { fingerprintName } = require("../accessible_name");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const stepSkipMemory = require("../popups/step_skip_memory");
+const learnedSteps = require("../popups/learned_steps");
+const { fingerprintName } = require("../page/accessible_name");
 const { asObject } = require("../step_utils");
 const { resolveStep } = require("../resolution");
 const { stepKeyOf } = require("./step_info");

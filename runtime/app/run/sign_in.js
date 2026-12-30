@@ -1,12 +1,12 @@
 "use strict";
 // Telling a sign-in wall from the recorded page, and the address checks around it.
 
-const { countOn } = require("../page_eval");
-const { SIGN_IN_PAGE_RE, SSO_HOP_RE, pathOf } = require("../login_paths");
+const { countOn } = require("../page/page_eval");
+const { SIGN_IN_PAGE_RE, SSO_HOP_RE, pathOf } = require("../sign_in/login_paths");
 const { interpolate } = require("../interpolate");
-const popupMemory = require("../popup_memory");
+const popupMemory = require("../popups/popup_memory");
 const { asObject } = require("../step_utils");
-const { popupInTheWay, asksToSignIn } = require("../dismiss_patterns");
+const { popupInTheWay, asksToSignIn } = require("../popups/dismiss_patterns");
 const { observeDialog } = require("./page_watch");
 
 // Auth-failure detection — login redirect or session-expired page heuristics. A page that is a
@@ -19,7 +19,7 @@ const AUTH_FAILURE_TITLE_RE = /sign\s*in|log\s*in|session\s*expired|authenticati
 // A skill can legitimately record a login page as an ordinary step — a demo app's /login form
 // the workflow itself fills in. The heuristics above can't tell that apart from a session that
 // died, and getting it wrong is expensive twice over: the step loses its whole Tier 1-4 recovery
-// cascade (run.js short-circuits straight to stepFailure), and the user is told their saved
+// cascade (run/step/refusals.js short-circuits straight to stepFailure), and the user is told their saved
 // sign-in expired for an app the failing step never touched. A URL the recording deliberately
 // navigated to is not a redirect, so it is not a session expiry.
 function _isRecordedUrl(steps, url) {

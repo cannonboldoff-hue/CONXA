@@ -6,11 +6,11 @@ const os = require("os");
 const httpClient = require("../http_client");
 const hostBridge = require("../host_bridge");
 const semver = require("../host_bridge").hostRequire("semver");
-const { installedSkillVersions } = require("../installed_versions");
-const { collectSyncErrors } = require("../sync_errors");
-const skillLoader = require("../skill_loader");
+const { installedSkillVersions } = require("../packs/installed_versions");
+const { collectSyncErrors } = require("../packs/sync_errors");
+const skillLoader = require("../packs/skill_loader");
 const sync = require("../sync");
-const authManager = require("../auth_manager");
+const authManager = require("../sign_in/auth_manager");
 const { drainSpill } = require("../tracker");
 const { CONXA_DIR, CONXA_DATA_DIR, SKILL_PACKS_DIR, CACHE_DIR, SESSIONS_DIR, RUNTIME_VERSION, IS_LOCAL_DEV_RUNTIME, INSTALL_ID, MAX_RECOVERY_TIER, CONXA_API } = require("./settings");
 const { log } = require("./logger");
@@ -42,7 +42,7 @@ const syncState = {
 // next cold start, same as before.
 
 const manifestManager = require("../manifest_manager");
-const { shouldGate, recordLaunch } = require("../update_gate");
+const { shouldGate, recordLaunch } = require("./update_gate");
 
 async function _checkForUpdates() {
   if (process.env.CONXA_SKIP_SELF_UPDATE === "1") return;

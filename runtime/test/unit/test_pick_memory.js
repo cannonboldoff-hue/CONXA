@@ -5,7 +5,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const mem = require("../../app/pick_memory");
+const mem = require("../../app/popups/pick_memory");
 
 test("a chosen label is found again for the same step and the same words, however they are written", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-picks-"));

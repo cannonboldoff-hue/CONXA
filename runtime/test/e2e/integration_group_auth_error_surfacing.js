@@ -1,6 +1,6 @@
 "use strict";
 
-// Regression test for browser.js's getGroupAuthContext -> beginInteractiveAuth: a
+// Regression test for browser/group_auth.js's getGroupAuthContext -> beginInteractiveAuth: a
 // genuine chromium.launch() failure (missing/mid-install browser) used to be swallowed
 // by a detached, fire-and-forget background task, so the tool call returned an
 // optimistic "Sign in to X in the window that just opened" message even though no

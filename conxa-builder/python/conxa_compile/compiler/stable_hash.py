@@ -82,7 +82,7 @@ _FORM_FIELD_TAGS = frozenset({"input", "textarea", "select"})
 
 def form_field_part(tag: str, field: dict[str, Any] | None) -> str:
     """A form field's own markup, so two plain boxes differ: its id (unless handed out per render), form-field name,
-    placeholder and, for an input, type. Never what was typed. Mirrors runtime/app/page_scripts.js::extractDescriptor;
+    placeholder and, for an input, type. Never what was typed. Mirrors runtime/app/page_scripts/identity.js::extractDescriptor;
     runtime/test/fixtures/element_descriptor_cases.json pins both."""
     if tag not in _FORM_FIELD_TAGS or not isinstance(field, dict):
         return ""

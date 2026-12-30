@@ -7,7 +7,7 @@ const {
   detectPreExecDrift,
   assessDrift,
   bestLandmarkScore,
-} = require("../../app/drift");
+} = require("../../app/page/drift");
 
 // ── bestLandmarkScore (pure) ────────────────────────────────────────────────
 

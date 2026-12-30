@@ -1,6 +1,6 @@
 "use strict";
 
-// Tier 3/4 override-validation gate (run.js:validateOverrideSelector) — extends the
+// Tier 3/4 override-validation gate (resolution/override.js:validateOverrideSelector) — extends the
 // "resolver never blindly picks candidate[0]" invariant to the agent-recovery closing edge.
 // Mocks Playwright's page.locator(selector).all() so no real browser is needed; scoring itself
 // reuses the real resolver.js/resolve_adapter.js (not mocked).

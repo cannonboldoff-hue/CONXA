@@ -1,11 +1,11 @@
 "use strict";
 // Steps that run other steps: call_workflow, for_each and variant branches.
 
-const { tabsNow, freshTabs } = require("../tabs");
+const { tabsNow, freshTabs } = require("../page/tabs");
 const { interpolate } = require("../interpolate");
-const { MAX_CALL_DEPTH } = require("../call_workflow");
+const { MAX_CALL_DEPTH } = require("../runs/call_workflow");
 const { MAX_LOOP_ITERATIONS } = require("../run_config");
-const proof = require("../proof");
+const proof = require("../proof/proof");
 const { enumerateRows, splitListInput, readTableRows } = require("../resolution");
 const { probePresent } = require("../handlers");
 const { stepFailure } = require("./failures");
@@ -231,7 +231,7 @@ async function runForEachStep(ctx, state, step, page, i) {
         ctx.tracker.emit("for_each_row_fail", { si: i, row_index: idx, continued: onRowError === "continue" });
         if (onRowError !== "continue") {
           // Stopped with earlier items proven: that is partly done, not a plain failure. Running the whole list again
-          // would repeat what worked, so no recovery round or resume is offered (failure_response.js, server.js).
+          // would repeat what worked, so no recovery round or resume is offered (failure_response.js, server/execute/failed.js).
           if (!ctx.dryRun && proof.itemsVerdict(items) === "partly") {
             state.proof.items.push(report());
             bodyErr.partlyDone = true;
@@ -257,7 +257,7 @@ async function runForEachStep(ctx, state, step, page, i) {
   // (for_each_done below) that never reached the run's own result — a "continue" loop with rows
   // skipped, or an empty items list, could complete and report plain success with nothing (or
   // less than everything) actually done. Pushing into state.warnings surfaces it in the same
-  // "Warning:\n..." block the final result text already appends (server.js's _allWarnings).
+  // "Warning:\n..." block the final result text already appends (server/execute/result.js's _allWarnings).
   if (rowIds.length === 0) {
     state.warnings.push(`Loop at step ${i + 1} found no items to process — "${step.items_rows || step.items || "rows"}" was empty.`);
   } else if (failed > 0) {

@@ -6,9 +6,9 @@ const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
 
 const pageScripts = require("../../app/page_scripts");
-const evidence = require("../../app/evidence");
-const { routeTemplate } = require("../../app/route_template");
-const { waitForCompletion } = require("../../app/completion");
+const evidence = require("../../app/proof/evidence");
+const { routeTemplate } = require("../../app/proof/route_template");
+const { waitForCompletion } = require("../../app/proof/completion");
 
 const CLEAN = { busyCount: 0, regions: [] };
 const TRAY = { busyCount: 0, regions: ["Uploading 1 item"] };
@@ -268,7 +268,7 @@ test("a step page that cannot answer reads as 'cannot tell', not as quiet", asyn
 
 test("an answered data request is no longer pending even if its body is never read (LFB-020)", async () => {
   const { EventEmitter } = require("node:events");
-  const pageStatus = require("../../app/page_status");
+  const pageStatus = require("../../app/page/page_status");
   const page = Object.assign(new EventEmitter(), { url: () => "https://app.test/", mainFrame: () => "main", context: () => ({ on: () => {} }),
     frames: () => [], evaluate: async () => ({ busyCount: 0, regions: [] }) });
   pageStatus.attach(page);

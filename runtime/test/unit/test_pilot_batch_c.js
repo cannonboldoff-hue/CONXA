@@ -12,7 +12,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { runPlan } = require("../../app/run");
-const { createActionGuard, guardDecision } = require("../../app/cascade");
+const { createActionGuard, guardDecision } = require("../../app/recovery/cascade");
 
 let browser;
 test.before(async () => { browser = await chromium.launch({ headless: true }); });

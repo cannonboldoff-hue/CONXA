@@ -1,7 +1,7 @@
 import type { StepEditorDTO } from '../types/workflow'
 
 /** Must match conxa_compile/editor/placeholder_grammar.py PLACEHOLDER_RE and
- * runtime/run.js's interpolate() exactly — three independent scanners, one grammar
+ * runtime/app/interpolate.js's interpolate() exactly — three independent scanners, one grammar
  * (audit finding C3). Whitespace inside the braces (`{{ id }}`) is tolerated by all three.
  * `{{row.to}}` (one dot) is a column of the current row of a table loop, never an input. */
 const PLACEHOLDER = /\{\{\s*([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)?)\s*\}\}/g
@@ -104,7 +104,7 @@ export type VariableFormRow = {
 }
 
 /** A variable carrying a default is optional whether or not the box is ticked — the runtime
- * fills the default in before its required-input gate runs (runtime/server.js). Single source
+ * fills the default in before its required-input gate runs (runtime/app/server/execute/load_skills.js). Single source
  * of truth for the checkbox's checked+disabled state and for what gets saved. */
 export function isEffectivelyOptional(row: VariableFormRow): boolean {
   return row.optional || row.defaultValue.trim() !== ''

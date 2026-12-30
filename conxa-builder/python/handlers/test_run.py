@@ -210,7 +210,7 @@ def _extract_fork_pause(result: dict[str, Any]) -> dict[str, Any] | None:
 
 def _extract_guard_pause(result: dict[str, Any]) -> dict[str, Any] | None:
     """Pull {step_index, step_intent, remaining_irreversible, run_id} from an RT-9 guard pause
-    (runtime/app/server.js: the run stopped, parked, before a step that can't be undone), or None
+    (runtime/app/server/execute/pauses.js: the run stopped, parked, before a step that can't be undone), or None
     when `result` isn't one. Only `_meta` is trusted — there is deliberately no prose fallback,
     because a prose-matching extractor would treat any "resume_from" text as a pause of its own."""
     meta = result.get("_meta") if isinstance(result.get("_meta"), dict) else {}
@@ -533,7 +533,7 @@ def _matches_type(value: Any, type_name: str) -> bool:
 
 
 def _validate_answer_schema(answer: Any, output_schema: dict[str, Any] | None) -> list[str]:
-    """Same hand-rolled structural check as runtime/app/agent_span.js::validateAnswer
+    """Same hand-rolled structural check as runtime/app/runs/agent_span.js::validateAnswer
     (required fields + type + enum, not full JSON Schema) — mirrored here so a malformed Studio
     answer fails fast."""
     if not output_schema:
@@ -762,7 +762,7 @@ class TestRunMixin:
         # Diagnostic timing: each _mark() call reports elapsed time since this test started, so a
         # slow "Run Test" click can be broken down into real numbers (sandbox stage vs. skill-pack
         # sync vs. the runtime's own Chromium-launch phases) instead of one opaque wait. [runtime]
-        # marks relay test_phase log entries server.js emits — see runtime_tool.py's phase_sink.
+        # marks relay test_phase log entries server/execute/admit.js emits — see runtime_tool.py's phase_sink.
         _t0 = time.monotonic()
 
         def _mark(message: str) -> None:
@@ -775,7 +775,7 @@ class TestRunMixin:
                 except Exception:  # noqa: BLE001 — a progress mirror must never break the run
                     pass
             _mark(f"[runtime] {entry.get('phase', '?')} (+{entry.get('ms', 0) / 1000:.1f}s in-runtime)")
-            # EXEC-35: run_id first appears here (relayed from server.js's test_phase log lines),
+            # EXEC-35: run_id first appears here (relayed from server/execute/admit.js's test_phase log lines),
             # seconds before call_runtime_tool returns — capture it so cmd_cancel_test_workflow has
             # something to target, and honor a cancel click that arrived before it was known.
             run_id = entry.get("run_id")
@@ -1024,7 +1024,7 @@ class TestRunMixin:
             handed_off = None
             if payload.get("handoff_park"):
                 # Re-record from this step: let the runtime go of the parked page without closing it, so
-                # the recorder can take it over (runtime/app/server.js, _handoff_park).
+                # the recorder can take it over (runtime/app/server/execute/adopt_park.js, _handoff_park).
                 try:
                     released = call_runtime_tool(
                         runtime_dir, "execute_skill",

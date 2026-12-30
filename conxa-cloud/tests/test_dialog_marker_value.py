@@ -8,7 +8,7 @@ session.py::_drain_js_dialog_sync resolves it with the human's real answer and r
 
 This test covers the next hop only: build.py's MARKER_ACTIONS branch used to discard that
 payload for every marker except download_observed, so even a correctly-recorded answer was
-lost at compile time and runtime/app/handlers.js always replayed an empty string. Covers:
+lost at compile time and runtime/app/handlers/dialogs.js always replayed an empty string. Covers:
 - confirm/dismiss: the recorded {"type","message"} value survives, no input created.
 - prompt with typed text: the value's "value" field becomes {{dialog_answer}} and the step
   gets input_binding="dialog_answer" so the agent can supply it at replay time.

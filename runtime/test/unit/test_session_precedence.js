@@ -1,4 +1,4 @@
-// Session-file precedence (browser.js::_loadSessionForKey): a group app (or single
+// Session-file precedence (browser/session_files.js::_loadSessionForKey): a group app (or single
 // workspace) session lives in two files — an encrypted `<key>_state.json` and a plaintext
 // `<key>_raw_state.json` (written by Build Studio's _stage_runtime_auth, or a save that
 // fell back to saveRawSession). The loader must pick whichever is NEWEST, not always the
@@ -36,10 +36,10 @@ process.env.CONXA_DATA_DIR = tmpDataDir;
 process.env.CONXA_DIR = tmpDataDir;
 
 const browser = require("../../app/browser");
-const authManager = require("../../app/auth_manager");
+const authManager = require("../../app/sign_in/auth_manager");
 const { _loadSessionForKey } = browser;
 
-// Must match browser.js's own SESSIONS_DIR = CONXA_DATA_DIR/cache/sessions (module-level,
+// Must match browser/settings.js's own SESSIONS_DIR = CONXA_DATA_DIR/cache/sessions (module-level,
 // computed from the env vars set above) — _loadSessionForKey builds its paths from that
 // constant internally, so this test has to write into the same directory.
 const sessionsDir = path.join(tmpDataDir, "cache", "sessions");

@@ -8,7 +8,7 @@ const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { resolveStep } = require("../../app/resolution");
 const { clickWithWitness } = require("../../app/handlers");
-const { layer1Ladder } = require("../../app/cascade");
+const { layer1Ladder } = require("../../app/recovery/cascade");
 
 const WORDS = "Add a description or type / for actions";
 const PAGE = `<div id="ed" contenteditable="true"><p><span style="pointer-events:none" aria-hidden="true">${WORDS}</span></p></div>` +

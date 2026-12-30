@@ -1,15 +1,15 @@
 "use strict";
 // Running each skill's plan on the page, and telling a login redirect from a step failure.
 
-const { fingerprintName } = require("../../accessible_name");
-const authManager = require("../../auth_manager");
+const { fingerprintName } = require("../../page/accessible_name");
+const authManager = require("../../sign_in/auth_manager");
 const { runPlan, appendRecoveryEvent, isAuthFailure } = require("../../run");
 const { captureReAuth } = require("../../browser");
-const pickMemory = require("../../pick_memory");
-const popupMemory = require("../../popup_memory");
-const stepSkipMemory = require("../../step_skip_memory");
-const learnedSteps = require("../../learned_steps");
-const appKnowledgeFile = require("../../app_knowledge");
+const pickMemory = require("../../popups/pick_memory");
+const popupMemory = require("../../popups/popup_memory");
+const stepSkipMemory = require("../../popups/step_skip_memory");
+const learnedSteps = require("../../popups/learned_steps");
+const appKnowledgeFile = require("../../popups/app_knowledge");
 const { CONXA_DATA_DIR, SESSIONS_DIR } = require("../settings");
 const { log } = require("../logger");
 const { _appRefs } = require("../sign_in_wait");

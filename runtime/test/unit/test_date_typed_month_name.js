@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { chromium } = require("playwright");
 const { executeStep } = require("../../app/handlers");
-const { dateFromOffset, parseDateValue, formatForDisplay } = require("../../app/date_picker");
+const { dateFromOffset, parseDateValue, formatForDisplay } = require("../../app/page/date_picker");
 
 const stepFor = (format) => ({ type: "date_pick", selector: "#d", value: "{{date}}",
   identity_bundle: { signals: [{ engine: "css-id", selector: "#d", durability: 0.9 }] },

@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 /** The board's four one-tap check kinds — the rest stay reachable via "More check types". */
 const QUICK_ADD_TYPES = ['text_present', 'text_absent', 'url_changed', 'state_changed'] as const
 
-/** Runtime-recognized assertion types (see runtime/run.js verifyStep), grouped by what they
+/** Runtime-recognized assertion types (see runtime/app/proof/assertions.js verifyStep), grouped by what they
  *  observe. Groups are rendered as <optgroup>s in the order declared here. */
 export const ASSERTION_TYPE_GROUPS: { label: string; options: { value: string; label: string }[] }[] = [
   {

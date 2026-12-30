@@ -15,8 +15,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const pageScripts = require("../../app/page_scripts");
-const pageStatus = require("../../app/page_status");
-const { classifyFault, faultMessage, statusKind } = require("../../app/fault_classify");
+const pageStatus = require("../../app/page/page_status");
+const { classifyFault, faultMessage, statusKind } = require("../../app/proof/fault_classify");
 const { detectFault, runPlan } = require("../../app/run");
 
 // ─── fault_classify (pure) ─────────────────────────────────────────────────────────────────
@@ -197,7 +197,7 @@ test("runPlan: a navigation that ends in a 403 stops the run as a typed fault, s
 
 // ─── WF-6: an alert nobody answers, and a dropped connection ───────────────────────────────
 
-const { alertFault } = require("../../app/fault_classify");
+const { alertFault } = require("../../app/proof/fault_classify");
 
 function fakeDialog(type, message) {
   const d = { type: () => type, message: () => message, accepted: 0 };
@@ -254,7 +254,7 @@ test("detectFault: a data-changing request whose connection dropped during the s
 
 // ── wallAfter: the look after the plan's last step (LFB-017, LFB-018) ───────
 
-const { wallAfter } = require("../../app/fault_classify");
+const { wallAfter } = require("../../app/proof/fault_classify");
 const clean = { alerts: [], invalid: [], fields: [], invalidCount: 0, passwordBox: false, heading: "Reports" };
 const now = (extra) => ({ ...clean, ...extra });
 

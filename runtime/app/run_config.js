@@ -41,11 +41,11 @@ const SETTLE_TIMEOUT_MS            = envNumber("CONXA_SETTLE_TIMEOUT_MS", 60000)
 // Cap on tabs.js's "wait for a site-opened tab to navigate itself off about:blank" — a real
 // popup navigates within a couple seconds of opening; one that hasn't in NAV_SETTLE_CAP_MS
 // isn't going to, so this bounds that wait independently of the full settle/page-load budget
-// (same pattern as run.js's networkidle cap below).
+// (same pattern as run/page_watch.js's networkidle cap below).
 const NAV_SETTLE_CAP_MS            = envNumber("CONXA_NAV_SETTLE_CAP_MS", 10000);
 
 // BUILD-30: a virtualized grid's target row isn't in the DOM until scrolled into range —
-// resolution.js scrolls-and-re-gathers on a miss when the step carries real evidence of
+// resolution/resolve_step.js scrolls-and-re-gathers on a miss when the step carries real evidence of
 // virtualization (a compiled handler_hints.virtualized_container hint, or an entity binding).
 // Kill switch first: CONXA_VIRTUAL_SCROLL=0 disables the whole feature and restores today's
 // behavior exactly (a virtualized row fails like any other miss, no cascade for entity_not_found).

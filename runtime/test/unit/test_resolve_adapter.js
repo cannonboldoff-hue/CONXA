@@ -3,8 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { signalToLocator, gatherCandidates, bundleFingerprint, roleLocator, textLocator, toLocator, _sha256 } = require("../../app/resolve_adapter");
-const { resolve } = require("../../app/resolver");
+const { signalToLocator, gatherCandidates, bundleFingerprint, roleLocator, textLocator, toLocator, _sha256 } = require("../../app/recovery/resolve_adapter");
+const { resolve } = require("../../app/page/resolver");
 
 const idInterp = (s) => s;  // identity interpolate for tests
 

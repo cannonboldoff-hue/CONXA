@@ -5,7 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
-const { pageListeners } = require("../../app/tabs");
+const { pageListeners } = require("../../app/page/tabs");
 
 function fakePage() {
   const pg = new EventEmitter();

@@ -1,12 +1,12 @@
 "use strict";
 // Names: what a step's element was recorded as, what is asked for now, and when a near name is in doubt.
 
-const { sameName, liveName, placedName, scoreCandidate } = require("../resolver");
-const { bundleFingerprint } = require("../resolve_adapter");
-const { fingerprintName, stripKeyboardShortcutTail, LABELLED_TAGS, MAX_NAME_CHARS } = require("../accessible_name");
-const { ACT_AT_SCORE, normLabel } = require("../choice");
+const { sameName, liveName, placedName, scoreCandidate } = require("../page/resolver");
+const { bundleFingerprint } = require("../recovery/resolve_adapter");
+const { fingerprintName, stripKeyboardShortcutTail, LABELLED_TAGS, MAX_NAME_CHARS } = require("../page/accessible_name");
+const { ACT_AT_SCORE, normLabel } = require("../popups/choice");
 const { interpolate } = require("../interpolate");
-const { parseDateInput } = require("../date_picker");
+const { parseDateInput } = require("../page/date_picker");
 const { unique, asObject, asArray } = require("../step_utils");
 const { isInertBinding, LIVE_TEXT_CHARS } = require("./rows");
 

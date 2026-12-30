@@ -477,7 +477,7 @@ def resolve_runtime_dir() -> Path | None:
 
 
 def resolve_conxa_data_dir() -> Path:
-    """Resolve CONXA_DATA_DIR (user-writable; mirrors runtime/server.js logic)."""
+    """Resolve CONXA_DATA_DIR (user-writable; mirrors runtime/app/server/settings.js logic)."""
     env_dir = os.environ.get("CONXA_DATA_DIR", "").strip()
     if env_dir:
         return Path(env_dir)
@@ -504,7 +504,7 @@ def sync_skill_pack(
     """Copy source_dir → <runtime_dir>/skill-packs/<company>/, then bust the manifest cache.
 
     Each skill is written straight into a <group_id>/<slug>/v<version>/ directory with a
-    `current` junction pointing at it: runtime/skill_loader.js only ever reads
+    `current` junction pointing at it: runtime/app/packs/skill_loader.js only ever reads
     <group_id>/<slug>/current/manifest.json, and that junction is normally created by
     runtime/sync.js after a real cloud delta sync. A locally built, unpublished (or
     rebuilt-since-published) skill pack has no sync_endpoint token for this sandbox, so that sync

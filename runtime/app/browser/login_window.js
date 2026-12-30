@@ -3,8 +3,8 @@
 
 const { chromium } = require("../host_bridge").hostRequire("playwright");
 const hostBrowser = require("../host_browser");
-const loginDecisionLog = require("../login_decision_log");
-const { RUN_VIEWPORT } = require("../page_geometry");
+const loginDecisionLog = require("../sign_in/login_decision_log");
+const { RUN_VIEWPORT } = require("../page/page_geometry");
 const { LOGIN_WAIT_MS, LOGIN_CLOSE_GRACE_MS } = require("./settings");
 const { _rejectReasonForProtectedUrl, _isBlankUrl } = require("./sites");
 const { refreshAppState } = require("./saved_state");

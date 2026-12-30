@@ -33,7 +33,7 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
       : (playwrightDefault && fs.existsSync(playwrightDefault)) ? playwrightDefault
       : primaryChromium;
 }
-// Pass both dirs to browser.js
+// Pass both dirs to browser/settings.js
 process.env.CONXA_DIR      = CONXA_DIR;
 process.env.CONXA_DATA_DIR = CONXA_DATA_DIR;
 }

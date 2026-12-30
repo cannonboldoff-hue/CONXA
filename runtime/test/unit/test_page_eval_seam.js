@@ -15,7 +15,7 @@ test("check_page_eval_seam passes against the current runtime/app/ tree", () => 
 });
 
 test("countOn/evalOn are exported from page_eval.js and honor a deadline", async () => {
-  const { countOn, evalOn, EVAL_TIMED_OUT } = require("../../app/page_eval");
+  const { countOn, evalOn, EVAL_TIMED_OUT } = require("../../app/page/page_eval");
   const hungLocator = { count: () => new Promise(() => {}) };
   const started = Date.now();
   const r = await countOn(hungLocator, 40);

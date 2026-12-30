@@ -12,13 +12,13 @@
 //       → interpolate.js · step_utils.js · run_config.js · recovery_log.js
 //         uploads.js · retry_budget.js (leaves)
 //
-// Everything below remains exported from here unchanged — server.js and the
+// Everything below remains exported from here unchanged — server/ and the
 // test suite import through this barrel.
 
 const { mapErrorToCode } = require("./tracker");
-const { appendRecoveryEvent } = require("./recovery_log");
+const { appendRecoveryEvent } = require("./recovery/recovery_log");
 const { interpolate } = require("./interpolate");
-const { checkRetryBudget: _checkRetryBudget, clearRetryBudget } = require("./retry_budget");
+const { checkRetryBudget: _checkRetryBudget, clearRetryBudget } = require("./recovery/retry_budget");
 const { rootCandidates, frameScopedInventory, gateLocator, validateOverrideSelector } = require("./resolution");
 const {
   stepAssertions,
@@ -26,7 +26,7 @@ const {
   verifyStep,
   hasRequiredAssertion,
   needsStateChangedBaseline,
-} = require("./assertions");
+} = require("./proof/assertions");
 const {
   NOOP_STEP_TYPES,
   probePresent,
@@ -34,8 +34,8 @@ const {
   enrichStepsWithRecovery,
   applyStepOverrides,
 } = require("./handlers");
-const { recoverWithSelector, a11yRecoveryName, layer1Ladder, recoverStep } = require("./cascade");
-const { resolveUploadPaths, extractZipOnce, uniqueDownloadName } = require("./uploads");
+const { recoverWithSelector, a11yRecoveryName, layer1Ladder, recoverStep } = require("./recovery/cascade");
+const { resolveUploadPaths, extractZipOnce, uniqueDownloadName } = require("./page/uploads");
 const { stepFailure } = require("./run/failures");
 const {
   uploadFileName,
@@ -60,7 +60,7 @@ const { runPlan } = require("./run/plan");
 const { sweepOldRuns } = require("./run/old_runs");
 const { countSurface } = require("./run/popup_controls");
 
-// checkRetryBudget is exported for server.js's budget enforcement; kept under its
+// checkRetryBudget is exported for server/execute/admit.js's budget enforcement; kept under its
 // own name to make the "budget is checked there, not here" split explicit.
 const checkRetryBudget = _checkRetryBudget;
 

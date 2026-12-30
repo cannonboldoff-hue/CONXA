@@ -18,7 +18,7 @@ const assert = require("node:assert");
 
 const pageScripts = require("../../app/page_scripts");
 const { runPlan, noteTypedBox, checkTypedBoxes, typedRecheckKeys, dismissNativeQuestions } = require("../../app/run");
-const { buildForkRequest } = require("../../app/fork_pause");
+const { buildForkRequest } = require("../../app/popups/fork_pause");
 
 // ─── BUILD-110 (1): the page functions ─────────────────────────────────────────────────────
 
@@ -226,7 +226,7 @@ test("a box the recording answered (the next step is its answer) is not asked ab
 
 test("resume with OK: the box is accepted, the step is not repeated, the run goes on", async () => {
   const d = fakeDialog("confirm", "Delete order 42?");
-  const q = [d]; // the box carried over from the paused call (server.js hands the park's queue on)
+  const q = [d]; // the box carried over from the paused call (server/execute hands the park's queue on)
   const { page, result } = await run(PLAN(), { __fork_choice_0: "OK", __fork_agent_0: 1, __fork_acted_0: 1 }, { answerPopups: true }, q, fakeDialog("confirm", "x"));
   assert.strictEqual(d.accepted, 1);
   assert.strictEqual(d.dismissed, 0);

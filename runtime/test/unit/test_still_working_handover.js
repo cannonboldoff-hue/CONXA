@@ -18,7 +18,7 @@ const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
 
 const pageScripts = require("../../app/page_scripts");
-const proof = require("../../app/proof");
+const proof = require("../../app/proof/proof");
 const { runPlan, resolveLaterProofs } = require("../../app/run");
 
 const CLEAN = { busyCount: 0, regions: [] };

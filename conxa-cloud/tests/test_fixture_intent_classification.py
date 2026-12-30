@@ -5,7 +5,7 @@ class, label and DOM position all drift (test H-1 in `docs/archive/testing-histo
 That only works if recovery is allowed to re-resolve the step.
 
 PROD-3 gives an irreversible step Layer 1 and nothing more — no a11y re-resolution, no agent
-park, at any tier (`runtime/app/cascade.js`, `runtime/app/server.js`). So the moment the fixture's
+park, at any tier (`runtime/app/recovery/cascade.js`, `runtime/app/server.js`). So the moment the fixture's
 button reads as a commit action, H-1 becomes unwinnable by construction: the step can only ever
 fail closed. That is exactly what happened while the button was labelled "Submit" — the compiled
 intent was `click_submit_button`, `commit_intent_hit` matched the default

@@ -1,12 +1,12 @@
 "use strict";
 // Asking the person who is watching: popup pauses, which option or element, and hand-over.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
-const popupMemory = require("../popup_memory");
-const { normLabel } = require("../choice");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
+const popupMemory = require("../popups/popup_memory");
+const { normLabel } = require("../popups/choice");
 const { asArray } = require("../step_utils");
-const handover = require("../handover");
+const handover = require("../runs/handover");
 const { stepFailure } = require("./failures");
 const { stepKeyOf } = require("./step_info");
 
@@ -98,7 +98,7 @@ function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, know
       agent: true,
       ...(personOnly ? { personOnly: true } : {}), // a notice or a form in the way: no model closes it, only a person
       acted: !!acted,
-      ...(probe && probe.native ? { native: true } : {}), // the page's own OK/Cancel box: answered by run.js, not clicked
+      ...(probe && probe.native ? { native: true } : {}), // the page's own OK/Cancel box: answered by run/popup_answer.js, not clicked
       ...(probe && probe.shim ? { shim: true } : {}), // refused in the page (armBoxShim): OK runs the step again with OK armed
       // The popup's text boxes the person may type into, and what identifies it, so the answer can be kept.
       ...(probe && !probe.native ? { fields: asArray(probe.fields), signature: popupMemory.signatureOf(probe), stepKey: stepKeyOf(step, i) } : {}),

@@ -3,7 +3,7 @@
 A virtualized grid (AG Grid, react-window, TanStack Virtual, Angular CDK) only renders the rows
 currently in the scrolled viewport — a target row recorded further down the list is not in the
 DOM at all until the runtime scrolls it into range. Without this, a virtualized row's step fails
-identically to genuine breakage (see runtime/app/resolution.js's scroll-and-re-gather, which
+identically to genuine breakage (see runtime/app/resolution/resolve_step.js's scroll-and-re-gather, which
 reads handler_hints.virtualized_container).
 
 Deterministic only, built from the ancestor chain and outer_html the recorder already captures

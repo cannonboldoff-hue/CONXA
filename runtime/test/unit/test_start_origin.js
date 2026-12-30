@@ -4,7 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
-const { followStartOrigin, originOf, pyEscape } = require("../../app/start_origin");
+const { followStartOrigin, originOf, pyEscape } = require("../../app/page/start_origin");
 const { interpolate } = require("../../app/interpolate");
 
 const nav = (url) => ({ type: "navigate", url });

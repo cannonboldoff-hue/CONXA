@@ -244,7 +244,7 @@ test("a 401/403 tracking flush marks the workspace refused; a 2xx clears it; a 5
   await withTempDataDir(async () => {
     delete require.cache[require.resolve("../../app/tracker")];
     const { createTracker } = require("../../app/tracker");
-    const accessRefused = require("../../app/access_refused");
+    const accessRefused = require("../../app/sign_in/access_refused");
     accessRefused._reset();
     const flushTo = async (port) => {
       const tracker = createTracker(

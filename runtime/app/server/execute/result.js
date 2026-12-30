@@ -1,10 +1,10 @@
 "use strict";
 // A run that got through its plan: close down, clear what a failure would have kept, and word the answer.
 
-const { capture } = require("../../page_geometry");
+const { capture } = require("../../page/page_geometry");
 const { appendRecoveryEvent, clearRetryBudget } = require("../../run");
-const recoveryStage = require("../../recovery_stage");
-const proofMod = require("../../proof");
+const recoveryStage = require("../../recovery/recovery_stage");
+const proofMod = require("../../proof/proof");
 const { log } = require("../logger");
 const { closeDown } = require("./end");
 

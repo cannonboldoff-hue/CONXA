@@ -5,7 +5,7 @@
 const test   = require("node:test");
 const assert = require("node:assert");
 
-const reg = require("../../app/run_registry");
+const reg = require("../../app/runs/run_registry");
 
 const apps = [{ id: "sf", name: "Salesforce", key: "ws__sf" }, { id: "gd", name: "Google Drive", key: "ws__gd" }];
 const state = { "ws__sf": "signed_in", "ws__gd": "waiting" };
@@ -136,7 +136,7 @@ test("recordCallResult skips a refusal that never showed the id, and a hand-off 
 });
 
 test("a hand-over pause that names the run id reads back as paused, then the self-resume finishes under the same id", async () => {
-  const { buildHandoverRequest } = require("../../app/handover");
+  const { buildHandoverRequest } = require("../../app/runs/handover");
   const page = { url: () => "https://x.example", screenshot: async () => Buffer.from("s"), isClosed: () => false };
   const pause = await buildHandoverRequest(page, { message: "Please sign" }, 1, { runId: "r_ho" });
   assert.strictEqual(reg.recordCallResult("r_ho", "s", pause), true, "the pause shows the id, so it is recorded");

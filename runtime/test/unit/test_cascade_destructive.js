@@ -16,7 +16,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { recoverStep } = require("../../app/cascade");
+const { recoverStep } = require("../../app/recovery/cascade");
 
 function fakeTracker() {
   const events = [];
@@ -117,7 +117,7 @@ test("control: a NON-destructive step runs the a11y stage (proves the skip above
 // WF-9: a "send" step whose action went out but whose check failed was clicked again 7 times. A step that cannot
 // be undone is never dispatched a second time on the strength of a failed check.
 test("a destructive step that already acted and failed its check is blocked, not clicked again", async () => {
-  const { createActionGuard, guardDecision } = require("../../app/cascade");
+  const { createActionGuard, guardDecision } = require("../../app/recovery/cascade");
   const page = {
     url: () => "https://x.test/start",
     locator: () => ({ first: () => ({ waitFor: async () => { throw new Error("not attached"); } }), count: async () => 0 }),

@@ -15,7 +15,7 @@
  *                              e.g. a finished login) or a whole run's worth (run_end)
  *
  * Every other client (Claude Desktop, the scheduler, the Build Studio sandbox) never
- * sets these, so endpoint() returns null and browser.js's existing chromium.launch()
+ * sets these, so endpoint() returns null and browser/contexts.js's existing chromium.launch()
  * path is exercised exactly as before — this module is inert for them.
  *
  * Electron's CDP target does NOT support Target.createBrowserContext or
@@ -29,7 +29,7 @@
 
 const httpClient = require("./http_client");
 const { hostRequire } = require("./host_bridge");
-const { evalOn } = require("./page_eval");
+const { evalOn } = require("./page/page_eval");
 const pageScripts = require("./page_scripts");
 const chromium = hostRequire("playwright").chromium;
 
@@ -141,7 +141,7 @@ async function _seedStorageState(context, page, storageState) {
   await page.unroute("**/*", standIn).catch(() => {});
 }
 
-// Borrow Execute's browser for one run. Returns the same shape browser.js's
+// Borrow Execute's browser for one run. Returns the same shape browser/contexts.js's
 // _buildExecContext() returns ({ browser, context }), plus `page` (the view Execute
 // already created — callers must use this instead of context.newPage(), which
 // Electron doesn't support) and `hostOwned: true` so teardownExecBrowser() knows to
@@ -231,7 +231,7 @@ function setInputOpen({ runId, open }) {
 // one login per missing app, all under the same runId). Without it the run is over and Execute
 // destroys every view plus the partition.
 // The CDP `browser` handle itself is only ever disconnected (see
-// teardownExecBrowser in browser.js) — closing it would tear down Execute's whole
+// teardownExecBrowser in browser/contexts.js) — closing it would tear down Execute's whole
 // browser process out from under the app.
 function release({ runId, tabId }) {
   const req = tabId ? _controlPost("close_view", { runId, tabId }) : _controlPost("run_end", { runId });

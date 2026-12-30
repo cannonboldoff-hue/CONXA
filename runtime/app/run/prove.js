@@ -1,18 +1,18 @@
 "use strict";
 // Proof of Done: what a step proved, deferred proofs and the goal check.
 
-const { appendRecoveryEvent } = require("../recovery_log");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
 const { interpolate } = require("../interpolate");
-const fork = require("../fork");
-const appKnowledge = require("../app_knowledge");
-const { DEADLINE_MARGIN_MS } = require("../completion");
-const proof = require("../proof");
-const effectProbes = require("../effect_probes");
-const { freshLook } = require("../fresh_look");
-const { runLooks, watchForWords } = require("../result_probes");
+const fork = require("../popups/fork");
+const appKnowledge = require("../popups/app_knowledge");
+const { DEADLINE_MARGIN_MS } = require("../proof/completion");
+const proof = require("../proof/proof");
+const effectProbes = require("../proof/effect_probes");
+const { freshLook } = require("../proof/fresh_look");
+const { runLooks, watchForWords } = require("../proof/result_probes");
 const { asArray, asObject } = require("../step_utils");
 const { resolveStep } = require("../resolution");
-const { stepAssertions, verifyStep, hasRequiredAssertion } = require("../assertions");
+const { stepAssertions, verifyStep, hasRequiredAssertion } = require("../proof/assertions");
 const { stepFailure, unconfirmedStop } = require("./failures");
 const { uploadFileName, openedTabOf, FILE_SAVED, laterCheckOf } = require("./step_info");
 const { landedAsRecorded } = require("./sign_in");
@@ -165,7 +165,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   const g = weak || (onlyALine && gate) ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });
   if (heldValue) checks.push({ rung: "completed", witness: "target", role: "support", answer: "yes" });
-  // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers.js). It
+  // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers/files.js). It
   // starts no work, so no gate runs for it; the press that sends the files is gated like an upload.
   if (proof.effectKind(step) === "choose_files") {
     checks.push({ rung: "accepted", witness: "target", role: "support", answer: (filesChosen && filesChosen.answer) || "cant_tell" });

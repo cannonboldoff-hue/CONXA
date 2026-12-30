@@ -7,7 +7,7 @@ const { _resolveGroup, _appKey } = require("./groups");
 const { refreshAppState } = require("./saved_state");
 const { _loadSessionForKey, _captureState, _persistSession, authCache } = require("./session_files");
 
-// A person signed in again on a run's own page, mid-run (server.js sign-in park): keep that app's fresh session so
+// A person signed in again on a run's own page, mid-run (server/execute/sign_in_lost.js sign-in park): keep that app's fresh session so
 // the next run starts signed in. Sliced to the one app, same as a sign-in window's save (refreshAppState).
 async function saveReAuthState(workspace_id, groupId, appId, context, hostOwned, pages, authManager, logFn, bucket) {
   const group = _resolveGroup(workspace_id, groupId);
@@ -60,9 +60,9 @@ async function captureReAuth(workspace_id, loginUrl, authManager, sessionsDir, l
     return {
       authPending: false,
       loginUrl: app.login_url,
-      // hasAuthDefinition: whether server.js should AUTO-retry this run (see its session_expired
+      // hasAuthDefinition: whether server/execute/run_skills.js should AUTO-retry this run (see its session_expired
       // handler) instead of only telling the person to call execute_skill again by hand — see
-      // server.js's own comment on why that's safe now, but only for an app whose sign-in is
+      // server/execute/run_skills.js's own comment on why that's safe now, but only for an app whose sign-in is
       // detected via a learned definition (P0: Application Authentication Recording), never the
       // generic ladder: the whole reason mid-run auto-login was deliberately left out before was
       // that generic detection wasn't confident enough to trust unattended.

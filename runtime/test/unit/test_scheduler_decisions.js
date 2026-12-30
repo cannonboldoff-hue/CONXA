@@ -10,7 +10,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
-const { computeActions, classifyRunResult, submittedResume } = require("../../app/scheduler_daemon");
+const { computeActions, classifyRunResult, submittedResume } = require("../../app/schedule/scheduler_daemon");
 
 const NOW = new Date(2026, 7, 26, 9, 0); // Wed Aug 26 2026 09:00 local
 
@@ -145,7 +145,7 @@ test("while another run holds the turn, due work waits and is never skipped", ()
 
 test("the waiting queue survives a restart; a broken file means an empty queue", () => {
   const fs = require("fs"), os = require("os"), path = require("path");
-  const { loadQueued } = require("../../app/scheduler_daemon");
+  const { loadQueued } = require("../../app/schedule/scheduler_daemon");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-q-"));
   const f = path.join(dir, "queue.json");
   assert.deepStrictEqual(loadQueued(f), []);
@@ -157,7 +157,7 @@ test("the waiting queue survives a restart; a broken file means an empty queue",
 
 test("a scheduled list is run by the app's backend and its own words are what the schedule remembers", async () => {
   const fs = require("fs"), os = require("os"), path = require("path");
-  const { runListJob } = require("../../app/scheduler_daemon");
+  const { runListJob } = require("../../app/schedule/scheduler_daemon");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-list-"));
   const schedule = { id: "sch_1", slug: "pay", workspace_id: "w", list: { folder: "C:/in", headers: ["a"], match: { x: "a" } } };
   const spawnFn = (cmd, args) => {
@@ -178,7 +178,7 @@ test("a scheduled list is run by the app's backend and its own words are what th
 });
 
 test("a missing sign-in is 'waiting', not 'failed'; it is tried again later and stops after the cap", () => {
-  const { waitingDecision } = require("../../app/scheduler_daemon");
+  const { waitingDecision } = require("../../app/schedule/scheduler_daemon");
   const text = "GST is not signed in — the saved sign-in is missing or has expired — and a scheduled run has nobody to sign in. Sign in on this machine.";
   assert.strictEqual(classifyRunResult(text), "waiting");
   assert.strictEqual(classifyRunResult("Something else broke"), "failed");

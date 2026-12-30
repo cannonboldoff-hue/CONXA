@@ -1,11 +1,11 @@
 "use strict";
 // Controls inside a popup: finding it, pressing a button, filling boxes and confirming it closed.
 
-const { appendRecoveryEvent } = require("../recovery_log");
-const fork = require("../fork");
+const { appendRecoveryEvent } = require("../recovery/recovery_log");
+const fork = require("../popups/fork");
 const { asArray } = require("../step_utils");
-const { pollNegative } = require("../assertions");
-const { clickFirst } = require("../locators");
+const { pollNegative } = require("../proof/assertions");
+const { clickFirst } = require("../page/locators");
 const { stepFailure } = require("./failures");
 const { observeDialog } = require("./page_watch");
 const { dismissNativeQuestions } = require("./native_box");

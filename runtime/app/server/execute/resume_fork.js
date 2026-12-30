@@ -2,15 +2,15 @@
 // Resuming a popup pause: checking the person's (or agent's) answer against the parked question and remembering it.
 
 const { appendRecoveryEvent } = require("../../run");
-const _getParkedRecovery    = require("../../recovery_park").getParked;
-const _setParkedRecovery    = require("../../recovery_park").setParked;
+const _getParkedRecovery    = require("../../recovery/recovery_park").getParked;
+const _setParkedRecovery    = require("../../recovery/recovery_park").setParked;
 
 // Outcome-fork pause/resume: a popup decision only a person can make. A planned pause, never
 // recovery -- and a human (not a model) answers it; see fork_pause.js's header.
-const pickMemory = require("../../pick_memory");
-const popupMemory = require("../../popup_memory");
-const stepSkipMemory = require("../../step_skip_memory");
-const { validateForkAnswer, buildForkRequest, checkReviewRetry, clearReviewRetry, REVIEW_RETRY_MAX } = require("../../fork_pause");
+const pickMemory = require("../../popups/pick_memory");
+const popupMemory = require("../../popups/popup_memory");
+const stepSkipMemory = require("../../popups/step_skip_memory");
+const { validateForkAnswer, buildForkRequest, checkReviewRetry, clearReviewRetry, REVIEW_RETRY_MAX } = require("../../popups/fork_pause");
 const { CONXA_DATA_DIR } = require("../settings");
 const { _unansweredNativeBoxes, _discardPark } = require("../parks");
 const { err } = require("../replies");
@@ -19,12 +19,12 @@ const { _versionOf } = require("./load_skills");
 
 async function resumeFork(r) {
   // Outcome-fork resume: a person answered "which option for this popup?". Like a hand-over there
-  // is no page-drift refusal (the person may have clicked in the page themselves; run.js looks
+  // is no page-drift refusal (the person may have clicked in the page themselves; run/popup_answer.js looks
   // again), but an unusable answer gets a bounded re-ask rather than a failure.
   // A call that names an outcome_fork step AND carries an answer, with no matching fork park,
   // is refused outright: restarting on a fresh page would answer a popup that is not there.
   // A guard pause parked AT a fork's index (a destructive option, test guard on) is a different
-  // park and falls through to the guard resume below.
+  // park and falls through to the guard resume in resume_guard.js.
   const _forkAnswerKey = String(r.primary.resumeFrom);
   // EXEC-49 P5: an agent-answered popup can pause at a step that is not a fork, so the step type no
   // longer decides; the park (forkStepIndex === resume_from) does. An agent_span keeps its own path.

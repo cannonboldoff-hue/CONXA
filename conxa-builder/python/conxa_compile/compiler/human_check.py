@@ -1,7 +1,7 @@
 """Robot checks (reCAPTCHA, hCaptcha, Cloudflare Turnstile): a wall no workflow can get past by itself.
 
 A click inside one is not a repeatable step. It is recorded, left out at compile, and put to the person, who can add a
-hand-over step so someone does the check on each run (WF-8 8.13). Mirrored in runtime/app/human_check.js, which stops
+hand-over step so someone does the check on each run (WF-8 8.13). Mirrored in runtime/app/page/human_check.js, which stops
 a run that meets one instead of acting on it.
 """
 

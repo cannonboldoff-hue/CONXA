@@ -31,7 +31,7 @@ _ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 
 # How long a cached runtime process sits idle (no in-flight calls) before it's torn
 # down. Not the runtime's own 90s headless-Chromium cache timeout (runtime/app/
-# browser.js's IDLE_MS) — that's a different concern (one cached browser instance,
+# sign_in/browser_session.js's IDLE_MS) — that's a different concern (one cached browser instance,
 # and it's skipped entirely for Studio's watch-mode test runs anyway). This covers a
 # realistic test -> tweak workflow -> retest cadence without leaving a Chromium-
 # holding process alive indefinitely once the user steps away.
@@ -308,7 +308,7 @@ def call_runtime_tool(
 
     ``phase_sink``, if given, is called live (from the stderr-reader thread, so
     it must be thread-safe) with each ``test_phase`` diagnostic entry the runtime
-    logs via server.js's ``log()`` — host-lock wait, the two sequential Chromium
+    logs via server/logger.js's ``log()`` — host-lock wait, the two sequential Chromium
     launches inside getCachedBrowser, and time-to-first-step. Lets a slow "Run
     Test" click be broken down into real numbers instead of one opaque wait.
     """
