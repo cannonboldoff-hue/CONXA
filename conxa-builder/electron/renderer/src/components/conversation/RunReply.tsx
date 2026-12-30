@@ -130,8 +130,14 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
             <p className="break-all">
               {files.paths.length > 3 ? `${files.paths.length} files attached.` : files.paths.map((p) => p.split(/[\\/]/).pop()).join(', ')}
             </p>
+            {files.note && <p>{files.note}</p>}
+            {files.list && reply.tool === 'run' && reply.check?.length ? (
+              <p role="status" className="text-amber-400">
+                Check {reply.check.map((n) => found.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')} before you open the list. Your message went on after it{reply.left_out ? `, and this may have been left out: “${reply.left_out}”` : ''}.
+              </p>
+            ) : null}
             {files.list && (
-              <Button variant="outline" size="sm" disabled={openGuide.isPending} onClick={() => openGuide.mutate({ kind: 'list', ...guide, answers: emptyList(files.list) })}>
+              <Button variant="outline" size="sm" disabled={openGuide.isPending} onClick={() => openGuide.mutate({ kind: 'list', ...guide, answers: emptyList(files.list, files.note) })}>
                 {files.rows ? `Open this list (${files.rows} ${files.rows === 1 ? 'row' : 'rows'})` : 'Open this list'}
               </Button>
             )}

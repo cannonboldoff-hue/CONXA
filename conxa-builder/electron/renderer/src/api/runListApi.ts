@@ -6,15 +6,17 @@ export type Reading = { kind: 'date'; order: 'DMY' | 'MDY' | 'YMD' } | { kind: '
 export type Readings = Record<string, Reading>
 
 export type ListFile = {
+  /** Made by Conxa from an attached folder. */
+  from_folder?: boolean
   /** The spreadsheet row number of each data row. */
-  lines?: number[]
+  lines?: (number | string)[]
   headers: string[]
   rows: number
   sample: Record<string, string>[]
   match: Record<string, string>
   matched_by: 'saved' | 'names'
   /** Per field: "saved" or "name" are sure; "similar" or "values" are a guess Conxa wants the person to look at. */
-  how: Record<string, 'saved' | 'name' | 'similar' | 'values'>
+  how: Record<string, 'saved' | 'name' | 'similar' | 'values' | 'model'>
   /** Per field: why the chosen column looks wrong, in plain words. */
   warnings: Record<string, string>
   readings: Readings
@@ -34,6 +36,9 @@ export type ListProgress = {
   failed: number
   failed_rows?: number[]
   skipped?: number
+  /** Folder lists: left out because another list had sent the file, or because it changed. */
+  before?: number
+  changed?: number
   remaining: number
   unknown: number[]
   results_path: string

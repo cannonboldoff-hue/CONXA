@@ -24,10 +24,12 @@ export type ListAnswers = {
   skip: number[]
   fixes: Record<string, Record<string, string>>
   auto?: ListAuto
+  /** What Conxa left out of a list it made from a folder, said again inside the list's own conversation. */
+  note?: string
 }
 
 export const emptySchedule = (): ScheduleAnswers => ({ values: {}, skipped: [] })
-export const emptyList = (path?: string): ListAnswers => ({ ...(path ? { path } : {}), picks: {}, readings: {}, skip: [], fixes: {} })
+export const emptyList = (path?: string, note?: string): ListAnswers => ({ ...(path ? { path } : {}), ...(note ? { note } : {}), picks: {}, readings: {}, skip: [], fixes: {} })
 
 const isGuide = (i: ThreadItem) => i.kind === 'card' && (i.card_type === 'guided_schedule' || i.card_type === 'guided_list')
 const REQUEST_TOOLS = ['run', 'run_many', 'schedule']
@@ -135,7 +137,7 @@ export function listQuestion(workflow: MyWorkflow, file: ListFile | undefined, a
   if (!file) return { ask: 'file' }
   for (const field of [...workflow.inputs.filter((i) => !i.optional), ...workflow.inputs.filter((i) => i.optional)]) {
     const how = file.how[field.name]
-    if (how === 'similar' || how === 'values') return { ask: 'guess', field }
+    if (how === 'similar' || how === 'values' || how === 'model') return { ask: 'guess', field }
     if (!file.match[field.name] && a.picks[field.name] !== '' && !(field.optional && file.matched_by === 'saved')) return { ask: 'column', field }
   }
   return null

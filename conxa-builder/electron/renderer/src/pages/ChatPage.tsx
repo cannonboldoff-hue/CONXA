@@ -16,6 +16,7 @@ import { useRunQueue } from '@/store/runQueue'
 import { claimRequest, holdsTurn, releaseRequest } from '@/lib/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
+import { putBack } from '@/store/attachStore'
 import { useThreadStore, selectThread } from '@/store/threadStore'
 import { getDemo, guideSteps } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
@@ -102,13 +103,7 @@ export function ChatPage() {
   const approve = useCallback(async (reply: ChatReply, itemId: string) => {
     if (reply.tool !== 'run' || reply.ask_first !== false || reply.check?.length || reply.overrode) return
     const files = reply.files
-    if (files && !(files.list || files.read || files.upload)) return
-    if (files?.list) {
-      // A spreadsheet that could also be the file to upload is the person's call.
-      // The list conversation matches and checks; nothing runs until the person's own yes.
-      if (!files.upload && chatId) openList({ kind: 'list', workspace_id: reply.workspace_id, skill: reply.skill, chat_id: chatId, answers: emptyList(files.list) })
-      return
-    }
+    if (files && (files.note || !(files.read || files.upload))) return   // a note says something was not used; a list never starts here
     if (files?.read && !choseAutoApprove()) return
     // One request, one run: a press of this card's own Run now that got in first, or one already started or queued, wins (EZ-58).
     const taken = () => useRunStore.getState().active?.chat?.itemId === itemId || Boolean(useRunQueue.getState().queues[itemId])
@@ -126,7 +121,11 @@ export function ChatPage() {
     } finally {
       releaseRequest(itemId)
     }
-  }, [openList, qc, chatId])
+  }, [qc, chatId])
+
+  // The chat on screen now: an answer that arrives after the person moved on must not pull them back.
+  const here = useRef<string | undefined>(chatId)
+  useEffect(() => { here.current = chatId; return () => { here.current = undefined } }, [chatId])
 
   const sendRun = useCallback(async (text: string, files?: string[]) => {
     if (!threadId || !chatId) return
@@ -148,11 +147,19 @@ export function ChatPage() {
       void qc.invalidateQueries({ queryKey: ['chats'] })
     }
     const card = requestToStart(selectThread(threadId)(useThreadStore.getState()).items, itemId)
-    if (reply && card && loadAutoApprove()) {
+    if (reply?.tool === 'run' && card && reply.files?.list && !reply.check?.length && here.current === chatId) {
+      // A spreadsheet goes straight to matching its columns, whatever "Auto approve" says: this runs nothing, and the
+      // list conversation names the workflow and waits for the person's own yes.
+      openList({ kind: 'list', workspace_id: reply.workspace_id, skill: reply.skill, chat_id: chatId, answers: emptyList(reply.files.list, reply.files.note) })
+    } else if (reply && card && loadAutoApprove()) {
       await approve(reply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
     }
-    if (reply?.tool === 'help') return files   // nothing used them: they stay attached for the next try
-  }, [threadId, chatId, qc, approve])
+    const unused = reply && (reply.tool === 'help' || reply.keep
+      || ((reply.tool === 'run' || reply.tool === 'schedule') && reply.files?.note && !reply.files.list))
+    const left = reply?.keep ?? files ?? []
+    // Nothing used them: they stay attached in this chat, also when the person is in another one by now.
+    if (unused && left.length) putBack(threadId, left, reply?.folder)
+  }, [threadId, chatId, qc, approve, openList])
 
   // Run pressed in My workflows opened this chat with the workflow's card: "Auto approve" presses Run now for it once, when
   // nothing is missing and nothing can't-be-undone is asked first (approve() checks both) (UX-01). A chat opened before counts

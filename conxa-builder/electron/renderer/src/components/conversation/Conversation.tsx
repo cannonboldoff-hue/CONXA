@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Paperclip, ShieldCheck, Square, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Folder, Paperclip, ShieldCheck, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AssistantMessage, ConversationDivider, EventRow, QuestionDock, ThreadSkeleton, UserMessage } from '@/components/conversation/parts'
 import { cardComponent } from '@/components/conversation/cards'
@@ -11,6 +11,7 @@ import { useRunInChat } from '@/pages/MyWorkflowsPage'
 import type { ChatReply, ReportedRun, RunOutput } from '@/api/myWorkflowsApi'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { editableMessageId, visibleItems, type ThreadItem } from '@/lib/thread'
+import { selectAttached, setAttached, useAttachStore } from '@/store/attachStore'
 import { useConnectionStore } from '@/store/connectionStore'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import type { RunLine } from '@/lib/runLog'
@@ -102,10 +103,9 @@ function Composer({
   hero?: boolean
   /** Text to drop into the box (e.g. a starter idea); a new object each time it should apply. */
   prefill?: { text: string } | null
-  /** Returns the files to keep in the box when the message could not use them (T-BUG-40). */
-  onSend: (text: string, files?: string[]) => void | Promise<void | string[]>
+  onSend: (text: string, files?: string[]) => void | Promise<void>
 }) {
-  const [files, setFiles] = useState<string[]>([])
+  const { files, folder } = useAttachStore(selectAttached(threadId))
   const t = useThreadStore(selectThread(threadId))
   const cancel = useThreadStore((s) => s.cancel)
   const [text, setText] = useState('')
@@ -133,13 +133,21 @@ function Composer({
     const v = text.trim()
     if (!v || disabledReason) return
     setText('')
-    setFiles([])
-    void Promise.resolve(onSend(v, files.length ? files : undefined)).then((keep) => { if (keep?.length) setFiles(keep) })
+    setAttached(threadId, [])
+    void onSend(v, files.length ? files : undefined)
   }
 
   const attach = async () => {
     const picked = await window.conxa.pickFile({ multiple: true })
-    if (picked) setFiles((have) => [...new Set([...have, ...picked])])
+    if (!picked) return
+    const have = selectAttached(threadId)(useAttachStore.getState())   // a reply may have put files back while the picker was open
+    setAttached(threadId, [...new Set([...have.files.filter((f) => f !== have.folder), ...picked])])
+  }
+
+  // A folder goes on its own: each file in it becomes one run.
+  const attachFolder = async () => {
+    const picked = await window.conxa.pickFile({ directory: true })
+    if (picked?.[0]) setAttached(threadId, [picked[0]], picked[0])
   }
 
   return (
@@ -177,7 +185,7 @@ function Composer({
             {(files.length > 3 ? [`${files.length} files`] : files).map((f) => (
               <li key={f} title={f} className="flex items-center gap-1 rounded-[8px] border border-[var(--border-default)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
                 <span className="max-w-[14rem] truncate">{f.split(/[\\/]/).pop()}</span>
-                <button type="button" aria-label="Remove" onClick={() => setFiles((have) => (files.length > 3 ? [] : have.filter((x) => x !== f)))}>
+                <button type="button" aria-label="Remove" onClick={() => setAttached(threadId, files.length > 3 ? [] : files.filter((x) => x !== f), folder)}>
                   <X className="size-3" />
                 </button>
               </li>
@@ -190,8 +198,11 @@ function Composer({
               <Button type="button" variant="ghost" size="icon-sm" disabled={Boolean(disabledReason)} onClick={attach} aria-label="Attach files or images" title="Attach files or images">
                 <Paperclip className="size-4" />
               </Button>
+              <Button type="button" variant="ghost" size="icon-sm" disabled={Boolean(disabledReason)} onClick={attachFolder} aria-label="Attach a folder" title="Attach a folder: the workflow runs once for each file in it">
+                <Folder className="size-4" />
+              </Button>
               <div role="group" aria-label="Approval" className="flex shrink-0 rounded-[8px] border border-[var(--border-default)] p-0.5 text-xs">
-                {([[false, 'Ask for approval', 'You press Run now to start, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone still waits for you.']] as const).map(([on, label, about]) => (
+                {([[false, 'Ask for approval', 'You press Run now to start, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone, a password in your message or an attached spreadsheet still waits for you.']] as const).map(([on, label, about]) => (
                   <button
                     key={label}
                     type="button"
@@ -271,7 +282,7 @@ export function Conversation({
   /** Rendered after the last item — e.g. the next step the lifecycle is waiting on. */
   tail?: ReactNode
   /** Replace the default send (e.g. a chat that must create its thread first). */
-  onSend?: (text: string, files?: string[]) => void | Promise<void | string[]>
+  onSend?: (text: string, files?: string[]) => void | Promise<void>
   /** No "Edit and resend" (a run chat's messages are not planning turns). */
   noEdit?: boolean
 }) {

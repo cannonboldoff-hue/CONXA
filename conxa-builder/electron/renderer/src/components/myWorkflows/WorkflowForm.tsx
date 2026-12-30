@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import type { MyWorkflow } from '@/api/myWorkflowsApi'
 
@@ -7,6 +8,7 @@ export function WorkflowForm({ workflow, values, onChange }: {
   values: Record<string, string>
   onChange: (next: Record<string, string>) => void
 }) {
+  const [shown, setShown] = useState<string[]>([])
   return (
     <>
       {workflow.inputs.map((i) => (
@@ -23,11 +25,19 @@ export function WorkflowForm({ workflow, values, onChange }: {
               {i.enum.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
-            <Input
-              type={i.sensitive ? 'password' : 'text'}
-              value={values[i.name] ?? ''}
-              onChange={(e) => onChange({ ...values, [i.name]: e.target.value })}
-            />
+            <span className="flex items-center gap-2">
+              <Input
+                type={i.sensitive && !shown.includes(i.name) ? 'password' : 'text'}
+                value={values[i.name] ?? ''}
+                onChange={(e) => onChange({ ...values, [i.name]: e.target.value })}
+              />
+              {i.sensitive && (
+                <button type="button" className="text-xs underline"
+                  onClick={() => setShown(shown.includes(i.name) ? shown.filter((n) => n !== i.name) : [...shown, i.name])}>
+                  {shown.includes(i.name) ? 'Hide' : 'Show'}
+                </button>
+              )}
+            </span>
           )}
         </label>
       ))}

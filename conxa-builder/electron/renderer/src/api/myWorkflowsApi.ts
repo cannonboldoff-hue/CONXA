@@ -48,13 +48,17 @@ export const runScheduleNow = (id: string) => cmd<{ started: boolean }>('my_sche
 export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string; reason?: string }
 
 /** Files attached in chat: what code offers to do with them. */
-export type ChatFiles = { paths: string[]; list?: string; rows?: number; read?: boolean; upload?: boolean; goes_to?: string }
+export type ChatFiles = { paths: string[]; list?: string; rows?: number; read?: boolean; upload?: boolean; goes_to?: string; note?: string }
 type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; /** Inputs whose value may have been cut short: the person looks first (BUG-48). */ check?: string[]; left_out?: string; files?: ChatFiles; /** Code changed the model's pick to the workflow named: never run without a press. */ overrode?: boolean }
 
 /** One step of "run A, then B": the same fields as a single run, plus its name. */
 export type QueuedPick = Picked & { name: string }
 
-export type ChatReply =
+export type ChatReply = {
+  /** A message with attachments that were not all found: what stays in the box, and the folder among them. */
+  keep?: string[]
+  folder?: string
+} & (
   | { tool: 'list' }
   | { tool: 'status' }
   | { tool: 'help'; attached?: string[] }
@@ -62,6 +66,7 @@ export type ChatReply =
   | { tool: 'run_many'; runs: QueuedPick[]; attached?: string[] }
   /** `cron` is empty when the message did not say the whole time: the guided schedule asks. */
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
+  )
 
 export const runChatNote = (chatId: string, text: string, forItem: string, outputs?: RunOutput[], failed?: ReportedRun, steps?: RunLine[]) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem, outputs, failed, steps })
 /** `item_id`: the request just put in the chat, the only one "Auto approve" may start (MD-46). */

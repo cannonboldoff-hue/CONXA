@@ -42,7 +42,7 @@ const readingKey = (r: Reading) =>
   r.kind === 'date' ? r.order : r.decimal === '.' ? 'dot,' : r.thousands === '.' ? 'comma.' : r.thousands === ' ' ? 'comma ' : 'comma-'
 
 /** Why a column was only guessed. */
-const WHY: Record<string, string> = { similar: 'from a similar name', values: 'from what is in the column' }
+const WHY: Record<string, string> = { similar: 'from a similar name', values: 'from what is in the column', model: 'by reading your list, but it is not sure' }
 
 const AS_WRITTEN = 'typed exactly as in the list'
 const EVERY = '*/5 * * * *'
@@ -50,10 +50,14 @@ const EVERY = '*/5 * * * *'
 const labelOf = (i: MyWorkflowInput) => i.label || i.name.replace(/_/g, ' ')
 const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`
 const rowsText = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`
+const notRun = (p: ListProgress) =>
+  ((p.before ?? 0) > 0 ? `, ${p.before} already run before` : '')
+  + ((p.changed ?? 0) > 0 ? `, ${p.changed} not run because the file changed (attach the folder again)` : '')
 const counts = (p: ListProgress) =>
   `${p.done} of ${p.total} finished`
   + (p.failed > 0 ? `, ${p.failed} did not (row ${(p.failed_rows ?? []).join(', ')})` : '')
   + ((p.skipped ?? 0) > 0 ? `, ${p.skipped} left out by you` : '')
+  + notRun(p)
   + (p.remaining > 0 ? `, ${p.remaining} still to run` : '') + '.'
 const whenAuto = (auto: ListAuto) => `${auto.weekdays ? 'Every weekday' : 'Every day'} at ${clockText(auto.time ?? '09:00')}`
 
@@ -129,8 +133,8 @@ export function GuidedList({ threadId, item }: CardProps) {
   /** Also runs after the person left this chat: API calls and stores only. */
   const listEnded = async (end: ListProgress, name: string) => {
     void persistGuide(threadId, item, answers, end.remaining > 0 ? 'open' : 'done',
-      end.remaining > 0 ? {} : { result: 'Every row has been run. How it went is below.' })
-    const said = `${name}, from your list: ${end.done} of ${end.total} finished${end.failed ? `, ${end.failed} did not (row ${(end.failed_rows ?? []).join(', ')})` : ''}.`
+      end.remaining > 0 ? {} : { result: notRun(end) ? 'The list has finished. Some files were not run; see below.' : 'Every row has been run. How it went is below.' })
+    const said = `${name}, from your list: ${end.done} of ${end.total} finished${end.failed ? `, ${end.failed} did not (row ${(end.failed_rows ?? []).join(', ')})` : ''}${notRun(end)}.`
       + (end.stopped ? ` ${end.stopped}` : '') + (end.results_path ? `\nSaved file: ${end.results_path}` : '')
     await runChatNote(threadId.replace(/^chat:/, ''), said, '').catch(() => undefined)
     await useThreadStore.getState().load(threadId)
@@ -191,7 +195,7 @@ export function GuidedList({ threadId, item }: CardProps) {
   if (file && workflow) {
     said.push(
       <div key="found" className="space-y-1">
-        <AssistantMessage text={[`I found ${rowsText(file.rows)}.`, ...(file.notes ?? [])].join('\n')} />
+        <AssistantMessage text={[`I found ${rowsText(file.rows)}.`, ...(answers.note ? [answers.note] : []), ...(file.notes ?? [])].join('\n')} />
         {file.tidied.cells > 0 && (
           <p className="ml-9 text-sm text-[var(--text-secondary)]">
             Conxa tidied {file.tidied.cells} {file.tidied.cells === 1 ? 'cell' : 'cells'} (extra spaces, capital letters in codes). Nothing else was changed.
@@ -208,7 +212,7 @@ export function GuidedList({ threadId, item }: CardProps) {
         if (!i.optional || (picks[i.name] !== '' && file.matched_by !== 'saved')) return []
         return [<li key={i.name}>{labelOf(i)}: not taken from the list{link('Change', () => setEditing({ name: i.name, what: 'column' }), `Change the column for ${labelOf(i)}`)}</li>]
       }
-      if (file.how[i.name] === 'similar' || file.how[i.name] === 'values') return []   // still to be asked
+      if (['similar', 'values', 'model'].includes(file.how[i.name])) return []   // still to be asked
       const reading = readings[i.name]
       return [
         <li key={i.name} className="break-words">
@@ -283,6 +287,7 @@ export function GuidedList({ threadId, item }: CardProps) {
   const columnQuestion = (field: MyWorkflowInput) => (
     <Ask question={`Which column holds the ${labelOf(field)}?`}
       footer={<>{another}{editing && <Button variant="ghost" size="sm" onClick={() => setEditing(undefined)}>Back</Button>}{cancel}</>}>
+      {!editing && <p>I am not sure which column it is.</p>}
       <div className="space-y-1.5">
         {file?.headers.map((h) => <Pick key={h} label={h} detail={example(field, h)} onClick={() => pickColumn(field.name, h)} />)}
         {field.optional
@@ -409,7 +414,7 @@ export function GuidedList({ threadId, item }: CardProps) {
     const ran = now.done + now.failed + now.unknown.length
     const n = now.remaining
     const stopped = mine && live?.batchId === now.batch_id ? live.progress?.stopped : undefined   // never another file's (UX-64)
-    const byItself = confirms.length === 0 && (
+    const byItself = confirms.length === 0 && !file?.from_folder && (
       <Button variant="outline" size="sm" onClick={() => void save({ ...answers, auto: {} })}>Run lists like this by themselves</Button>
     )
     const history = (
@@ -453,7 +458,7 @@ export function GuidedList({ threadId, item }: CardProps) {
     }
     if (ran === 0) {
       return (
-        <Ask question="Every row is left out, so there is nothing to run." footer={<>{another}{byItself}{cancel}</>}>{leftOut}</Ask>
+        <Ask question={notRun(now) ? `Nothing to run${notRun(now)}.` : 'Every row is left out, so there is nothing to run.'} footer={<>{another}{byItself}{cancel}</>}>{leftOut}</Ask>
       )
     }
     if (askRestart) {
@@ -468,7 +473,7 @@ export function GuidedList({ threadId, item }: CardProps) {
       )
     }
     return (
-      <Ask question="These rows were already run, so nothing more will run."
+      <Ask question={notRun(now) ? `Nothing more will run${notRun(now)}.` : 'These rows were already run, so nothing more will run.'}
         footer={<>
           <Button variant="outline" size="sm" onClick={() => setAskRestart(true)}>Start this list over</Button>
           {another}
