@@ -9,7 +9,7 @@
 //   • CONXA_MAX_RECOVERY_TIER=4 (Claude/MCP)   → the ARMED agent round, in ONE payload: the
 //     ranked candidate digest, the step_overrides protocol, and screenshots. Since the 2026-09
 //     redesign there is no text-only first round to escalate from — round one carries
-//     everything (see docs/TRD.md §10.1), so ceiling 3 behaves identically to ceiling 4.
+//     everything (see docs/TRD.md §11.1), so ceiling 3 behaves identically to ceiling 4.
 //
 // Usage: node gate_recovery_ceiling.js <path-to-host-exe> [app-layer-dir]
 //   Env: PLAYWRIGHT_BROWSERS_PATH (installed chromium) — required.

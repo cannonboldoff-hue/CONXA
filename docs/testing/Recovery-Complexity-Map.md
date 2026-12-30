@@ -20,7 +20,7 @@ This is the only section about Conxa; the rest of the file is tool-neutral. "Bui
 | **D** | Partly | Re-record, answer new questions, test, submit and the admin's release exist. A run over a list never runs a row twice. | No real site redesign has been tried. A "row in progress" view is unverified. | **No.** |
 | **C** | Stops safely | A step that may have acted is not retried; the run stops and alerts on that computer. A step is proven only by a witness that would have answered differently had the action done nothing. Ticked boxes alone are never accepted as proof for a step that cannot be undone. None of this fixes an account lock or a device check. | Account locks, device checks and emailed codes cannot be fixed inside the tool, by design. | **No.** |
 
-**Basis.** `docs/archive/testing-history/19-EASY-FINAL-PASS-RESULTS.md`, `docs/archive/testing-history/16-EASY-DEV-LOOP-LOG.md` (final passes F2 and F3, 2026-12-17), `docs/TRD.md` §10 and §13.14. The nightly set of about 50 real workflows that would measure recovery is not built. Open bugs can only lower these ratings.
+**Basis.** `docs/archive/testing-history/19-EASY-FINAL-PASS-RESULTS.md`, `docs/archive/testing-history/16-EASY-DEV-LOOP-LOG.md` (final passes F2 and F3, 2026-12-17), `docs/TRD.md` §11 and §14.14. The nightly set of about 50 real workflows that would measure recovery is not built. Open bugs can only lower these ratings.
 
 ## Causing a break on demand
 

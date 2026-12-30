@@ -1,6 +1,6 @@
 # Security Gaps
 
-The live list of known security gaps and the rules that keep closed ones closed. The security model itself is in [`TRD.md`](TRD.md) §15. General technical debt is in §17. Code comments cite these numbers: never reuse or renumber one.
+The live list of known security gaps and the rules that keep closed ones closed. The security model itself is in [`TRD.md`](TRD.md) §16. General technical debt is in §18. Code comments cite these numbers: never reuse or renumber one.
 
 **Severity:** Critical = exploitable without insider access, at scale. High = needs one more condition, large effect. Medium = limited effect, or needs partial access. Low = defence in depth.
 
@@ -119,7 +119,7 @@ Each computer signs in as a person (`docs/TRD.md` §5.4), and the cloud takes th
 
 ### Description
 
-Business and Enterprise workspaces may set their own AI (`docs/TRD.md` §13.7). The API key is AES-256-GCM
+Business and Enterprise workspaces may set their own AI (`docs/TRD.md` §14.7). The API key is AES-256-GCM
 encrypted before storage in the `workspace_ai` KV namespace,
 under a single symmetric key read from `SKILL_BYOK_ENCRYPTION_KEY`. Consequences of that design:
 
@@ -146,7 +146,7 @@ key leak to one workspace and makes rotation tractable.
 
 ### Description
 
-Per-plan analytics retention (`docs/TRD.md` §13.5) is enforced by filtering `_visible_run_records`/`_visible_runtime_registrations` **on read**.
+Per-plan analytics retention (`docs/TRD.md` §14.5) is enforced by filtering `_visible_run_records`/`_visible_runtime_registrations` **on read**.
 There is no write-side prune: telemetry older than a workspace's retention window still exists in
 storage, it's just no longer returned by the query paths a workspace's own dashboard uses. This is
 correctness-complete for the customer-facing promise ("you can't see data older than N days") but not
@@ -174,7 +174,7 @@ that already signs the runtime self-update manifest, verified with the same
 new trust anchor and no new crypto code — but it does mean a single keypair, stored only
 as the `CONXA_MANIFEST_SIGNING_KEY` env var with no key ID and no rotation mechanism (this
 was already true of the manifest alone before this change; see the "no code signing" gap
-in TRD §17 for the original context), now backs two independent artifact types. Rotating
+in TRD §18 for the original context), now backs two independent artifact types. Rotating
 the key requires coordinating both consumers at once, and there is no way to distinguish
 "signed with the current key" from "signed with a retired one" on either side.
 

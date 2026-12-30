@@ -149,7 +149,7 @@ Use the launcher (the one switch a human touches):
 ```
 
 A clean release tag builds in CI and goes straight to `stable`; see `SHIP-GUIDE.md`.
-Full design: `docs/TRD.md` §19.
+Full design: `docs/TRD.md` §20.
 
 ### Local Runtime workflow for Build Studio's "Test Skill" (Dev vs Prod)
 
@@ -219,7 +219,7 @@ skill_package_builder.py     data-only skill package (auth files never included)
 
 ### Runtime — Self-Healing Recovery Cascade
 
-For every step, Tier A (in-process, zero tokens) runs first; Tier B asks a model and is off by default — see `docs/TRD.md` §10.1 for the authoritative table.
+For every step, Tier A (in-process, zero tokens) runs first; Tier B asks a model and is off by default — see `docs/TRD.md` §11.1 for the authoritative table.
 
 The engine's tools: `docs/TRD.md` §4.
 

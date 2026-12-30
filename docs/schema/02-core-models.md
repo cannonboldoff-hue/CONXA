@@ -138,7 +138,7 @@ Studio's local build resolves this from the group's own `slug` field
 `skillpack_known_groups` registry, falling back to the raw `group_id` only if
 the group's name isn't known yet. Auth resolution is untouched by this —
 each skill's own `manifest.json` still carries the raw `group_id` for
-matching against `groups[].id`. See `docs/TRD.md` §5.3 and §11.1 for the full
+matching against `groups[].id`. See `docs/TRD.md` §5.3 and §12.1 for the full
 on-disk layout and delta-sync wire format.
 
 Each skill's own `manifest.json` also carries `"unclaimed_hosts": [hostname, ...]` **only when non-empty** —

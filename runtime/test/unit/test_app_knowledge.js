@@ -1,6 +1,6 @@
 "use strict";
 
-// App knowledge (docs/TRD.md 11.5): a popup the skill's own fork does not list, but that the app
+// App knowledge (docs/TRD.md 12.5): a popup the skill's own fork does not list, but that the app
 // map knows, is followed under the author's standing policy with the same fail-closed rules as a
 // fork -- or asked about better. It is never dismissed or answered on anyone's behalf.
 

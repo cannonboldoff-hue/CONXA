@@ -480,7 +480,7 @@ def is_confirm_only_span(step: dict[str, Any]) -> bool:
     action must never supply *what* a destructive step acts on. A confirm-only span (no allowed actions,
     schema exactly ``{confirmed: boolean (only true allowed)}``, ``on_failure == "abort"``) can only gate
     *whether* the next step runs, never what it acts on, so Clarify's "a person confirms before sending"
-    is allowed to sit directly before the step it guards (BUILD-39). TRD §11.7."""
+    is allowed to sit directly before the step it guards (BUILD-39). TRD §12.7."""
     if step.get("agent_span_allowed"):
         return False
     schema = step.get("agent_span_answer_schema")
@@ -507,7 +507,7 @@ def span_before_irreversible(steps: list[dict[str, Any]], policy: dict[str, Any]
 
     The one rule every way two steps can end up side by side goes through (insert, move, delete, splice,
     chat, build): a model's last action or free answer must never be what an irreversible step builds on.
-    Only a confirm-only span may sit there. TRD §11.7."""
+    Only a confirm-only span may sit there. TRD §12.7."""
     for i in range(len(steps) - 1):
         span = steps[i] if isinstance(steps[i], dict) else {}
         if action_name(span).lower() == "agent_span" and not is_confirm_only_span(span) \

@@ -1,6 +1,6 @@
 "use strict";
 
-// The only door popup text goes through on its way into telemetry (`app_obs`, docs/TRD.md 11.5).
+// The only door popup text goes through on its way into telemetry (`app_obs`, docs/TRD.md 12.5).
 //
 // A customer's machine must never send what a person typed or what a page showed them -- only the
 // SHAPE of a popup: a few words of its title, its button labels, the page's route. Everything

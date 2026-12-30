@@ -19,7 +19,7 @@
 
 **Key principle:** recording, compiling and running all happen on the person's own computer. The cloud coordinates (sign-in, approval, sync, audit, billing, AI proxy). It never records, compiles or executes, and it is never in the path of a running step.
 
-**One app for everyone.** There is no separate run-only app, no per-company installer and no link to outside AI apps. The runtime still speaks MCP, but only to the Conxa app and the scheduler that start it. Windows is the shipped platform; Mac is built and has never been tested on a real Mac (§18).
+**One app for everyone.** There is no separate run-only app, no per-company installer and no link to outside AI apps. The runtime still speaks MCP, but only to the Conxa app and the scheduler that start it. Windows is the shipped platform; Mac is built and has never been tested on a real Mac (§19).
 
 **Names used in this reference**
 
@@ -29,4 +29,4 @@
 | Skill, skill package | A compiled workflow |
 | Skill pack | All of one workspace's published workflows |
 | Runtime, engine | The Node program that runs workflows |
-| Tier A / Tier B | Recovery without AI / with AI (§10) |
+| Tier A / Tier B | Recovery without AI / with AI (§11) |

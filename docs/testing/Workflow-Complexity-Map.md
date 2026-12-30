@@ -20,7 +20,7 @@ This is the only section about Conxa; the rest of the file is tool-neutral. "Bui
 
 **Sign-ins.** GitHub, Salesforce and Jira worked when signed in. GitHub and Salesforce sign-ins were lost three times between sessions, because recording and testing use a different saved session than the "My applications" screen. Pressing "Reconnect" on the group's page fixes it. A new device may ask for a code; that always belongs to the person.
 
-**Basis.** `docs/archive/testing-history/19-EASY-FINAL-PASS-RESULTS.md`, `docs/archive/testing-history/16-EASY-DEV-LOOP-LOG.md` (final passes F2 and F3, 2026-12-17), `docs/TRD.md` §13.14, `docs/PRD.md` §8. The planned nightly set of about 50 real workflows is not built, so no level has met its target. Open bugs can only lower these ratings.
+**Basis.** `docs/archive/testing-history/19-EASY-FINAL-PASS-RESULTS.md`, `docs/archive/testing-history/16-EASY-DEV-LOOP-LOG.md` (final passes F2 and F3, 2026-12-17), `docs/TRD.md` §14.14, `docs/PRD.md` §8. The planned nightly set of about 50 real workflows is not built, so no level has met its target. Open bugs can only lower these ratings.
 
 ## Setting up to test
 

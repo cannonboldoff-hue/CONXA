@@ -103,13 +103,13 @@ flowchart LR
 
 **Signing in while recording.** A site the person signs in to is added to the group and its sign-in is kept for building and testing only; a run asks for its own. When the recording stops, Conxa learns how to tell that each such site is signed in, from the sign-in page and then from the first page reached after it, with no extra click. An app already in the group with no check learns one the same way when the recording visits its website; after a failed try it waits for the next sign-in.
 
-**When a recorded popup is a decision (outcome forks).** If the recording contained a popup that asked the person to choose ("file already exists: Replace / Keep both / Cancel"), Clarify asks one extra question per such popup — what should the workflow do when it appears: run one of its buttons every time, let the person running it choose each time (adds a setting), pause and ask, or stop. Choosing a risky button there is what authorises it to run unattended; until the question is answered a risky recorded choice pauses and asks. After the questions an optional card offers to **record the case where the popup does not appear**: a second, short recording is compared with the first by rule (no compile, no credit); the first recording and the author's answers are never touched. At run time the workflow looks for the popup for a few seconds, does what the policy says, and a popup it has never seen pauses and asks the person with only the buttons actually on screen. In a Build Studio test the question appears on the test card; only a person answers it. See TRD §11.4.
+**When a recorded popup is a decision (outcome forks).** If the recording contained a popup that asked the person to choose ("file already exists: Replace / Keep both / Cancel"), Clarify asks one extra question per such popup — what should the workflow do when it appears: run one of its buttons every time, let the person running it choose each time (adds a setting), pause and ask, or stop. Choosing a risky button there is what authorises it to run unattended; until the question is answered a risky recorded choice pauses and asks. After the questions an optional card offers to **record the case where the popup does not appear**: a second, short recording is compared with the first by rule (no compile, no credit); the first recording and the author's answers are never touched. At run time the workflow looks for the popup for a few seconds, does what the policy says, and a popup it has never seen pauses and asks the person with only the buttons actually on screen. In a Build Studio test the question appears on the test card; only a person answers it. See TRD §12.4.
 
-**How the questions are chosen.** There is one list of questions, not two. Each one names what it settles (a value that may change, a popup, a step that cannot be undone, what "done" means) and which recorded action it is about, so the same thing is never asked twice and a question whose every answer changes nothing is not asked. With scoring on, things the harness is sure about are not questions: they appear under "Left as the compiler had it" in the summary and come back on "ask me". Everything it does ask must be answered; nothing is deferred to a later test. A decision popup and a step that cannot be undone always ask. After an answer changes the workflow, any question that change newly makes possible is asked straight away. Words typed to a question before the build are passed to the chat once the summary is shown, so they can become a change you can Apply or Undo. See TRD §11.
+**How the questions are chosen.** There is one list of questions, not two. Each one names what it settles (a value that may change, a popup, a step that cannot be undone, what "done" means) and which recorded action it is about, so the same thing is never asked twice and a question whose every answer changes nothing is not asked. With scoring on, things the harness is sure about are not questions: they appear under "Left as the compiler had it" in the summary and come back on "ask me". Everything it does ask must be answered; nothing is deferred to a later test. A decision popup and a step that cannot be undone always ask. After an answer changes the workflow, any question that change newly makes possible is asked straight away. Words typed to a question before the build are passed to the chat once the summary is shown, so they can become a change you can Apply or Undo. See TRD §12.
 
-**The same entry made several times.** When a recording fills in the same form several times in a row with different details (five records added one after another), the first question after the build is "You entered 5 items the same way, each with a different last name, email, … Each time this runs, should it enter a list it is given?". **Yes** turns the copies into one repeated step over a list that starts with the recorded rows; whoever runs it can change the list (the test card takes it as one row per line). Details typed the same every time stay fixed. **No** keeps every recorded value exactly as it was. Code finds the repeat and does the rewrite; the model only words the question. A repeated step that cannot be undone is approved once, before the list starts, if the person asks for approval, because nothing can stop between rows. See TRD §11.2.
+**The same entry made several times.** When a recording fills in the same form several times in a row with different details (five records added one after another), the first question after the build is "You entered 5 items the same way, each with a different last name, email, … Each time this runs, should it enter a list it is given?". **Yes** turns the copies into one repeated step over a list that starts with the recorded rows; whoever runs it can change the list (the test card takes it as one row per line). Details typed the same every time stay fixed. **No** keeps every recorded value exactly as it was. Code finds the repeat and does the rewrite; the model only words the question. A repeated step that cannot be undone is approved once, before the list starts, if the person asks for approval, because nothing can stop between rows. See TRD §12.2.
 
-**Where the browser is:** tests, recording and sign-in all draw into Studio's own browser panel on the right (BUILD-46, TRD §4.7a). After "Create and start recording" the panel docks in ("Getting ready"), shows the sign-in page first for every group app that is unconnected or whose saved sign-in has expired (amber edge, "Not recorded"). Studio notices the person is signed in by itself — once the sign-in tab leaves the login page it runs the same confirmation the **I'm signed in** button does — and carries on to the next app or the recording; the button and Cancel stay as the fallback. A cancelled sign-in never touches the app's saved one. Then it records (red edge, timer, Pause / Discard / **Finish and save**). Site-opened tabs appear as tabs in the panel; **Widen** folds the conversation to a rail. Finishing closes the panel and the inspector returns. Without the panel (or from a dialog that has nowhere to draw it) the old separate Chromium window is used. **What stays the same:** compiling and testing run on this computer; the cloud is used for the model proxy, credits and publishing. **Who decides:** the person approves; edits revoke approval; no step that can't be undone runs in a test unless a person allows it; Clarify answers and auto-fix changes go through the same gated edit commands as Human Edit. **When something is unavailable:** offline pauses compile/chat/publish, a stopped engine shows a restart notice, an expired sign-in pauses the test instead of failing it (see TRD §7.4b).
+**Where the browser is:** tests, recording and sign-in all draw into Studio's own browser panel on the right (BUILD-46, TRD §4.7a). After "Create and start recording" the panel docks in ("Getting ready"), shows the sign-in page first for every group app that is unconnected or whose saved sign-in has expired (amber edge, "Not recorded"). Studio notices the person is signed in by itself — once the sign-in tab leaves the login page it runs the same confirmation the **I'm signed in** button does — and carries on to the next app or the recording; the button and Cancel stay as the fallback. A cancelled sign-in never touches the app's saved one. Then it records (red edge, timer, Pause / Discard / **Finish and save**). Site-opened tabs appear as tabs in the panel; **Widen** folds the conversation to a rail. Finishing closes the panel and the inspector returns. Without the panel (or from a dialog that has nowhere to draw it) the old separate Chromium window is used. **What stays the same:** compiling and testing run on this computer; the cloud is used for the model proxy, credits and publishing. **Who decides:** the person approves; edits revoke approval; no step that can't be undone runs in a test unless a person allows it; Clarify answers and auto-fix changes go through the same gated edit commands as Human Edit. **When something is unavailable:** offline pauses compile/chat/publish, a stopped engine shows a restart notice, an expired sign-in pauses the test instead of failing it (see TRD §8.3).
 
 **Watching the recording.** After Finish the "watching" card shows the video analysis. If the video
 service is slow or down it does not stop with a button: the card says "Waiting for the video service. Next try 10:14. You
@@ -188,7 +188,7 @@ Compiling inserts a small marker step ("switched to a new tab" / "switched back 
 each crossing, and at replay time the runtime follows the same tabs the recording did — waiting
 for a tab the site is expected to open, or opening one itself for a tab the user opened manually.
 A file downloaded in one tab can also be picked up and uploaded again in a later tab, in the same
-run, with no extra step required. See `docs/TRD.md` §6.4, §7.1, §9.2.
+run, with no extra step required. See `docs/TRD.md` §6.4, §7.1, §10.2.
 
 **Recording a file upload** works exactly like any other step from the user's point of view: click the
 page's upload control, pick a file, done — except the dialog that opens is the Studio's own, not
@@ -197,7 +197,7 @@ in (or its extracted folder, for a downloaded zip). Three earlier attempts to ma
 picker remember that folder never worked reliably, so recording now intercepts the picker request
 and shows its own dialog instead — see `docs/TRD.md` §7.1. What gets recorded is the file's *name*,
 never its path (browsers do not expose paths), so the compiled skill turns the upload into a required
-`file_path` input the calling agent must supply at run time. See `docs/TRD.md` §9.4.
+`file_path` input the calling agent must supply at run time. See `docs/TRD.md` §10.4.
 
 ---
 
@@ -217,7 +217,7 @@ flowchart TD
 
 **Which AI.** Building calls go through Conxa's proxy, or straight to the company's own AI when the admin chose that. There is no fallback from one to the other.
 
-**App maps.** Every compile (and every later edit or undo of a compiled skill) updates the maps of the apps the workflow touched: `write_skill` → `conxa_compile.app_graph` → `data/app_graphs/<workspace>/<host>/`. Deleting a workflow takes its part out. Publishing a skill (`cmd_publish_skill_pack`) then shares the maps with teammates through Conxa Cloud (`services/app_graph_sync.py`, best-effort — a failed sync never fails a publish). **App maps** in the sidebar opens the viewer, which also syncs once when it opens. While recording, a control that other workflows saw a decision popup after posts one “Heads up” line in the conversation; after compiling, the same knowledge becomes a “cover it here too?” question that, if accepted, adds a popup step that asks a person. See TRD §11.5.
+**App maps.** Every compile (and every later edit or undo of a compiled skill) updates the maps of the apps the workflow touched: `write_skill` → `conxa_compile.app_graph` → `data/app_graphs/<workspace>/<host>/`. Deleting a workflow takes its part out. Publishing a skill (`cmd_publish_skill_pack`) then shares the maps with teammates through Conxa Cloud (`services/app_graph_sync.py`, best-effort — a failed sync never fails a publish). **App maps** in the sidebar opens the viewer, which also syncs once when it opens. While recording, a control that other workflows saw a decision popup after posts one “Heads up” line in the conversation; after compiling, the same knowledge becomes a “cover it here too?” question that, if accepted, adds a popup step that asks a person. See TRD §12.5.
 
 ---
 
@@ -244,14 +244,14 @@ flowchart TD
 
 **Patch gate:** Each edit increments the skill version. `revalidate_step()` checks that selector and intent remain coherent after the patch.
 
-**Branch-step authoring:** `if_present`/`try_dismiss`/`wait_for_one_of` (§11.1 of `docs/TRD.md`)
+**Branch-step authoring:** `if_present`/`try_dismiss`/`wait_for_one_of` (§12.1 of `docs/TRD.md`)
 are now insertable from the Add-action menu. `if_present`'s nested body gets a dedicated editor
 (add/remove/reorder + per-step field edits via the new `path`-addressed `cmd_patch_step`); nested
 steps cannot patch `recovery`/`validation` since branch bodies are best-effort and never enter
 recovery. `try_dismiss`/`wait_for_one_of` show read-only summary badges only — no authoring UI
 for their candidate/option lists yet.
 
-**Agent step authoring:** `agent_span` (§11.7 of `docs/TRD.md`) is
+**Agent step authoring:** `agent_span` (§12.7 of `docs/TRD.md`) is
 insertable from the Add-action menu. It has no selector to pick and no
 post-condition to assert, so its config block replaces the usual selector/Validation panels: the generic Value field
 (labelled "What the agent should get done"), the actions the agent may use (click, type, pick, scroll, press a key, go
@@ -264,7 +264,7 @@ and that the agent must ask the person before pressing anything that sends, pays
 question and any "allow this button?" request go to the tester, never to the model; with it off the test stops at the
 step.
 
-**Hand-over step authoring:** `handover` (§11.4 of
+**Hand-over step authoring:** `handover` (§12.4 of
 `docs/TRD.md`) is the agent step's human sibling in the Add-action menu — same "no selector, no
 Validation panel" shape, but the generic Value field (labelled "Message shown to the person" here,
 rather than an output binding name) is the message a person sees on the pause banner, since that's
@@ -283,7 +283,7 @@ asks an unskippable "Optional popup?" question in `ReviewQuestionsDialog.tsx` (t
 asks the for-each loop questions). Answering Yes
 calls `cmd_confirm_optional_interstitial`, which rewrites the step into a real `try_dismiss` branch
 (candidates seeded from the step's own recorded selector plus the recorder's observed container) —
-the same executor path `try_dismiss` steps already use (§11.1 of `docs/TRD.md`). This is the only
+the same executor path `try_dismiss` steps already use (§12.1 of `docs/TRD.md`). This is the only
 way a branch step gets created from a live recording without hand-editing JSON: the compiler never
 converts a flagged step on its own, honoring "branch steps compile only from observed states +
 human confirmation."
@@ -344,7 +344,7 @@ Computers pick up a release or a rollback at their next sync. The release screen
 short, and offers Run again; nothing starts by itself. A run's browser shows only in the chat that started it, and other
 chats offer "Open".
 
-**Preview a risky one.** A dry run does every ordinary step, and at a step that cannot be undone only checks that its target is there. The result names what was held back (`docs/TRD.md` §9.7).
+**Preview a risky one.** A dry run does every ordinary step, and at a step that cannot be undone only checks that its target is there. The result names what was held back (`docs/TRD.md` §10.7).
 
 ---
 
@@ -399,7 +399,7 @@ narrower scope; it may never be re-resolved to a different one:
 | re-hover → retry | the recorded identity (scored) | runs |
 | dialog scope | `primarySelector` inside an open dialog (scored), only when the page-wide look found no single element | runs |
 
-The tiers, their limits and the paid Tier B round are in `docs/TRD.md` §10. A normal run stays in Tier A and asks no AI.
+The tiers, their limits and the paid Tier B round are in `docs/TRD.md` §11. A normal run stays in Tier A and asks no AI.
 
 **After a failure** the card says what failed and why, in plain words. The person can run again, carry on from the failed step, ask for an AI fix, or press **Report this problem**. The admin sees the failed run in the audit trail.
 
@@ -546,7 +546,7 @@ The two legs are timed differently on purpose. The app layer is checked *before*
 | AI credits in the month | Before an AI call | Out of AI credits; running workflows still works |
 | Trial, 14 days | Building and AI calls | The trial is over; the admin picks a plan |
 
-Plans and numbers: `docs/TRD.md` §13.5.
+Plans and numbers: `docs/TRD.md` §14.5.
 
 ---
 

@@ -37,7 +37,7 @@ Three roles use Conxa inside a company: the **admin** (usually one; an admin can
 
 - `docs/README.md` — the map of `docs/`, and the rules for writing there.
 - `docs/PRD.md` — what Conxa is, who pays, why; owner decisions and open questions (§16).
-- `docs/TRD.md` — index of the architecture reference; one file per section in `docs/trd/` (recorder, compiler, runtime, auth, API, recovery cascade). `TRD §9.5` is in `trd/09-execution.md`.
+- `docs/TRD.md` — index of the architecture reference; one file per section in `docs/trd/` (recorder, compiler, runtime, auth, API, recovery cascade). `TRD §10.5` is in `trd/10-execution.md`.
 - `docs/App-Flow.md` — end-to-end user flows.
 - `docs/Backend-Schema.md` — index of data models, API contracts, KV namespaces, telemetry events; one file per section in `docs/schema/`.
 - `docs/UI-UX-Brief.md` — every screen. UI changes also read that app's `PRODUCT.md` + `DESIGN.md` (`conxa-cloud/frontend/`, `conxa-builder/electron/renderer/`).
@@ -113,7 +113,7 @@ Each is explained in full in `docs/TRD.md`.
 - Iframe chain is kept verbatim from recording to execution; bounding boxes are page-level. `frame_enter`/`frame_exit` get `no_recovery_block`.
 - An app map (`app_graph/`) stores app shape, never data (all text through `scrub.py`), uses no LLM, and is always rebuilt, never edited.
 
-**Access, approval and sync** (`docs/TRD.md` §16)
+**Access, approval and sync** (`docs/TRD.md` §17)
 - A token with a `client_id` (Build Studio, Execute) is never admin. The admin is the dashboard only.
 - Roles and group permissions come from `services/access.py`, never from what a client says; permissions follow a skill's `released_group_id`.
 - Nothing is released without the admin. A submitted version number is never overwritten. Approve is the author's sign-off plus a submit (`test_flow.py::_submit_approved`, next version number automatic); there is no separate Publish step, and the admin still releases.

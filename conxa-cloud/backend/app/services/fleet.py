@@ -21,7 +21,7 @@ from app.services.saas import Principal
 TARGET_PCT, FLOOR_PCT, MIN_RUNS = 95, 85, 10          # owner decision D4
 NEEDS_PERSON = {"popup", "sign_in", "unanswered", "human_check", "ambiguous", "stopped_by_person"}
 FAILING_FAILS_24H = 3
-RUN_WAITING_MAX_H = 12                                 # the scheduled wait cap (TRD §16.8)
+RUN_WAITING_MAX_H = 12                                 # the scheduled wait cap (TRD §17.8)
 _DAY_MS = 86_400_000
 _SILENT_MS = 30 * 60_000   # a run waiting for a person can pass this; its real end replaces the word when it arrives
 _SEVERITY = {"ai_fix_waiting": 1, "workflow_failing": 2, "run_waiting": 3, "release_waiting": 4,

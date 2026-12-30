@@ -116,7 +116,7 @@ recorded answer, instead of `{{gender}}`, named after the question).
 
 `optional` is excluded from the packaged manifest's `inputs_required` (`skill_package_builder_output.py::_compute_inputs_required`), which is what the runtime's pre-execution gate and the MCP tool's `inputSchema.required` both read (`runtime/server.js`).
 
-**Auto-declared inputs.** Any `{{placeholder}}` present in the execution steps but absent from the declared input list is appended automatically at package time. One is special-cased: **every upload step binds to `file_path`**, regardless of the picker element's label — a recording can only ever capture a file's *name*, never a path, so the real path must arrive as a runtime input. Its description is enriched with the recorded example filename (`"Path to the file to upload (e.g. invoice.pdf)"`) so an agent calling `get_skill_inputs` knows a real on-disk path is expected rather than a filename. The description also states that a **folder path** may be given when the page's upload control accepts more than one file — the runtime expands a directory into every file directly inside it, which is how a batch upload of 20 or 200 documents is driven without enumerating each file. It does not claim how many files the control accepts: that is a property of the live page (`multiple`), so the runtime asks the element at replay time and refuses a folder aimed at a single-file control with a clear message. See `docs/TRD.md` §9.4.
+**Auto-declared inputs.** Any `{{placeholder}}` present in the execution steps but absent from the declared input list is appended automatically at package time. One is special-cased: **every upload step binds to `file_path`**, regardless of the picker element's label — a recording can only ever capture a file's *name*, never a path, so the real path must arrive as a runtime input. Its description is enriched with the recorded example filename (`"Path to the file to upload (e.g. invoice.pdf)"`) so an agent calling `get_skill_inputs` knows a real on-disk path is expected rather than a filename. The description also states that a **folder path** may be given when the page's upload control accepts more than one file — the runtime expands a directory into every file directly inside it, which is how a batch upload of 20 or 200 documents is driven without enumerating each file. It does not claim how many files the control accepts: that is a property of the live page (`multiple`), so the runtime asks the element at replay time and refuses a folder aimed at a single-file control with a clear message. See `docs/TRD.md` §10.4.
 
 ## 3.2 SkillMeta
 
@@ -168,7 +168,7 @@ class SkillStep(BaseModel):
     url: str                   # Expected URL for this step
     frame: dict                # Iframe chain structural marker (url/url_pattern per level)
     tab: dict                  # {id, index, opened_by, opener_tab} — empty means tab_0, the
-                                # initial page. Runtime resolves it per step: TRD §9.2
+                                # initial page. Runtime resolves it per step: TRD §10.2
     target: dict               # Raw recorded target element data
     identity_bundle: IdentityBundle          # REQUIRED — single source of element identity (see §3.4a)
     handler_hints: HandlerHints              # hover_chain, virtualization (see §3.4b)
@@ -230,7 +230,7 @@ names a neighbour rather than the element — using it produced role selectors t
 nothing at replay. An element with no accessible name gets no role signal and resolves
 structurally instead. Implemented once per side and kept in lockstep:
 `identity_bundle.py::_accessible_name`, `resolver.js::scoreCandidate`,
-`cascade.js::a11yRecoveryName`. See `docs/TRD.md` §10.3.
+`cascade.js::a11yRecoveryName`. See `docs/TRD.md` §11.3.
 
 ## 3.4a IdentityBundle (Final Selector Architecture)
 
@@ -285,7 +285,7 @@ class HandlerHints(BaseModel):
                                           # for a skill compiled before this field existed, and
                                           # to the page's dominant scrollable element for a
                                           # compiled choice/dropdown-kind control with neither —
-                                          # see TRD.md §10.5.
+                                          # see TRD.md §11.5.
     allow_forced_action: bool
     control_kind: str = ""               # "" = dispatch by action type alone (every action but
                                           # the two below); "date_picker" was the first populated
@@ -335,7 +335,7 @@ class HandlerHints(BaseModel):
 
 `SkillStep.branch` (`dict`, empty for ordinary linear steps) holds the payload for the three
 conditional/branch action kinds — `if_present`, `try_dismiss`, `wait_for_one_of`. See
-`docs/TRD.md` §11.1 for runtime execution semantics (best-effort, never enters recovery).
+`docs/TRD.md` §12.1 for runtime execution semantics (best-effort, never enters recovery).
 
 | `action` | `branch` keys | Probe target |
 |---|---|---|
@@ -386,7 +386,7 @@ UI yet.
 `SkillStep.optional_hint` (`dict | None`) is the recorder's advisory flag that this step's target
 sat inside what looked like an optional interstitial (dialog or cookie/consent banner) during
 recording — carried verbatim from the recorded event's `optionality`/`branch_hint` fields
-(`RecordedEvent`, `packages/conxa-core/conxa_core/models/events.py`; see `docs/TRD.md` §11.1 for
+(`RecordedEvent`, `packages/conxa-core/conxa_core/models/events.py`; see `docs/TRD.md` §12.1 for
 the detection heuristic). The per-step compile loop never reads it. Two consumers convert it into
 a real `try_dismiss` branch (§3.4c), both through the same builder
 (`compiler/second_opinion.py::build_try_dismiss_from_hint`) so the two paths cannot produce
@@ -415,7 +415,7 @@ optional_hint: dict | None   # {"kind": "try_dismiss", "container_signal": "<sel
   conversion means editing the step back by hand.
 
 **At replay** an overlay the recording never saw is never closed by the run, a cookie banner included; it
-is left for a person (only an ad frame from a known ad network is hidden) (`docs/TRD.md` §10.3). `step_overrides["<idx>"].dismiss` and its
+is left for a person (only an ad frame from a known ad network is hidden) (`docs/TRD.md` §11.3). `step_overrides["<idx>"].dismiss` and its
 telemetry codes were removed on 2026-12-26.
 
 ## 3.4e Multi-Tab Context (TabContext)
@@ -577,7 +577,7 @@ pending dialog.
 
 ## 3.4j Outcome fork: `outcome_fork` + `dialog_context`
 
-`SkillStep.outcome_fork` (`dict`) holds the known states of an app after an action and a policy for each; empty for ordinary steps. Mechanism: `docs/TRD.md` §11.4a.
+`SkillStep.outcome_fork` (`dict`) holds the known states of an app after an action and a policy for each; empty for ordinary steps. Mechanism: `docs/TRD.md` §12.4a.
 
 ```python
 outcome_fork: dict   # {timeout_ms, unknown_policy: "continue"|"stop", clean, states}
@@ -616,7 +616,7 @@ Studio RPCs: `set_fork_policy {skill_id, step_index, state_id, policy}`, `apply_
 
 ## 3.4m Agent Span Step (Engine v2 C4; Browser-Use style and absorbing `ai_review`, 2026-11-06)
 
-A planned pause beside §3.4k: no `target`/`identity_bundle`, outside the recovery cascade. TRD §11.7 has the behaviour.
+A planned pause beside §3.4k: no `target`/`identity_bundle`, outside the recovery cascade. TRD §12.7 has the behaviour.
 Saved step (editor): `value` = the goal; `agent_span_allowed: ["click","fill","select","scroll","send_keys","navigate",
 "go_back","open_tab","switch_tab","close_tab"]` (a subset; `[]` plus an answer schema is a plain question);
 `agent_span_until: {"type": "text_present|text_absent|url_pattern|url_changed|state_changed", "target": "…"} | null`
@@ -644,7 +644,7 @@ Saved step (editor): `value` = the goal; `agent_span_allowed: ["click","fill","s
 (only after the agent has asked the person). The response carries `_meta["conxa/agent_span"]`: `{step_index, goal,
 allowed, budget_left, page_url, candidates (each with in_dialog), context {skill, description, steps_done,
 steps_after, inputs}, tabs [{tab, url, title, active}], history, answer_schema, decision_dialog?,
-needs_user_confirmation? (the button label)}`. Contract: `models/action_contract.json` (see TRD §7.7).
+needs_user_confirmation? (the button label)}`. Contract: `models/action_contract.json` (see TRD §8.6).
 A free span directly before a step with `destructive: true` is refused at every structural edit
 (`agent_span_cannot_directly_precede_a_destructive_step`), at build, and by the runtime before any step runs
 (telemetry `step_fail` `fc: "agent_span_before_irreversible"`); only a confirm-only question may sit there (WF-13).
@@ -656,7 +656,7 @@ A Studio test stopped by a person after allowing an irreversible span action ret
 
 ## 3.4l App map models (`conxa_core/models/app_graph.py`)
 
-Derived, data-free, Studio-local (cloud sync is a later phase). `Contribution` = what one compiled workflow learned on one host; `AppGraph` = `fold_contributions` over every contribution of that host and workspace. Mechanism and privacy rules: `docs/TRD.md` §11.5.
+Derived, data-free, Studio-local (cloud sync is a later phase). `Contribution` = what one compiled workflow learned on one host; `AppGraph` = `fold_contributions` over every contribution of that host and workspace. Mechanism and privacy rules: `docs/TRD.md` §12.5.
 
 ```
 Screen   {id = sha16(host|route), route ("/orders/:id"), title_tokens[<=8], seen (workflows), sources[]}
@@ -682,7 +682,7 @@ AppGraph {app_key, workspace_id, schema_version = 1, built_at, screens, actions,
 
 `SkillStep.for_each` (`dict`) is the "for each row matching X, do steps A-C" iteration payload —
 empty for ordinary steps. Built on the entity-binding machinery (§EntityBinding) already
-shipped, not new resolution logic; see `docs/TRD.md` §11.2 for the full mechanism (the
+shipped, not new resolution logic; see `docs/TRD.md` §12.2 for the full mechanism (the
 `executeOneStep` extraction that lets a loop body reuse the exact recovery/GATE/VERIFY/dry-run
 path every top-level step gets) and its sibling **PROD-3-DRYRUN** section (§10.6a) for the
 required dry-run/cap/entity-binding safety mechanisms it depends on.
@@ -746,7 +746,7 @@ same way the `downloaded_file*` family is already excluded. And the BUILD-25 sec
 `{{downloaded_file}}`/`{{downloaded_files_dir}}` (`docs/TRD.md`'s "A downloaded file can bind to
 a later upload" section) into a hand-typed input instead —
 `second_opinion.py::_apply_one` now refuses whenever the step's value already contains any
-`{{placeholder}}`, not just when `input_binding` is set. See `docs/TRD.md` §11.2 for the full
+`{{placeholder}}`, not just when `input_binding` is set. See `docs/TRD.md` §12.2 for the full
 account of both.
 
 **One-click "generalize this to a loop" suggestion (EXEC-39, 2026-09-13).**
@@ -769,7 +769,7 @@ show it the moment Human Edit loads. New RPCs (`handlers/copilot.py`):
   request and filters out anything already rejected, not just at the next compile — a "Dismiss"
   must not reappear on a plain page reload.
 
-See `docs/TRD.md` §11.2 for the full mechanism, including a `step_key`-ordinal subtlety
+See `docs/TRD.md` §12.2 for the full mechanism, including a `step_key`-ordinal subtlety
 (`download_observed`'s fallback key hashes identically across a workflow, disambiguated only by
 occurrence position) that made "clear the whole suggestion list on any apply" the correct choice
 over "remove just the applied one."
@@ -784,7 +784,7 @@ than wrapping it into the loop body, archiving it into `compile_report["archived
 category `superseded_by_loop_navigate` — same archive shape `flag_noise` uses, so it stays
 reversible. This ships alongside a structural fix to `archive_flagged_steps` itself: it now
 refuses to archive any step that triggers an observed download or opens a file-chooser upload,
-independent of what a `flag_noise` finding said — see `docs/TRD.md` §11.2's BUILD-33 writeup.
+independent of what a `flag_noise` finding said — see `docs/TRD.md` §12.2's BUILD-33 writeup.
 
 **BUILD-34 (2026-09-13): `template_literal` matching is percent-encoding-aware.** Every
 comparison of `template_literal` against a step's `url` field — the detector's navigate match, the
@@ -793,7 +793,7 @@ apply mutation's defensive re-check, and its actual `{{<as>_id}}` templating —
 percent-encoding before matching rather than re-encoding the filename (encoding is ambiguous,
 decoding isn't). A raw substring check previously missed any filename containing a URL-reserved
 character (`+`, space, non-ASCII, ...) entirely, with no error — the suggestion simply never
-appeared. See `docs/TRD.md` §11.2's BUILD-34 writeup.
+appeared. See `docs/TRD.md` §12.2's BUILD-34 writeup.
 
 ## 3.4n AI Review Step: removed 2026-11-06
 
@@ -802,7 +802,7 @@ Replaced by a question-only agent span (§3.4m). A pack that still holds an `ai_
 ## 3.4k Hand-Over Step (EXEC-21, hand-over shape)
 
 The human sibling of the agent span: a planned pause with no `target`/`identity_bundle`, outside the
-Tier 1-4 recovery cascade for the same reasons as §3.4m. See `docs/TRD.md` §11.4 for the full
+Tier 1-4 recovery cascade for the same reasons as §3.4m. See `docs/TRD.md` §12.4 for the full
 park/resume mechanism (three resume signals — banner, file drop, loopback HTTP — and why the host
 lock is released rather than held for the pause); this section is the data shape.
 

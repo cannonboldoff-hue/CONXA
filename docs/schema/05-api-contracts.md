@@ -117,7 +117,7 @@ Three deliberate differences from the delta route beside it:
 - **Zip bytes returned directly**, not a link to one. Render's free plan has no persistent disk (the reason `_ensure_skill_pack_on_disk` exists), so an archive written somewhere to be fetched afterwards could be gone by the time the client asked.
 - **No legacy unversioned equivalent.** A pack still carrying the old `sync_endpoint` shape gets no artifacts until it is republished onto the versioned form.
 
-The delta response gained a matching per-skill `artifacts: [{path, sha256}]` array — metadata only, never `content_base64`. It is present on `no_change` entries too, so a pack installed before artifact sync existed can backfill without waiting for an unrelated republish. Everything not in the code set (`execution.json`, `recovery.json`, `inputs.json`, `manifest.json`, `validation.json`, `app_knowledge.json`) is an artifact; today that means `visuals/`. See `docs/TRD.md` §10.2 for the two-pass client behaviour and the on-disk store.
+The delta response gained a matching per-skill `artifacts: [{path, sha256}]` array — metadata only, never `content_base64`. It is present on `no_change` entries too, so a pack installed before artifact sync existed can backfill without waiting for an unrelated republish. Everything not in the code set (`execution.json`, `recovery.json`, `inputs.json`, `manifest.json`, `validation.json`, `app_knowledge.json`) is an artifact; today that means `visuals/`. See `docs/TRD.md` §11.2 for the two-pass client behaviour and the on-disk store.
 
 Every versioned route validates `{installer_version}` against the allow-list (400 `unsupported_installer_version` otherwise) and delegates to the exact same shared implementation function as its legacy, unversioned counterpart — behavior is identical across generations. The generation is written into `pack.json` and is never changed remotely for a computer that already has one. `POST /api/v1/admin/workflows/generations` changes only the default that new packs get. The unversioned routes stay mounted permanently (`docs/TRD.md` §3.3).
 
@@ -244,7 +244,7 @@ See §5.9 (Skill-Pack Delta Sync) — the sole current contract for this endpoin
 
 ## 5.3 Entitlements
 
-Plans, meters and capabilities are explained in `docs/TRD.md` §13.5; prices in `docs/cost_model.md`.
+Plans, meters and capabilities are explained in `docs/TRD.md` §14.5; prices in `docs/cost_model.md`.
 
 **GET /api/v1/entitlements/current**
 
@@ -324,7 +324,7 @@ Request:
 reservation (returns its current status unchanged); use refund for that case.
 
 **POST /api/v1/usage/compile/refund** (added 2026-08-23, part of the mega-workflow 502 fix —
-see `TRD.md` §13.3)
+see `TRD.md` §14.3)
 
 Request:
 ```json
@@ -454,7 +454,7 @@ call failed. The upstream request is OpenRouter's alpha Decisions API (`POST htt
 `llm_decisions_model`, `llm_decisions_api_key`.
 A workspace on its own Building AI gets `409 company_ai_required` from every proxy route.
 
-From the desktop app, `usage_class: "running_ai"` is accepted only with the Running AI's own tasks (`docs/TRD.md` §13.4), and those only with it.
+From the desktop app, `usage_class: "running_ai"` is accepted only with the Running AI's own tasks (`docs/TRD.md` §14.4), and those only with it.
 
 **`POST /api/v1/llm/proxy/text/stream` and `/vision/stream`** (BUILD-26 stage c) — same request
 body as above, for a task that wants its reply streamed (currently only `copilot_reply`). Response
@@ -834,7 +834,7 @@ test run (`overlays.jsonl`, below), never a selector the model invented:
 For `primitive: "if_present"`, `patch` carries `{intent: "dismiss_if_present", target: {primary_selector: <overlay container signal>, fallback_selectors: []}}` and `nested_step` carries the one
 click step's `{target, identity_bundle, intent, semantic_description}` to insert into its branch
 body. `identity_bundle` in `nested_step` is built by `editor/overlay_identity.py::
-bundle_from_descriptor` — see TRD §7.4 for the durability/orthogonality reuse and why
+bundle_from_descriptor` — see TRD §8.1 for the durability/orthogonality reuse and why
 `source: "runtime"` is a new `IdentitySignal.source` value.
 
 **Streaming (BUILD-26 stage c).** While `copilot_turn` is in flight, the connection also carries

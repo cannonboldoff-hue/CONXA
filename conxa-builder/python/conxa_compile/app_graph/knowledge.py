@@ -9,7 +9,7 @@ the runtime knows nothing extra, and the file only ever changes when the skill i
 (the same approval-by-publishing rule as every other skill file).
 
 Runtime side: ``runtime/app/popups/app_knowledge.js`` + ``run/fork_step.js::runForkStep`` (an unrecognised popup that
-the map knows) -- see docs/TRD.md section 11.5.
+the map knows) -- see docs/TRD.md section 12.5.
 """
 
 from __future__ import annotations

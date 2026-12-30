@@ -11,7 +11,7 @@
 //
 // What it is NOT: a way to answer a popup on anyone's behalf. Nothing here dismisses anything; a
 // popup it does not know, or knows without a policy, still goes to a person. Pure: no Playwright,
-// no network, no model. See docs/TRD.md 11.5.
+// no network, no model. See docs/TRD.md 12.5.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -128,7 +128,7 @@ function decideKnown(popup, probe, { loopDepth = 0 } = {}) {
  * page is not an http(s) page. Everything goes through scrub.js: only a few title words, the
  * button labels and the page's route leave the machine -- never the popup's message, a file name,
  * a number or anything typed. `labels` are the visible buttons; `known` is whether the app map
- * recognised the popup. The cloud counts these per popup shape (docs/TRD.md 11.5, phase 6). */
+ * recognised the popup. The cloud counts these per popup shape (docs/TRD.md 12.5, phase 6). */
 // The finer class of a decision popup (fork.js::classifySurface). `cl` stays "decision" for every
 // consumer that predates it; `sc` is the same popup in the shared surface vocabulary.
 const OBSERVED_CLASSES = new Set(["decision_benign", "decision_consequential"]);

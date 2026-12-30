@@ -252,7 +252,7 @@ Read-only view of a built package: file tree and preview, **Open in Explorer** a
 
 ### 5.8 App maps (`AppMapPage.tsx`, route `/app-maps`)
 
-Answers "what does Conxa know about this app?" from the workflows built on this computer and shared by teammates (`docs/TRD.md` §11.5).
+Answers "what does Conxa know about this app?" from the workflows built on this computer and shared by teammates (`docs/TRD.md` §12.5).
 
 - **Top strip:** one tab per app (host), each with its workflow count; the workspace id is appended only when this computer holds maps for more than one workspace. Opening the page also shares maps with teammates in the background (`sync_app_graphs`, failures ignored).
 - **Graph (left):** an SVG drawn in columns by distance from the entry screen. A node is a screen — its route (`/orders/:id`) and a few title words — with an amber count badge when popups were seen after something done on it. An arrow is an action that leads to another screen, labelled “click “Upload””; an amber “N popups” pill sits on the arrow when a popup followed it. Actions that stay on a screen are listed in the side panel, not drawn. The **Highlight workflow** selector dims everything that workflow does not use. Nodes and arrows are keyboard-focusable (Enter/Space selects).
@@ -276,7 +276,7 @@ Every state ends with a way forward.
 
 - **Offline.** A slim banner under the header: “You’re offline — compiling, chat and publishing wait until Conxa Cloud is back”, with **Try again** and **What still works**. The sidebar footer shows `✕ Offline`; the composer is disabled with its reason; compile cards' **Try again** / **Compile now** are disabled. Recording, Human Edit, local tests and Approve keep working.
 - **Engine stopped.** The workspace is replaced by “Conxa’s engine stopped” (workflows are saved on this computer) with **Restart engine** and **Copy diagnostics**; navigation stays visible but dimmed and inert, the inspector is hidden. During the automatic restart the same panel reads “Restarting…”.
-- **Sign-in expired during a test.** The test card pauses (▲ “A sign-in expired during the test”): nothing failed in the workflow and no automatic fix is tried; the person signs in again from the group page and tests again. (The mockup resumes by itself after sign-in; Studio does not — see TRD §7.4b.)
+- **Sign-in expired during a test.** The test card pauses (▲ “A sign-in expired during the test”): nothing failed in the workflow and no automatic fix is tried; the person signs in again from the group page and tests again. (The mockup resumes by itself after sign-in; Studio does not — see TRD §8.3.)
 - **Leaving Human Edit with an unsaved change.** A small confirm: “Save the change to step N?” — **Save and leave**, **Discard**, **Keep editing** (Esc).
 - **No access.** "Ask your admin for access" when the person has neither tab; "access removed" when the admin took it away.
 

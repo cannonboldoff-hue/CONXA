@@ -173,7 +173,7 @@ Full reference: [`docs/TRD.md`](docs/TRD.md). Read it before touching the record
 |---|---|
 | Recorder → compile → run | `conxa_compile/recorder/bridge.js` → `pipeline/` → `compiler/build.py` → `runtime/app/run.js` |
 | Element identity | `compiler/identity_bundle.py`, `selector_grammar.py`, `stable_hash.py`; runtime `resolver.js` + `resolve_adapter.js` |
-| Recovery | `runtime/app/cascade.js` + `recovery.js`; canonical table `docs/TRD.md` §10.1 |
+| Recovery | `runtime/app/cascade.js` + `recovery.js`; canonical table `docs/TRD.md` §11.1 |
 | Questions and lifecycle | `conversation/unknowns.py`, `scoring.py`, `derive_lifecycle`, `conversation/actions.py` |
 | Popups and asking during a run | `run.js::askWhichOption`, `pick_memory.js`, `computer_runtime.run_workflow`, `desktop_notify.js` |
 | Company AI | `conxa-cloud/backend/app/services/ai_settings.py`, `conxa-builder/python/services/company_ai.py` |

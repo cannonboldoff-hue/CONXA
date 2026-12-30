@@ -1,6 +1,6 @@
 import { cmd } from '@/lib/ipc'
 
-// Mirrors conxa_core/models/app_graph.py. The map holds the shape of an app only (docs/TRD.md §11.5).
+// Mirrors conxa_core/models/app_graph.py. The map holds the shape of an app only (docs/TRD.md §12.5).
 
 export type AppSummary = {
   app_key: string

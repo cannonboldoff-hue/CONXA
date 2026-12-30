@@ -46,7 +46,7 @@
 | `GET /dashboard/attention?range=&counts_only=1` | `{items[{id, kind, severity, workflow, group, person, since, ...}], counts{fixes_waiting, releases_waiting}}` |
 | `GET /groups/summary`, `POST /groups`, `PATCH /groups/{id}` | group rows with `word`, `needs_you`, `workflows`, `people`; create/rename `{group_id, name}` |
 | `GET /workflows/summary?group=`, `GET /workflows/{skill}/runs?result=&person=&cursor=` | workflow rows; run rows `{run_id, at, person, computer, result, stopped_at_step, failure_type}` (cursor = last `at` ms, 50 per page) |
-| `GET /fixes?status=waiting\|history`, `GET /fixes/{id}`, `POST /fixes/{id}/deploy\|undo\|reject\|snooze` | fix card (see TRD §16.7) |
+| `GET /fixes?status=waiting\|history`, `GET /fixes/{id}`, `POST /fixes/{id}/deploy\|undo\|reject\|snooze` | fix card (see TRD §17.7) |
 | `GET /computers`, `POST /computers/{id}/sign-out` | computer rows `{computer_id, name, person, app_version, last_seen, online, status}`, `used`, `limit` |
 | `POST /onboarding` | company sign-up form (name, phone `+` digits, position); `GET /me` adds `profile_complete` |
 | `GET /people?status=`, `POST /people`, `PATCH /people/{email}`, `POST /people/{email}/revoke`, `GET /groups/{id}/access`, `PUT /groups/{id}/access/{email}` | `PersonV2 {email, first_name, last_name, status, is_admin, run_groups, build_groups, last_seen, invited_at}`; body lists `run_groups`, `build_groups`, `confirm_text` (kept in the audit as `reason`); member role `run\|build\|none` |
