@@ -31,6 +31,8 @@ The `sync` subcommand (the app runs it to download workflows) (`host/cli_sync.js
 
 **Shipping joins the parts.** Protection costs about 4 ms of start-up for every file, whatever its size. So `runtime/pack_app_layer.js` joins each entry file with its folder before obfuscation, in the release workflow and in `scripts/build-app-local.ps1` alike. It stops the build if outside code requires a part directly or a part requires its own entry file.
 
+**Files that are not JavaScript** ship only when `runtime/app-layer-files.json` names them under `assets` (today the tray script). They are copied as they are and listed in `version.json` with their hash like every other file.
+
 **Obfuscation, not bytecode.** App-layer files are obfuscated JS (self-defending, rc4 string array). `@yao-pkg/pkg`'s embedded Node differs from official Node builds; `bytenode`'s `fixBytecode` masks the header mismatch, so V8 segfaults silently (0xC0000005). The host exe is built `--no-bytecode` for the same reason (Playwright's selector engine).
 
 **`page_scripts.js` (with `page_scripts/`) is the only place for browser-context functions.** It's obfuscated with mangled identifiers only (no self-defending/string-array), because Playwright serializes functions passed to `page.evaluate()`/`locator.evaluate()` via `toString()` and re-parses them in the page, where the obfuscator's module-scope decoder doesn't exist. `run.js`, `server.js`, `resolve_adapter.js`, and `drift.js` call into it. Never pass an inline arrow to `evaluate()` elsewhere in the app layer: it throws `ReferenceError` in production.
