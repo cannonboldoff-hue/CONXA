@@ -85,7 +85,7 @@ function Update-Menu {
     $menu.Items.Clear()
     $st = Read-State
 
-    $statusText = "Conxa Runner: starting…"
+    $statusText = "Conxa Runner: starting..."
     if ($st -ne $null) {
         if ($st.paused) { $statusText = "Conxa Runner: PAUSED" }
         else            { $statusText = "Conxa Runner: running" }

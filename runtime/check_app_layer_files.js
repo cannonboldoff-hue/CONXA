@@ -11,6 +11,7 @@
  *      CI guard tools in EXCLUDE). A new module dropped into app/ that isn't
  *      listed here would otherwise ship as "works in dev, MODULE_NOT_FOUND in
  *      production" — exactly how the sync_errors.js and run.js-seam gaps happened.
+ *      Any other file (the tray script) must be in the manifest's "assets".
  *
  *   2. CLOSURE: every relative require("./x" or "../x") found in a listed file,
  *      resolved from that file's folder, is another listed file inside app/. A
@@ -56,16 +57,28 @@ for (const entry of manifest.files) {
 }
 
 // ── 1. coverage: every app/*.js must be listed ────────────────────────────────
-const onDisk = fs
-  .readdirSync(APP_DIR, { recursive: true })
-  .map((f) => f.replace(/\\/g, "/"))
-  .filter((f) => f.endsWith(".js") && !EXCLUDE.has(f));
+const allOnDisk = fs
+  .readdirSync(APP_DIR, { recursive: true, withFileTypes: true })
+  .filter((e) => e.isFile())
+  .map((e) => path.relative(APP_DIR, path.join(e.parentPath, e.name)).replace(/\\/g, "/"));
+const onDisk = allOnDisk.filter((f) => f.endsWith(".js") && !EXCLUDE.has(f));
 for (const f of onDisk) {
   if (!listed.has(f)) {
     errors.push(
       `coverage: runtime/app/${f} exists on disk but is NOT in app-layer-files.json — ` +
         `it will be missing from the shipped conxa-app zip`
     );
+  }
+}
+
+// A file that is not JavaScript ships only when it is an asset; each build writes its own version.json.
+const assets = new Set(manifest.assets);
+for (const f of assets) {
+  if (!allOnDisk.includes(f)) errors.push(`manifest: asset ${f} does not exist under runtime/app/`);
+}
+for (const f of allOnDisk) {
+  if (!f.endsWith(".js") && f !== "version.json" && !assets.has(f)) {
+    errors.push(`coverage: runtime/app/${f} is NOT in the assets of app-layer-files.json — it will be missing from the shipped conxa-app zip`);
   }
 }
 
@@ -99,5 +112,5 @@ if (errors.length > 0) {
 }
 
 process.stdout.write(
-  `app-layer-files.json OK: ${listed.size} modules, coverage + require-closure verified\n`
+  `app-layer-files.json OK: ${listed.size} modules and ${assets.size} asset(s), coverage + require-closure verified\n`
 );

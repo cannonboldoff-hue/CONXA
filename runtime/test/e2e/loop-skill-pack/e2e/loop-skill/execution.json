@@ -15,7 +15,8 @@
     "type": "upload",
     "selector": "[data-testid=\"drive-upload\"]",
     "_explicit_selector": "[data-testid=\"drive-upload\"]",
-    "value": "{{downloaded_files_dir}}"
+    "value": "{{downloaded_files_dir}}",
+    "validation": { "assertions": [{ "type": "text_present", "target": "{{expected_status}}", "required": true }] }
   },
   {
     "type": "assert",

@@ -9,18 +9,19 @@
 // Usage: node gate_replay.js <path-to-host-exe> [app-layer-dir]
 //   <path-to-host-exe>  packed conxa-runtime.exe to test.
 //   [app-layer-dir]     conxa-app layer to load (e.g. dist-app/). Defaults to the current
-//                       runtime/*.js source — so the host gate tests the host against HEAD.
+//                       runtime/*.js source — so the host gate tests the host against HEAD. A folder with
+//                       no app layer in it fails the gate.
 //   Env: PLAYWRIGHT_BROWSERS_PATH (where chromium is installed) — required.
 //
 // Exit 0 = replay reached "Done."; non-zero = gate failed.
 
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const http = require("http");
 const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
 const fixtureSite = require("../fixture-site/server");
+const { stageGate, FIXTURE_DIR } = require("../gate_stage");
 
 const exe = process.argv[2] ? path.resolve(process.argv[2]) : "";
 if (!exe || !fs.existsSync(exe)) {
@@ -28,42 +29,10 @@ if (!exe || !fs.existsSync(exe)) {
   process.exit(2);
 }
 
-const FIXTURE_DIR = path.join(__dirname, "..", "gate-skill");
-const SKILL_PACK_SRC = path.join(FIXTURE_DIR, "skill-pack");
 const FIXTURE_URL = pathToFileURL(path.join(FIXTURE_DIR, "fixture.html")).href;
-const GATE_VERSION = "v0.0.0-gate";
 
 // ── stage a throwaway CONXA_DIR / CONXA_DATA_DIR ──────────────────────────────
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-gate-"));
-const conxaDir = path.join(tmp, ".conxa");
-const dataDir = path.join(tmp, "data");
-const sessionsDir = path.join(dataDir, "cache", "sessions");
-fs.mkdirSync(sessionsDir, { recursive: true });
-fs.mkdirSync(path.join(dataDir, "logs"), { recursive: true });
-
-function copyDir(src, dst) {
-  fs.mkdirSync(dst, { recursive: true });
-  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
-  }
-}
-
-// Every updateable component is laid out as <componentDir>/<version>/ + a `current`
-// directory junction pointing at it (see runtime/version_manager.js). Mirror that here
-// so the gate exercises the exact resolution path bootstrap.js/skill_loader.js use in
-// production, not a flat stand-in.
-function activateVersion(componentDir, versionName, populate) {
-  const versionDir = path.join(componentDir, versionName);
-  fs.mkdirSync(versionDir, { recursive: true });
-  populate(versionDir);
-  if (!fs.existsSync(path.join(versionDir, "version.json"))) {
-    fs.writeFileSync(path.join(versionDir, "version.json"), JSON.stringify({ version: versionName }));
-  }
-  const currentLink = path.join(componentDir, "current");
-  try { fs.unlinkSync(currentLink); } catch (_) {}
-  fs.symlinkSync(versionDir, currentLink, process.platform === "win32" ? "junction" : "dir");
-}
+const { conxaDir, dataDir, packPath, cleanup } = stageGate({ appSrc: process.argv[3] });
 
 // The group's one app: a local site that is signed in only with the gate_session cookie.
 // /login redirects to /home when signed in and shows a password form when not.
@@ -74,59 +43,6 @@ const appServer = http.createServer((req, res) => {
   if (req.url === "/home" && signedIn) return page(`<button data-testid="signed-in-btn" onclick="location.hash='account'">Open account</button>`);
   return page(`<form><input type="password" name="password"><button>Sign in</button></form>`);
 });
-
-// The saved sign-in, where the runtime keeps one per group app.
-copyDir(path.join(FIXTURE_DIR, "sessions"), sessionsDir);
-
-// skill-packs/<workspace_id>/pack.json stays flat; each skill under it becomes its own
-// versioned component: skill-packs/<workspace_id>/<group_id>/<slug>/<version>/ + current.
-// pack.json's skill_groups names the group folder, as a synced pack does.
-const skillPacksDir = path.join(conxaDir, "skill-packs");
-for (const workspace_id of fs.readdirSync(SKILL_PACK_SRC)) {
-  const workspaceSrc = path.join(SKILL_PACK_SRC, workspace_id);
-  const workspaceDst = path.join(skillPacksDir, workspace_id);
-  fs.mkdirSync(workspaceDst, { recursive: true });
-  const skillGroups = JSON.parse(fs.readFileSync(path.join(workspaceSrc, "pack.json"), "utf8")).skill_groups;
-  for (const e of fs.readdirSync(workspaceSrc, { withFileTypes: true })) {
-    if (!e.isDirectory()) { fs.copyFileSync(path.join(workspaceSrc, e.name), path.join(workspaceDst, e.name)); continue; }
-    const slug = e.name;
-    activateVersion(path.join(workspaceDst, skillGroups[slug], slug), GATE_VERSION, (versionDir) => copyDir(path.join(workspaceSrc, slug), versionDir));
-  }
-}
-
-// Stage the app layer the host loads from disk (CONXA_DIR/conxa-app/current/server.js).
-const appRoot = path.join(conxaDir, "conxa-app");
-const appSrc = process.argv[3];
-activateVersion(appRoot, GATE_VERSION, (versionDir) => {
-  if (appSrc && fs.existsSync(appSrc)) {
-    copyDir(appSrc, versionDir);
-  } else {
-    // Default: current runtime source as the app layer (host gate tests host vs HEAD).
-    const RUNTIME_ROOT = path.join(__dirname, "..", "..");
-    // File list comes from app-layer-files.json — the same single source of truth
-    // build-runtime-app.yml and build-app-local.ps1 consume, so the gate always
-    // stages exactly what ships. bootstrap/min_host_gate are exe-side extras the
-    // gate stages alongside for a realistic flat layout.
-    const appManifest = JSON.parse(
-      fs.readFileSync(path.join(RUNTIME_ROOT, "app-layer-files.json"), "utf8")
-    );
-    const APP_FILES = [
-      ...appManifest.files.map((f) => `app/${f.name}`),
-      "host/bootstrap.js", "host/min_host_gate.js",
-    ];
-    for (const f of APP_FILES) {
-      const dest = path.join(versionDir, f.replace(/^(app|host)\//, "")); // keeps app/run/x.js in run/
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(path.join(RUNTIME_ROOT, f), dest);
-    }
-  }
-  if (!fs.existsSync(path.join(versionDir, "version.json"))) {
-    fs.writeFileSync(path.join(versionDir, "version.json"),
-      JSON.stringify({ app_version: "app-vGATE", min_host: "host-v0.0.0", files: {} }));
-  }
-});
-
-function cleanup() { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {} }
 
 // ── spawn + MCP stdio handshake ───────────────────────────────────────────────
 const child = spawn(exe, [], {
@@ -187,7 +103,6 @@ function fail(msg) {
   try {
     await new Promise((resolve) => appServer.listen(0, "127.0.0.1", resolve));
     const appUrl = `http://127.0.0.1:${appServer.address().port}`;
-    const packPath = path.join(skillPacksDir, "gate", "pack.json");
     fs.writeFileSync(packPath, fs.readFileSync(packPath, "utf8").split("__GATE_APP__").join(appUrl));
     await send("initialize", {
       protocolVersion: "2024-11-05",

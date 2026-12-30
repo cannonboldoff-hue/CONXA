@@ -2,32 +2,21 @@
 // End-to-end proof of the COMPLETE self-healing loop through the real exe + MCP, with the
 // agent role scripted (exactly the protocol Claude follows):
 //   execute_skill (broken step) -> runtime returns the armed recovery request -> "agent" reads the
-//   DOM inventory, picks the correct selector → execute_skill resume_from + step_overrides →
+//   numbered element list, nominates the right one → execute_skill resume_from + step_overrides →
 //   the step heals and the run reaches "Done."
 //
-// Usage: node gate_recovery_loop.js <path-to-host-exe>   (env PLAYWRIGHT_BROWSERS_PATH required)
+// Usage: node gate_recovery_loop.js <path-to-host-exe> [app-layer-dir]   (env PLAYWRIGHT_BROWSERS_PATH required)
 
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
+const { stageGate, FIXTURE_DIR } = require("../gate_stage");
 
 const exe = process.argv[2] ? path.resolve(process.argv[2]) : "";
 if (!exe || !fs.existsSync(exe)) { console.error(`host exe not found: ${exe}`); process.exit(2); }
 
-const FIXTURE_DIR = path.join(__dirname, "..", "gate-skill");
 const FIXTURE_URL = pathToFileURL(path.join(FIXTURE_DIR, "fixture.html")).href;
-const RUNTIME_ROOT = path.join(__dirname, "..", "..");
-// Staged file list comes from app-layer-files.json — the same single source of
-// truth build-runtime-app.yml and build-app-local.ps1 consume.
-const appManifest = JSON.parse(
-  fs.readFileSync(path.join(RUNTIME_ROOT, "app-layer-files.json"), "utf8")
-);
-const APP_FILES = [
-  ...appManifest.files.map((f) => `app/${f.name}`),
-  "host/bootstrap.js",
-];
 
 // Click step whose recorded identity matches NOTHING on the live page (wrong testid, wrong
 // accessible name, no fallbacks) — so Tier 1 AND Tier 2 are genuinely exhausted. The actual
@@ -35,6 +24,7 @@ const APP_FILES = [
 // inventory can identify and select it. This is the case only the agent tier can heal.
 const BROKEN_EXECUTION = [
   { type: "navigate", url: "{{fixture_url}}" },
+  { type: "if_present", selector: "#cookie-banner", timeout_ms: 1500, steps: [{ type: "click", selector: "#accept-cookies" }] },
   {
     type: "click",
     identity_bundle: {
@@ -42,35 +32,11 @@ const BROKEN_EXECUTION = [
       fingerprint: { role: "button", aria_label: "Submit Order Now", inner_text: "Submit Order Now", data_testid: "phantom-xyz" },
       stable_hash: "", frame_chain: [],
     },
+    validation: { assertions: [{ type: "text_present", target: "clicked", required: true }] },
   },
 ];
 
-function copyDir(src, dst) {
-  fs.mkdirSync(dst, { recursive: true });
-  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
-  }
-}
-
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-loop-"));
-const conxaDir = path.join(tmp, ".conxa");
-const dataDir = path.join(tmp, "data");
-const sessionsDir = path.join(dataDir, "cache", "sessions");
-fs.mkdirSync(sessionsDir, { recursive: true });
-fs.mkdirSync(path.join(dataDir, "logs"), { recursive: true });
-copyDir(path.join(FIXTURE_DIR, "skill-pack"), path.join(conxaDir, "skill-packs"));
-fs.writeFileSync(path.join(conxaDir, "skill-packs", "gate", "gate-skill", "execution.json"),
-  JSON.stringify(BROKEN_EXECUTION, null, 2));
-const appDest = path.join(conxaDir, "conxa-app");
-fs.mkdirSync(appDest, { recursive: true });
-for (const f of APP_FILES) {
-  const dest = path.join(appDest, f.replace(/^(app|host)\//, "")); // keeps app/run/x.js in run/
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.copyFileSync(path.join(RUNTIME_ROOT, f), dest);
-}
-fs.writeFileSync(path.join(appDest, "version.json"),
-  JSON.stringify({ app_version: "app-vGATE", min_host: "host-v1.0.0", files: {} }));
+const { conxaDir, dataDir, cleanup } = stageGate({ appSrc: process.argv[3], execution: BROKEN_EXECUTION });
 
 const child = spawn(exe, [], {
   cwd: conxaDir,
@@ -104,23 +70,15 @@ function done(code, msg) {
   if (msg) console.log(msg);
   if (code && stderrTail.length) console.log("runtime stderr tail:\n" + stderrTail.slice(-20).join(""));
   try { child.kill(); } catch (_) {}
-  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}
+  cleanup();
   process.exit(code);
 }
 
-// The "agent": from the armed recovery request, read the live DOM inventory and choose the
-// selector for the element matching the failed step's intent.
-function agentPickSelector(text) {
-  const m = text.match(/Interactive elements now on the page \(\d+\):\s*(\[[\s\S]*?\])/);
-  if (!m) return null;
-  let els; try { els = JSON.parse(m[1]); } catch (_) { return null; }
-  // The agent identifies the actionable element from the inventory. Here the page has one
-  // obvious interactive control; prefer a stable test id, then id, then text.
-  const hit = els.find(e => e["data-testid"]) || els.find(e => e.id) || els[0];
-  if (!hit) return null;
-  if (hit["data-testid"]) return `[data-testid="${hit["data-testid"]}"]`;
-  if (hit.id) return `#${hit.id}`;
-  return `text=${JSON.stringify(hit.text)}`;
+// The "agent": from the armed recovery request, read the numbered element list and nominate the button by its number.
+function agentPickCandidate(text) {
+  const list = text.split("Interactive elements NOW")[1] || "";
+  const m = list.match(/^\[(\d+)\].*gate-btn/m);
+  return m ? Number(m[1]) : null;
 }
 
 (async () => {
@@ -129,21 +87,21 @@ function agentPickSelector(text) {
 
     // 1. Initial run — the broken step fails and the runtime returns a recovery request.
     const r1 = await send("tools/call", { name: "execute_skill",
-      arguments: { skill: "gate-skill", company: "gate", inputs: { fixture_url: FIXTURE_URL }, watch: false } });
+      arguments: { skill: "gate-skill", workspace_id: "gate", inputs: { fixture_url: FIXTURE_URL }, watch: false } });
     const text1 = ((r1.result && r1.result.content) || []).filter(c => c.type === "text").map(c => c.text).join("\n");
     if (/^Done\./m.test(text1)) return done(1, "not ok - step unexpectedly succeeded; broken fixture did not fail");
     if (!/Interactive elements NOW/.test(text1)) return done(1, `not ok - no agent recovery request:\n${text1.slice(0, 500)}`);
     console.log("ok - initial run failed and returned an armed agent recovery request");
 
-    // 2. Agent picks the corrected selector from the recovery request.
-    const selector = agentPickSelector(text1);
-    if (!selector) return done(1, `not ok - agent could not derive a selector from the inventory:\n${text1.slice(0, 600)}`);
-    console.log(`ok - agent derived corrected selector: ${selector}`);
+    // 2. Agent picks the element from the numbered list in the recovery request.
+    const candidate = agentPickCandidate(text1);
+    if (candidate === null) return done(1, `not ok - the button is not in the element list:\n${text1.slice(-1500)}`);
+    console.log(`ok - agent nominated element ${candidate}`);
 
     // 3. Resume with the override — the closing edge. Must heal and reach "Done."
     const r2 = await send("tools/call", { name: "execute_skill",
-      arguments: { skill: "gate-skill", company: "gate", inputs: { fixture_url: FIXTURE_URL },
-        resume_from: 1, step_overrides: { "1": { selector } }, watch: false } });
+      arguments: { skill: "gate-skill", workspace_id: "gate", inputs: { fixture_url: FIXTURE_URL },
+        resume_from: 2, step_overrides: { "2": { candidate_index: candidate, confidence: 0.9, why: "the only button" } }, watch: false } });
     const text2 = ((r2.result && r2.result.content) || []).filter(c => c.type === "text").map(c => c.text).join("\n");
     if (/^Done\./m.test(text2)) {
       console.log("ok - resume with agent override healed the step and reached 'Done.'");

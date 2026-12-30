@@ -11,32 +11,20 @@
 //     redesign there is no text-only first round to escalate from — round one carries
 //     everything (see docs/TRD.md §10.1), so ceiling 3 behaves identically to ceiling 4.
 //
-// Usage: node gate_recovery_ceiling.js <path-to-host-exe>
+// Usage: node gate_recovery_ceiling.js <path-to-host-exe> [app-layer-dir]
 //   Env: PLAYWRIGHT_BROWSERS_PATH (installed chromium) — required.
 // Exit 0 = both ceilings behave correctly.
 
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
+const { stageGate, FIXTURE_DIR } = require("../gate_stage");
 
 const exe = process.argv[2] ? path.resolve(process.argv[2]) : "";
 if (!exe || !fs.existsSync(exe)) { console.error(`host exe not found: ${exe}`); process.exit(2); }
 
-const FIXTURE_DIR = path.join(__dirname, "..", "gate-skill");
 const FIXTURE_URL = pathToFileURL(path.join(FIXTURE_DIR, "fixture.html")).href;
-const RUNTIME_ROOT = path.join(__dirname, "..", "..");
-// Staged file list comes from app-layer-files.json — the same single source of
-// truth build-runtime-app.yml and build-app-local.ps1 consume. bootstrap/
-// min_host_gate are exe-side extras staged alongside for a realistic flat layout.
-const appManifest = JSON.parse(
-  fs.readFileSync(path.join(RUNTIME_ROOT, "app-layer-files.json"), "utf8")
-);
-const APP_FILES = [
-  ...appManifest.files.map((f) => `app/${f.name}`),
-  "host/bootstrap.js", "host/min_host_gate.js",
-];
 
 // A skill that navigates to the fixture (succeeds) then tries to click an element that does
 // not exist and carries no fallback identity — so the zero-token cascade is genuinely exhausted.
@@ -52,40 +40,8 @@ const BROKEN_EXECUTION = [
   },
 ];
 
-function copyDir(src, dst) {
-  fs.mkdirSync(dst, { recursive: true });
-  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
-  }
-}
-
-function stageEnv() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-ceil-"));
-  const conxaDir = path.join(tmp, ".conxa");
-  const dataDir = path.join(tmp, "data");
-  const sessionsDir = path.join(dataDir, "cache", "sessions");
-  fs.mkdirSync(sessionsDir, { recursive: true });
-  fs.mkdirSync(path.join(dataDir, "logs"), { recursive: true });
-  copyDir(path.join(FIXTURE_DIR, "skill-pack"), path.join(conxaDir, "skill-packs"));
-  // Overwrite with the broken execution plan.
-  fs.writeFileSync(
-    path.join(conxaDir, "skill-packs", "gate", "gate-skill", "execution.json"),
-    JSON.stringify(BROKEN_EXECUTION, null, 2));
-  const appDest = path.join(conxaDir, "conxa-app");
-  fs.mkdirSync(appDest, { recursive: true });
-  for (const f of APP_FILES) {
-    const dest = path.join(appDest, f.replace(/^(app|host)\//, "")); // keeps app/run/x.js in run/
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(path.join(RUNTIME_ROOT, f), dest);
-  }
-  fs.writeFileSync(path.join(appDest, "version.json"),
-    JSON.stringify({ app_version: "app-vGATE", min_host: "host-v1.0.0", files: {} }));
-  return { tmp, conxaDir, dataDir };
-}
-
 function runOnce(ceiling) {
-  const { tmp, conxaDir, dataDir } = stageEnv();
+  const { conxaDir, dataDir, cleanup } = stageGate({ appSrc: process.argv[3], execution: BROKEN_EXECUTION });
   return new Promise((resolve) => {
     const child = spawn(exe, [], {
       cwd: conxaDir,
@@ -119,7 +75,7 @@ function runOnce(ceiling) {
       try {
         await send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "ceil", version: "1" } });
         const resp = await send("tools/call", { name: "execute_skill",
-          arguments: { skill: "gate-skill", company: "gate", inputs: { fixture_url: FIXTURE_URL }, watch: false } });
+          arguments: { skill: "gate-skill", workspace_id: "gate", inputs: { fixture_url: FIXTURE_URL }, watch: false } });
         const content = (resp.result && resp.result.content) || [];
         const text = content.filter(c => c && c.type === "text").map(c => c.text).join("\n");
         const hasImage = content.some(c => c && c.type === "image");
@@ -128,7 +84,7 @@ function runOnce(ceiling) {
         resolve({ text: "", hasImage: false, error: e.message, stderr: stderrTail.join("") });
       } finally {
         try { child.kill(); } catch (_) {}
-        try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}
+        cleanup();
       }
     })();
   });
@@ -154,6 +110,6 @@ function runOnce(ceiling) {
   // The point of the redesign: the pictures arrive on the FIRST round, not a later one.
   assert(t4.hasImage, "T4: round one already carries screenshots", t4.text);
 
-  console.log(`# pass ${10 - fails}\n# fail ${fails}`);
+  console.log(`# pass ${8 - fails}\n# fail ${fails}`);
   process.exit(fails ? 1 : 0);
 })();

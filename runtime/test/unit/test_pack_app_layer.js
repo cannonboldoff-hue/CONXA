@@ -7,7 +7,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execFile } = require("child_process");
+const { execFile, execFileSync, spawnSync } = require("child_process");
 const { pack } = require("../../pack_app_layer");
 
 const RUNTIME = path.join(__dirname, "..", "..");
@@ -63,6 +63,21 @@ test("the real app layer: every folder that has an entry file is gone, and the e
     }
   }
   assert.deepStrictEqual(Object.keys(require(path.join(dir, "handlers")).HANDLERS).sort(), Object.keys(require("../../app/handlers").HANDLERS).sort());
+});
+
+test("the build output carries the tray file where the scheduler looks for it", (t) => {
+  const out = temp(t);
+  execFileSync(process.execPath, [path.join(RUNTIME, "pack_app_layer.js"), out]);
+  const tray = path.join(out, "app", "schedule", "..", "tray_windows.ps1"); // scheduler_daemon.js: __dirname, "..", "tray_windows.ps1"
+  assert.ok(fs.existsSync(path.join(out, "app", "schedule", "scheduler_daemon.js")));
+  assert.deepStrictEqual(fs.readFileSync(tray), fs.readFileSync(path.join(RUNTIME, "app", "tray_windows.ps1")));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(out, "app-layer-files.json"), "utf8")).assets, ["tray_windows.ps1"]);
+});
+
+test("the replay gate refuses an app layer folder that is not there", (t) => {
+  const gate = spawnSync(process.execPath, [path.join(RUNTIME, "test", "e2e", "gate_replay.js"), process.execPath, path.join(temp(t), "none")], { encoding: "utf8" });
+  assert.strictEqual(gate.status, 2);
+  assert.match(gate.stderr, /no app layer in/);
 });
 
 test("a part keeps its place: one copy of its state, its own __dirname, its way to files outside the folder", (t) => {

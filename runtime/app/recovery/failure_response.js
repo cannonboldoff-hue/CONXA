@@ -752,6 +752,5 @@ module.exports = {
   gatherInventory,
   overlayNoteText,
   _writeStudioEvidence,
-  failureKind,
   inputRefs,
 };

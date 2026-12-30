@@ -39,8 +39,7 @@ async function listSkills(args) {
       }));
     // A workspace whose key was refused may list no skills at all, so this does not hang off a skill.
     const refused = accessRefused.refusedWorkspaces().some((w) => !filterWorkspace || w === filterWorkspace);
-    const notice = [refused ? accessRefused.REFUSED_MESSAGE : null, signIn].filter(Boolean).join(" ");
-    return text(JSON.stringify({ skills, total: skills.length, ...(notice ? { notice } : {}) }));
+    return text(JSON.stringify({ skills, total: skills.length, ...(refused ? { notice: accessRefused.REFUSED_MESSAGE } : {}) }));
 }
 
 // ── get_skill_inputs ─────────────────────────────────────────────────────────

@@ -21,16 +21,19 @@ async function endEarly(r, { receipt = true } = {}) {
 }
 
 async function closeDown(r, { failedPage, closedPhase } = {}) {
-  if (r.page) await r.page.close().catch(() => {});
-  if (failedPage && failedPage !== r.page) await failedPage.close().catch(() => {});
-  await closeExtraTabs(r.openedTabs);
-  detachContextListeners(r);
-  if (r.watch) {
-    await teardownExecBrowser({ browser: r.browser, context: r.context, hostOwned: r.hostOwned, runId: r.hostRunId });
-    if (closedPhase) r.phase("browser_closed");
+  try {
+    if (r.page) await r.page.close().catch(() => {});
+    if (failedPage && failedPage !== r.page) await failedPage.close().catch(() => {});
+    await closeExtraTabs(r.openedTabs);
+    detachContextListeners(r);
+    if (r.watch) {
+      await teardownExecBrowser({ browser: r.browser, context: r.context, hostOwned: r.hostOwned, runId: r.hostRunId });
+      if (closedPhase) r.phase("browser_closed");
+    }
+  } finally { // whatever failed above, the next run on this computer must not wait for this one (RT-23)
+    releaseCachedBrowser(r.leaseKey); // no-op when _leaseKey is null (watch mode, or uncached)
+    r.hostRelease?.();
   }
-  releaseCachedBrowser(r.leaseKey); // no-op when _leaseKey is null (watch mode, or uncached)
-  r.hostRelease?.();
 }
 
 // The timer starts before the awaited fingerprint and the park is stored after it. -> the timer

@@ -18,9 +18,8 @@ const { spawn } = require("child_process");
 
 const RUNTIME_DIR = path.join(__dirname, "..", "..");
 const _repoChromium = path.join(RUNTIME_DIR, "chromium");
-const PLAYWRIGHT_BROWSERS_PATH = fs.existsSync(_repoChromium)
-  ? _repoChromium
-  : path.join(os.homedir(), ".conxa", "chromium");
+const PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH
+  || (fs.existsSync(_repoChromium) ? _repoChromium : path.join(os.homedir(), ".conxa", "chromium"));
 
 let failures = 0;
 function check(cond, label) {
@@ -29,34 +28,12 @@ function check(cond, label) {
 }
 
 const PAGE_HTML = `<!doctype html><html><head><title>start</title></head><body>
-  <button data-testid="go" onclick="document.title='clicked'">Go</button>
+  <button data-testid="go" onclick="document.getElementById('out').textContent='Order saved'">Go</button><p id="out"></p>
 </body></html>`;
 
-function writeSkill(skillPacksDir, workspaceId, slug, targetUrl, navigatePath) {
-  const dir = path.join(skillPacksDir, workspaceId, "_default", slug, "current");
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({
-    slug, name: slug, version: "0.0.1", required_runtime: ">=0.0.0",
-    company: workspaceId, target_url: targetUrl, inputs_required: [], checksum: {},
-  }));
-  fs.writeFileSync(path.join(dir, "execution.json"), JSON.stringify([
-    { type: "navigate", url: `${targetUrl}${navigatePath}` },
-    {
-      type: "click",
-      identity_bundle: {
-        signals: [{ engine: "testid", selector: "[data-testid='go']", durability: 0.95 }],
-        fingerprint: { role: "button", data_testid: "go" },
-      },
-    },
-  ]));
-  fs.writeFileSync(path.join(dir, "inputs.json"), JSON.stringify({ inputs: [] }));
-  fs.writeFileSync(path.join(dir, "recovery.json"), JSON.stringify({ steps: [] }));
-}
-
-// A Workflow-Group skill: its manifest declares group_id, so
-// runs/target_hosts.js's resolveTargetHosts unions EVERY group app's success_url/login_url
-// host into the run's lock set — not just where the skill starts.
-function writeGroupSkill(skillPacksDir, workspaceId, slug, groupId, targetUrl, navigatePath) {
+// groupId: runs/target_hosts.js's resolveTargetHosts puts EVERY app of the skill's group into the run's lock set, not
+// just the site the skill starts on.
+function writeSkill(skillPacksDir, workspaceId, slug, groupId, targetUrl, navigatePath) {
   const dir = path.join(skillPacksDir, workspaceId, "_default", slug, "current");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({
@@ -72,20 +49,20 @@ function writeGroupSkill(skillPacksDir, workspaceId, slug, groupId, targetUrl, n
         signals: [{ engine: "testid", selector: "[data-testid='go']", durability: 0.95 }],
         fingerprint: { role: "button", data_testid: "go" },
       },
+      validation: { assertions: [{ type: "text_present", target: "Order saved", required: true }] },
     },
   ]));
   fs.writeFileSync(path.join(dir, "inputs.json"), JSON.stringify({ inputs: [] }));
   fs.writeFileSync(path.join(dir, "recovery.json"), JSON.stringify({ steps: [] }));
 }
 
-// Pre-seeded valid sessions for every group app — _validateGroupApp headlessly
-// lands on each app's success_url (our local server: never a login path), so an
-// empty storage state counts as signed-in and no interactive auth opens.
+// Pre-seeded valid sessions for every group app: the cookie that makes the test server's /login go on to /home.
 function seedGroupSessions(sessionsDir, workspaceId, appIds) {
   fs.mkdirSync(sessionsDir, { recursive: true });
   for (const appId of appIds) {
     fs.writeFileSync(path.join(sessionsDir, `${workspaceId}__${appId}_raw_state.json`),
-      JSON.stringify({ cookies: [], origins: [] }));
+      JSON.stringify({ origins: [], cookies: ["127.0.0.1", "localhost"].map((domain) => (
+        { name: "s", value: "1", domain, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" })) }));
   }
 }
 
@@ -94,6 +71,11 @@ async function main() {
     if (req.url === "/slow") {
       setTimeout(() => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(PAGE_HTML); }, 1500);
       return;
+    }
+    if (req.url === "/login") {
+      if (/(?:^|;\s*)s=1/.test(req.headers.cookie || "")) { res.writeHead(302, { Location: "/home" }); return res.end(); }
+      res.writeHead(200, { "Content-Type": "text/html" });
+      return res.end('<title>login</title><form><input type="password"><button>Sign in</button></form>');
     }
     res.writeHead(200, { "Content-Type": "text/html" });
     res.end(PAGE_HTML);
@@ -110,36 +92,35 @@ async function main() {
   const workspaceId = "hostlock-ws";
   const skillPacksDir = path.join(CONXA_DIR, "skill-packs");
 
-  writeSkill(skillPacksDir, workspaceId, "skill-a", targetUrl, "slow"); // deliberately slow first step
-  writeSkill(skillPacksDir, workspaceId, "skill-b", targetUrl, "");     // fast
+  writeSkill(skillPacksDir, workspaceId, "skill-a", "g0", targetUrl, "slow"); // deliberately slow first step
+  writeSkill(skillPacksDir, workspaceId, "skill-b", "g0", targetUrl, "");     // fast
   // Group skill starting on 127.0.0.1 whose required apps span BOTH hosts — its
   // lock set must be the UNION (127.0.0.1 + localhost), not just its start host.
-  writeGroupSkill(skillPacksDir, workspaceId, "skill-g", "g1", targetUrl, "slow");
+  writeSkill(skillPacksDir, workspaceId, "skill-g", "g1", targetUrl, "slow");
   // Standalone skill on localhost only: overlaps skill-g ONLY through the group's
   // second required app — the case plain start-host matching would miss.
-  writeSkill(skillPacksDir, workspaceId, "skill-c", altTargetUrl, "");
+  writeSkill(skillPacksDir, workspaceId, "skill-c", "g0", altTargetUrl, "");
 
   fs.writeFileSync(path.join(skillPacksDir, workspaceId, "pack.json"), JSON.stringify({
     workspace_id: workspaceId, skill_pack_version: "0.0.1", required_runtime: ">=0.0.0",
     target_url: targetUrl, protected_url: targetUrl,
     skills: ["skill-a", "skill-b", "skill-g", "skill-c"], tracking: { enabled: false },
-    groups: [{
+    groups: [{ id: "g0", name: "No sign-in", apps: [] }, {
       id: "g1", name: "Deploys",
       apps: [
-        { id: "app_local", name: "LocalHost App", login_url: `${altTargetUrl}login`, success_url: altTargetUrl },
-        { id: "app_loopback", name: "Loopback App", login_url: `${targetUrl}login`, success_url: targetUrl },
+        { id: "app_local", name: "LocalHost App", login_url: `${altTargetUrl}login`, success_url: `${altTargetUrl}home` },
+        { id: "app_loopback", name: "Loopback App", login_url: `${targetUrl}login`, success_url: `${targetUrl}home` },
       ],
     }],
   }));
 
   const sessionsDir = path.join(CONXA_DATA_DIR, "cache", "sessions");
-  fs.mkdirSync(sessionsDir, { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir, `${workspaceId}_raw_state.json`), JSON.stringify({ cookies: [], origins: [] }));
   seedGroupSessions(sessionsDir, workspaceId, ["app_local", "app_loopback"]);
 
   const env = Object.assign({}, process.env, {
     PLAYWRIGHT_BROWSERS_PATH, CONXA_DIR, CONXA_DATA_DIR,
     CONXA_SKIP_SELF_UPDATE: "1",
+    CONXA_MAX_CONCURRENT_RUNS: "2", // one run at a time is the default (run_slot.js): the site's lock must be what holds the second
   });
   const child = spawn(process.execPath, ["app/server.js"], { cwd: RUNTIME_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
   let stderrBuf = "";

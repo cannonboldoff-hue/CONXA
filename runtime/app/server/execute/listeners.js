@@ -112,8 +112,9 @@ function attachListeners(r) {
 
 function detachContextListeners(r) {
   if (!r.context) return;
-  r.context.off("page", r.attachPageListeners);
-  r.context.off("page", r.trackOpenedTab);
+  // Neither is there yet when the browser is up but its first page did not open, and off() refuses a missing one (RT-23).
+  if (r.attachPageListeners) r.context.off("page", r.attachPageListeners);
+  if (r.trackOpenedTab) r.context.off("page", r.trackOpenedTab);
 }
 
 module.exports = { attachListeners, detachContextListeners };

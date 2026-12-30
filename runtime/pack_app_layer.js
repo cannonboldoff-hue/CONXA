@@ -3,7 +3,8 @@
 // so on for every folder app/<name>/ that has an app/<name>.js. The protection adds about 4 ms of start-up to every file
 // it touches, whatever the size, so the source may have many small files but the shipped layer should not.
 //
-// Usage: node pack_app_layer.js <out dir>   -> <out>/app/** and <out>/app-layer-files.json (the files to protect).
+// Usage: node pack_app_layer.js <out dir>   -> <out>/app/** and <out>/app-layer-files.json (the files to protect, and
+// the assets that ship as they are).
 // Used by build-runtime-app.yml and scripts/build-app-local.ps1. Modules still load in the same order, one time each.
 
 const fs = require("fs");
@@ -72,8 +73,9 @@ if (require.main === module) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, f.source);
   }
+  for (const name of manifest.assets) fs.copyFileSync(path.join(APP, name), path.join(out, "app", name));
   fs.writeFileSync(path.join(out, "app-layer-files.json"),
-    JSON.stringify({ files: packed.map(({ name, profile }) => ({ name, profile })) }, null, 2) + "\n");
+    JSON.stringify({ files: packed.map(({ name, profile }) => ({ name, profile })), assets: manifest.assets }, null, 2) + "\n");
   console.log(`packed ${manifest.files.length} modules into ${packed.length} files`);
 }
 

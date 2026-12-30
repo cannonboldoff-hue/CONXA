@@ -154,6 +154,7 @@ jobs:
             javascript-obfuscator @obArgs
             Write-Output "Obfuscated: $f ($($entry.profile))"
           }
+          foreach ($f in $manifest.assets) { Copy-Item "packed/app/$f" "obfuscated/$f" } # not JavaScript: shipped as it is
 
       - name: Stage obfuscated JS to dist-app
         # obfuscated/ holds exactly what app-layer-files.json produced — no
@@ -163,7 +164,7 @@ jobs:
           Remove-Item -Recurse -Force dist-app -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path dist-app
           Copy-Item obfuscated/* dist-app/ -Recurse
-          Write-Output "Staged $((Get-ChildItem dist-app -Recurse -Filter *.js).Count) modules"
+          Write-Output "Staged $((Get-ChildItem dist-app -Recurse -File).Count) files"
         shell: pwsh
 
       - name: Generate version.json and compute per-file SHA-256
@@ -171,7 +172,7 @@ jobs:
         run: |
           $hashes = @{}
           $distRoot = (Get-Item dist-app).FullName
-          Get-ChildItem dist-app -Recurse -Filter *.js | ForEach-Object {
+          Get-ChildItem dist-app -Recurse -File | ForEach-Object {
             # Keys are paths relative to the layer with "/" (run/plan.js), as app-layer-files.json names them.
             $name = $_.FullName.Substring($distRoot.Length + 1).Replace('\', '/')
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()

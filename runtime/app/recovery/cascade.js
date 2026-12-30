@@ -392,6 +392,7 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
   // Layer 1 — deterministic exception ladder (targeted single remedy).
   // (Alternate-signal recovery is inherent: resolveStep already walks all bundle signals in
   // durability order, so there is no separate legacy compiled-selector tier.)
+  bail(); // a step cut off by Stop can fail long after its run ended: it must not act on a page then (RT-24)
   const l1 = await timed("layer1", () => layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector, primaryErr, baseline, g, runCtx));
   if (l1) {
     tracker.emit("tier_ok", { si: stepIndex, tier: "layer1", sel: l1 });

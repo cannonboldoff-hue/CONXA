@@ -20,8 +20,11 @@
     "                      inject a module-scope decoder var that does not exist",
     "                      once the source is re-parsed there, breaking those",
     "                      functions at runtime. Mangled identifiers are safe",
-    "                      (in-function locals only)."
+    "                      (in-function locals only).",
+    "",
+    "assets: files that are not JavaScript. They ship as they are, never protected."
   ],
+  "assets": ["tray_windows.ps1"],
   "files": [
     { "name": "server.js",            "profile": "default" },
     { "name": "server/settings.js", "profile": "default",

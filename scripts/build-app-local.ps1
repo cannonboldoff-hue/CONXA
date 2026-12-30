@@ -109,6 +109,10 @@ foreach ($entry in $manifest.files) {
   try { npx --yes javascript-obfuscator @obArgs } finally { Pop-Location }
   $hashes[$f] = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
 }
+foreach ($f in $manifest.assets) { # not JavaScript: shipped as it is
+  Copy-Item -LiteralPath (Join-Path $packedDir "app\$f") -Destination (Join-Path $buildDir $f)
+  $hashes[$f] = (Get-FileHash (Join-Path $buildDir $f) -Algorithm SHA256).Hash.ToLower()
+}
 
 $versionJson = @{
   app_version = $appVersion
@@ -131,7 +135,7 @@ Get-ChildItem $DepsRoot -Directory | Where-Object { $_.Name -ne $appVersion } |
 $buildLock.Dispose()
 
 Write-Host "-----------------------------------------------------------------"
-Write-Host "App layer rebuilt: $versionDest ($($hashes.Count) modules)"
+Write-Host "App layer rebuilt: $versionDest ($($hashes.Count) files)"
 if (-not (Test-Path (Join-Path $StudioHome "deps\conxa-runtime"))) {
   Write-Host ""
   Write-Host "No host exe staged yet — also run .\scripts\build-runtime-local.ps1"

@@ -2,7 +2,7 @@
 // The run slot and the host lock: taken for a fresh run, and again for a run that let go of them during a hand-over.
 
 const path = require("path");
-const { teardownExecBrowser, _resolveGroup: resolveGroup } = require("../../browser");
+const { _resolveGroup: resolveGroup } = require("../../browser");
 const { resolveTargetHosts } = require("../../runs/target_hosts");
 
 // Per-external-host mutual exclusion (RT-3 follow-up) — two runs touching the SAME external
@@ -29,10 +29,9 @@ const _withSlot = (slot, release) => () => { try { release(); } finally { slot.r
 
 async function relockAfterHandover(r) {
   const _targetHosts = resolveTargetHosts(_withCallees(r.resolved), { resolveGroup });
+  // The page and browser taken over from the park are closed by the ending every stopped run gets (stopped.js).
   const _slot = await takeRunSlot(r);
   if (!_slot.release) {
-    try { await r.page.close(); } catch (_) {}
-    await teardownExecBrowser({ browser: r.browser, context: r.context, hostOwned: r.hostOwned, runId: r.hostRunId });
     throw Object.assign(new Error("Execution cancelled while waiting for its turn after hand-over."), { cancelled: true });
   }
   r.exec.waitingForHost = _targetHosts;
@@ -43,12 +42,6 @@ async function relockAfterHandover(r) {
   r.exec.waitingForHost = null;
   if (!_lock.release) {
     _slot.release();
-    // The park slot is already empty (adopted and cleared by the resume files) — discardPark has
-    // nothing left to find, so close what we already destructured by hand. A hand-over
-    // park is always a visible (watch:true), uncached browser (see the watch-forcing
-    // check in server/execute/admit.js), so there is no cache lease to release here.
-    try { await r.page.close(); } catch (_) {}
-    await teardownExecBrowser({ browser: r.browser, context: r.context, hostOwned: r.hostOwned, runId: r.hostRunId });
     throw Object.assign(new Error("Execution cancelled while re-acquiring a platform lock after hand-over."), {
       cancelled: true,
       hostLockWait: { host: _lock.host, blockerRunId: _lock.blocker && _lock.blocker.runId, blockerSkill: _lock.blocker && _lock.blocker.skill },
