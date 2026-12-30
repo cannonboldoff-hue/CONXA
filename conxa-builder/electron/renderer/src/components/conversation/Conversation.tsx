@@ -338,7 +338,8 @@ export function Conversation({
     threadId,
     placeholder,
     note: composerNote,
-    disabledReason: disabledReason ?? (offline ? 'You’re offline — replies need Conxa Cloud. Try again when the connection is back.' : undefined),
+    // The Chat tab brings its own onSend, which is answered on this computer.
+    disabledReason: disabledReason ?? (offline && !onSend ? 'You’re offline — replies need Conxa Cloud. Try again when the connection is back.' : undefined),
     onSend: onSend ?? ((text: string) => send(threadId, text, anchor)),
     approval,
     prefill,

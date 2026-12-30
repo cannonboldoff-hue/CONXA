@@ -200,6 +200,8 @@ class CompileFlowMixin:
             else:
                 harness.update_card(thread, card_id, sink=sink, state="done", rows=progress.rows(),
                                     credits_left=progress.credits_left, step_count=result.get("step_count"), actions=[])
+            # Before the questions, while `understanding` is still set: nothing is tested under a temporary name.
+            self._flow_name_workflow(workflow_id, result, sink, rid)
             self._flow_after_compile(workflow_id, result, sink)
         except Exception:  # noqa: BLE001 — the compile itself succeeded; only the questions failed
             import traceback
@@ -259,6 +261,87 @@ class CompileFlowMixin:
         harness.update_card(thread, card_id, sink=sink, state="failed", rows=progress.rows(), error=exc.message,
                             failed_stage=progress.failed_stage, refunded=refunded, actions=["retry", "details"])
         return {"ok": False, "code": exc.code, "message": exc.message}
+
+    # ── after a compile: a name for a workflow that has none ───────────────────────────────
+
+    def _flow_name_workflow(self, workflow_id: str, result: dict[str, Any], sink: Any, rid: str) -> None:
+        """Replace a temporary name with one the AI picks and code checks. Never raises: the questions come next
+        whether or not this works, and a workflow left unnamed is tried again at its next build."""
+        try:
+            from conxa_compile.conversation import harness
+            from conxa_compile.llm.workflow_name import suggest_name
+            from conxa_compile.practice import replay
+            from conxa_core.storage.json_store import read_skill
+            from conxa_core.storage.workflow_store import get_workflow
+
+            workflow = get_workflow(workflow_id)
+            if workflow is None or not workflow.auto_name or replay.model_blocked(workflow):
+                return
+            doc = read_skill(result["skill_id"]) if result.get("skill_id") else None
+            if doc is None:
+                return
+
+            def free(candidate: str) -> bool:
+                try:
+                    reply = self.cmd_workflow_name_check({"name": candidate, "exclude_workflow_id": workflow_id}, rid)
+                except _CommandError:
+                    return True   # could not be checked: never blocks, like offline
+                return reply["available"] is not False
+
+            facts = self._flow_naming_facts(workflow, doc)
+            refused: list[str] = []
+            name = None
+            for _ in range(3):
+                said = suggest_name(facts, refused)
+                if said is None:
+                    continue
+                if free(said):
+                    name = said
+                    break
+                refused.append(said)
+            if name is None and refused:
+                name = next((n for n in (f"{refused[-1]} {i}" for i in range(2, 51)) if free(n)), None)
+            fresh = get_workflow(workflow_id)
+            if fresh is None or not fresh.auto_name:   # renamed (or deleted) while the AI was thinking
+                return
+            if name is None:
+                harness.log_event(_thread(workflow_id), "Couldn’t pick a name for this workflow", glyph="warn", sink=sink,
+                                  subject="You can rename it from the “…” menu beside it: “Rename workflow”.")
+                return
+            self.cmd_update_workflow({"workflow_id": workflow_id, "name": name}, rid)
+            self.cmd_rename_skill({"skill_id": result["skill_id"], "title": name}, rid)   # the title the package ships
+            harness.log_event(_thread(workflow_id), "Named this workflow", sink=sink, subject=name)
+        except Exception:  # noqa: BLE001 -- a name is never worth losing the questions
+            import traceback
+
+            traceback.print_exc()
+
+    def _flow_naming_facts(self, workflow: Any, doc: dict[str, Any]) -> dict[str, Any]:
+        """What the model is told to name a workflow: the goal, step names, sites and input names. Never a typed
+        value: a step name holding one is left out, and the goal has it blanked."""
+        import re
+        from urllib.parse import urlparse
+
+        from conxa_compile.conversation import step_naming
+        from conxa_core.storage.session_events import read_session_events
+        from handlers.understand_flow import name_chosen
+
+        inputs = [i for i in doc.get("inputs") or [] if isinstance(i, dict) and i.get("id")]
+        typed = [str((e.get("action") or {}).get("value") or "") for e in read_session_events(workflow.session_id)
+                 if (e.get("action") or {}).get("action") in ("type", "fill", "select")]
+        typed += [str(i.get("default") or "") for i in inputs]
+        values = sorted({v.strip() for v in typed if len(v.strip()) >= 3}, key=len, reverse=True)
+        typed_in = re.compile("|".join(rf"(?<!\w){re.escape(v)}(?!\w)" for v in values) or r"(?!)", re.IGNORECASE)
+        understood = self._flow_prior_understanding(workflow) or (doc.get("compile_report") or {}).get("understanding") or {}
+        goal = name_chosen(str(understood.get("goal_summary") or ""), workflow.session_id) or workflow.task_description
+        steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+        hosts = [urlparse(str(s.get("url") or "")).hostname for s in steps]
+        return {
+            "goal": typed_in.sub("…", goal)[:300],
+            "steps": [n for n in map(step_naming.step_name, steps) if not typed_in.search(n)][:40],
+            "sites": list(dict.fromkeys(h for h in hosts if h))[:3],
+            "input_names": [str(i["id"]).replace("_", " ") for i in inputs],
+        }
 
     # ── after a compile: questions, then the summary ────────────────────────────────────────
 

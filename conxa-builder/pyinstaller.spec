@@ -59,7 +59,7 @@ _core_data = _fs_collect(
 _compile_data = _fs_collect(
     BACKEND_DIR / "conxa_compile",
     "conxa_compile",
-    ["*.js", "*.json", "*.tmpl", "*.gitignore"],
+    ["*.js", "*.json", "*.tmpl", "*.gitignore", "*.onnx"],
 )
 # Playwright ships a self-contained Node driver used to download browsers at runtime.
 # collect_all bundles the driver binary + CLI scripts so ensure_chromium() works when frozen.

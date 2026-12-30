@@ -164,10 +164,12 @@ export async function connect(port) {
     await studio.getByText("Builder", { exact: true }).first().click().catch(() => {});
     await sleep(1000);
     await studio.getByText("New workflow", { exact: true }).first().click();
-    await studio.getByPlaceholder("e.g. Create invoice").fill(name);
-    await studio.locator("button[aria-label=Send]").click();
-    await studio.locator("main button").filter({ hasText: /^Operations$/ }).first().click();
+    // Only the group is asked (not even that with one group); the script then names the workflow, so it can open it later.
+    await studio.locator("main button").filter({ hasText: /^(Operations|Start recording)$/ }).first().click();
     await waitText(/Recording started/);
+    const id = (await studio.evaluate(() => location.hash)).match(/\/w\/([^/?]+)/)[1];
+    const renamed = await studio.evaluate(([workflow_id, n]) => window.conxa.cmd("update_workflow", { workflow_id, name: n }), [id, name]);
+    if (!renamed.ok) fail(`could not name the workflow: ${renamed.message}`);
     await until("the recording browser", 60000, async () => recPage());
     await sleep(3000);
   }

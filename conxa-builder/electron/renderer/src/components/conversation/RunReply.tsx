@@ -97,7 +97,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const files = reply.files
   const guide = { workspace_id: found.workspace_id, skill: found.skill, chat_id: chatId }
   const scheduleIt = () => openGuide.mutate({ kind: 'schedule', ...guide, answers: { ...emptySchedule(), values,
-    ...(reply.tool === 'schedule' ? fromCron(reply.cron, reply.when, new Date()) : {}) } })
+    ...(reply.tool === 'schedule' && reply.cron ? fromCron(reply.cron, reply.when, new Date()) : {}) } })
   const loadChat = ({ chat_id }: { chat_id: string }) => void useThreadStore.getState().load(`chat:${chat_id}`)
   const read = async () => {
     setReading(true)
@@ -114,7 +114,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   }
   return (
     <div className="space-y-2" data-tour="chat-card">
-      <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? ` It would run ${reply.when}.` : ''}`} />
+      <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? (reply.when ? ` It would run ${reply.when}.` : ' I will ask you when.') : ''}`} />
       {!ran && !here && cutShort(itemId) && <p role="status" className="ml-9 text-xs text-[#8e8e8e]">{cutShort(itemId)}</p>}
       {!ran && stale && !here && (
         <div className="ml-9 flex flex-wrap items-center gap-3 text-xs text-[#8e8e8e]">

@@ -187,11 +187,10 @@ def test_md_13_a_sign_in_that_ran_out_names_the_application():
 
 
 def test_md_13_a_list_row_says_it_is_waiting_for_a_sign_in(monkeypatch, tmp_path):
-    from handlers import my_workflows, run_chat_flow
+    from handlers import my_workflows
 
     events = []
     monkeypatch.setattr(my_workflows, "_emit_event", lambda _rid, **e: events.append(e))
-    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda _rid, **e: events.append(e))
     path = _csv(tmp_path, "Bill,Total\nINV-1,5\nINV-2,6\n")
     app, _ = _app(monkeypatch, tmp_path, _sign_in_never_finished())
     batch = app.cmd_list_start({"path": str(path), "workspace_id": "w", "skill": "pay",

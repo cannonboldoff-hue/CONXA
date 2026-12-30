@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,16 @@ class WorkflowsMixin:
     @classmethod
     def _local_name_taken(cls, name: str, exclude_id: str) -> bool:
         return any(not archived for _w, archived in cls._name_holders(name, exclude_id))
+
+    @classmethod
+    def _temporary_name(cls) -> str:
+        """What a workflow is called until its build names it (compile_flow._flow_name_workflow)."""
+        now = datetime.now()
+        base = f"New workflow {now.day} {now:%b %H:%M}"
+        name, n = base, 2
+        while cls._local_name_taken(name, ""):
+            name, n = f"{base} {n}", n + 1
+        return name
 
     def _free_archived_name(self, name: str, keeper_id: str) -> None:
         """Rename the archived workflows holding ``name`` to "name (archived)", so names stay unique."""
@@ -123,8 +134,9 @@ class WorkflowsMixin:
         from conxa_core.storage.workflow_store import create_workflow as _create
 
         name = str(payload.get("name") or "").strip()
-        if not name:
-            raise _CommandError("invalid_input", "name is required")
+        auto_name = not name
+        if auto_name:
+            name = self._temporary_name()
         if self._local_name_taken(name, ""):
             raise _CommandError("name_taken", "You already have a workflow with that name. Pick a different name.")
         target_url = str(payload.get("target_url") or "about:blank").strip()
@@ -137,7 +149,7 @@ class WorkflowsMixin:
             raise _CommandError("group_not_found", f"No group {group_id}")
 
         self._free_archived_name(name, "")
-        workflow = _create(name=name, target_url=target_url, group_id=group_id,
+        workflow = _create(name=name, target_url=target_url, group_id=group_id, auto_name=auto_name,
                            task_description=str(payload.get("task_description") or "").strip()[:2000])
         # The workflow's conversation starts here, whoever created it (the form, a chat draft).
         from conxa_compile.conversation.harness import log_event
@@ -388,6 +400,7 @@ class WorkflowsMixin:
                 raise _CommandError("invalid_input", "name cannot be empty")
             renamed = name != workflow.name
             workflow.name = name  # slug is frozen at creation — it's the runtime skill key
+            workflow.auto_name = False
         if "group_id" in payload:
             group_id = _safe_id(payload["group_id"], "group_id")
             group = get_group(group_id)

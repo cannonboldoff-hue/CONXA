@@ -60,6 +60,7 @@ export type ChatReply =
   | { tool: 'help'; attached?: string[] }
   | ({ tool: 'run' } & Picked)
   | { tool: 'run_many'; runs: QueuedPick[]; attached?: string[] }
+  /** `cron` is empty when the message did not say the whole time: the guided schedule asks. */
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
 export const runChatNote = (chatId: string, text: string, forItem: string, outputs?: RunOutput[], failed?: ReportedRun, steps?: RunLine[]) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem, outputs, failed, steps })

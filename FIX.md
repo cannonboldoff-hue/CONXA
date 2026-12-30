@@ -2,38 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
-**Stopping a waiting run now ends it — 2026-12-29**
-When a run paused for you to do something on the page, pressing Stop did not end it, and no other run could start. The same happened if nobody came back to it. Stop now ends the run at once, and a run left waiting too long ends by itself, so your computer is free for the next one.
-— 2026-12-29
+**You no longer have to name a new workflow — 2026-12-30**
+Starting a new workflow used to begin with making up a name, before you had even shown the task. Now you just press Start recording, or pick who may run it if you can build in more than one group. Conxa names the workflow once it has watched the task, and you can change that name from the menu at any time.
+— 2026-12-30
 
-**Saving to your company copy no longer fails halfway — 2026-12-29**
-Having a workflow open while your work was being saved could make the save fail with an "access is denied" error. It now waits a moment and carries on, and it no longer repeats a lot of unneeded work along the way.
-— 2026-12-29
+**Chat now understands you without any outside AI — 2026-12-30**
+Typing "pay invoice 4411 for 250" in Chat used to send your message to an AI service to work out what you meant. A small reader that comes with Conxa now does this on your own computer: it finds the workflow and fills in the boxes. It works with no internet, costs nothing, and your message stays with you. If it is not sure which workflow you mean, or part of your message was not used, it waits for you to press Run. Reading files you attach still uses your company's chosen AI.
+— 2026-12-30
 
-**A screen no longer shows a strange error while something is being saved — 2026-12-29**
-Opening or refreshing a screen at the exact moment Conxa was saving could show an error about "expecting value". Conxa now finishes saving before it reads, so you see your work instead.
-— 2026-12-29
-
-**Starting the app after an update no longer trips over a file in use — 2026-12-29**
-With a schedule saved, the first start after an update could fail because one of Conxa's own files was still in use in the background. That file is now left alone when it has not changed.
-— 2026-12-29
-
-**The homepage shows the new demo video — 2026-12-29**
-The website still played a short older film, with a written copy of it underneath. It now shows the new demo video from YouTube, which plays when you press it. The written copy and the old chapter buttons are gone, because they described the older film.
-— 2026-12-29
-
-**A saved lead is no longer reported as "did not finish" — 2026-12-29**
-Salesforce saved the lead, but Conxa sometimes stopped looking before "Lead was created" appeared, and marked the row as failed. Someone could then have entered the same lead twice. Conxa now keeps looking for up to 10 more seconds before it gives up, and it never presses Save a second time. This was checked on a stand-in page, not yet on a real Salesforce list.
-— 2026-12-29
-
-**My applications shows a new person what to sign in to — 2026-12-29**
-A new staff person was told that none of their workflows needs a sign-in, even after pressing Sync now. The page now updates whenever workflows are downloaded, and it still remembers the sign-ins it already knew about.
-— 2026-12-29
-
-**The first sign-in no longer looks broken — 2026-12-29**
-A new person saw empty grey rows for about a minute, and pressing Sync now said Conxa was busy with a run when nothing was running. The page now says it is getting your workflows, and Sync now waits for the download already under way. The first download itself is not faster.
-— 2026-12-29
-
-**The tidied-up app and the latest fixes are now one version — 2026-12-29**
-The tidy-up of the app and the newest fixes had been made separately, so each was missing the other. They are now joined, and nothing from either side was lost. All the automatic checks pass on the joined version.
-— 2026-12-29
+**Conxa opens when its cloud cannot be reached — 2026-12-30**
+With no connection, the app stayed on "Starting Conxa" and never opened, even though the work on your computer needs no internet. It now opens, and the line at the top says that chat still works.
+— 2026-12-30
