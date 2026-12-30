@@ -12,9 +12,8 @@ conxa-runtime.exe   host layer: Node + npm deps + bootstrap.js (~85 MB, rare rel
         │  loads from disk
         ▼
 ~/.conxa/conxa-app/current/server.js   app layer: obfuscated JS (~60 KB zip, every release)
-        ├── run.js, resolver.js, resolve_adapter.js, cascade.js, recovery.js
-        ├── skill_loader.js, sync.js, auth_manager.js, browser.js, tabs.js
-        ├── page_scripts.js, tracker.js, run_registry.js, host_lock.js, …
+        ├── run.js, handlers.js, resolution.js, browser.js, page_scripts.js, sync.js, tracker.js, …
+        ├── recovery/, popups/, proof/, page/, runs/, sign_in/, schedule/, packs/
         └── @modelcontextprotocol/sdk etc. via global.__hostRequire (bundled in host)
 ```
 
@@ -26,11 +25,15 @@ conxa-runtime.exe   host layer: Node + npm deps + bootstrap.js (~85 MB, rare rel
 
 The `sync` subcommand (the app runs it to download workflows) (`host/cli_sync.js`) enforces the same `min_host` gate before loading the app layer's `sync.js`; an incompatible app layer is skipped and the first launch self-updates the host.
 
-**Source vs deployed layout.** In the repo, host modules live in `runtime/host/` and app modules in `runtime/app/`. `runtime/host-manifest.json` is the authoritative frozen list (verified in CI by `check_host_manifest.js`: every file reachable from `bootstrap.js` must be listed). Edits to listed files ship only with a `host-v*` release. Deployed layouts are flat: the zip stages every app module side by side in `conxa-app/<version>/`.
+**Source vs deployed layout.** In the repo, host modules live in `runtime/host/` and app modules in `runtime/app/`. `runtime/host-manifest.json` is the authoritative frozen list (verified in CI by `check_host_manifest.js`: every file reachable from `bootstrap.js` must be listed). Edits to listed files ship only with a `host-v*` release. The zip keeps the folders of `runtime/app/` in `conxa-app/<version>/`, except those joined into their entry file (below).
+
+**How `runtime/app/` is organised.** Six subjects have an entry file with a folder of parts behind it: `server.js` + `server/` (tools, start-up, and one call from request to answer in `server/execute/`), `run.js` + `run/` (a plan of steps; one step runs through the ordered stages listed in `run/step/`), `handlers.js` + `handlers/` (what each step type does, registered on the one table in `handlers/table.js`), `resolution.js` + `resolution/` (finding the element), `browser.js` + `browser/` (contexts and sign-in), `page_scripts.js` + `page_scripts/` (functions that run in the page). Code outside a folder requires the entry file, never a part. The other modules are grouped by subject: `recovery/`, `popups/`, `proof/`, `page/`, `runs/`, `sign_in/`, `schedule/`, `packs/`. What stays at the root: files the host loads or also ships by name (`server.js`, `sync.js`, `scheduler_cli.js`, `env.js`, `host_bridge.js`, …) and small helpers used everywhere.
+
+**Shipping joins the parts.** Protection costs about 4 ms of start-up for every file, whatever its size. So `runtime/pack_app_layer.js` joins each entry file with its folder before obfuscation, in the release workflow and in `scripts/build-app-local.ps1` alike. It stops the build if outside code requires a part directly or a part requires its own entry file.
 
 **Obfuscation, not bytecode.** App-layer files are obfuscated JS (self-defending, rc4 string array). `@yao-pkg/pkg`'s embedded Node differs from official Node builds; `bytenode`'s `fixBytecode` masks the header mismatch, so V8 segfaults silently (0xC0000005). The host exe is built `--no-bytecode` for the same reason (Playwright's selector engine).
 
-**`page_scripts.js` is the only place for browser-context functions.** It's obfuscated with mangled identifiers only (no self-defending/string-array), because Playwright serializes functions passed to `page.evaluate()`/`locator.evaluate()` via `toString()` and re-parses them in the page, where the obfuscator's module-scope decoder doesn't exist. `run.js`, `server.js`, `resolve_adapter.js`, and `drift.js` call into it. Never pass an inline arrow to `evaluate()` elsewhere in the app layer: it throws `ReferenceError` in production.
+**`page_scripts.js` (with `page_scripts/`) is the only place for browser-context functions.** It's obfuscated with mangled identifiers only (no self-defending/string-array), because Playwright serializes functions passed to `page.evaluate()`/`locator.evaluate()` via `toString()` and re-parses them in the page, where the obfuscator's module-scope decoder doesn't exist. `run.js`, `server.js`, `resolve_adapter.js`, and `drift.js` call into it. Never pass an inline arrow to `evaluate()` elsewhere in the app layer: it throws `ReferenceError` in production.
 
 **The stderr copy of the log never blocks (2026-11-15).** `server.js::log()` writes every line to the file log (the record) and a copy to stderr for whoever launched the runtime (Build Studio reads step progress from it). A launcher that does not read stderr fills the pipe, and on Windows a write to a full pipe blocks the whole thread, so timers, the run deadline and the inspector stop and a run hangs for good (measured: five runtime processes froze at 114-115 KB of log, at the 31st run). Nothing on the main thread writes to stderr: `stderr_sink.js` owns the write on a worker thread behind a 256 KB byte budget and drops lines past it. At exit the worker gets 200 ms to drain; a still-stuck pipe ends the process rather than hanging `process.exit()` on a thread that cannot stop. Studio names a failed step from the result's step key and index, never from these progress lines, so lost lines cost progress rows only. Tests: `test_stderr_sink.js`.
 
