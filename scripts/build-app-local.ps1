@@ -64,13 +64,18 @@ $versionDest = Join-Path $DepsRoot $appVersion
 $buildDir = Join-Path (Split-Path -Parent $DepsRoot) ".conxa-app-building.$stamp"
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 
-$manifest = Get-Content (Join-Path $RuntimeDir "app-layer-files.json") -Raw | ConvertFrom-Json
+# Each folder of parts goes back into its entry file first (runtime/pack_app_layer.js): protection costs start-up time per file.
+$packedDir = "$buildDir.packed"
+Push-Location $RuntimeDir
+try { node pack_app_layer.js $packedDir; if ($LASTEXITCODE -ne 0) { throw "pack_app_layer.js failed" } }
+finally { Pop-Location }
+$manifest = Get-Content (Join-Path $packedDir "app-layer-files.json") -Raw | ConvertFrom-Json
 
 Write-Host "-- obfuscating app layer -------------------------------------------"
 $hashes = @{}
 foreach ($entry in $manifest.files) {
   $f = $entry.name
-  $src = Join-Path $RuntimeDir "app\$f"
+  $src = Join-Path $packedDir "app\$f"
   $out = Join-Path $buildDir $f
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $out) | Out-Null
   # Flag sets mirror build-runtime-app.yml's "Obfuscate app JS files" step exactly;
@@ -117,6 +122,7 @@ $versionJson = @{
 # bootstrap.js's JSON.parse of version.json fail (silently — "no usable app layer").
 [System.IO.File]::WriteAllText((Join-Path $buildDir "version.json"), $versionJson, (New-Object System.Text.UTF8Encoding($false)))
 
+Remove-Item -LiteralPath $packedDir -Recurse -Force
 Move-Item -LiteralPath $buildDir -Destination $versionDest
 # Only one version needed locally — drop any other (a stale local build, or a
 # real download from Build Installer) so resolution is unambiguous. After the move, so there is never none.

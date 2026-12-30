@@ -114,11 +114,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path obfuscated
-          $manifest = Get-Content app-layer-files.json -Raw | ConvertFrom-Json
+          # Each folder of parts goes back into its entry file first (pack_app_layer.js): protection costs start-up time per file.
+          node pack_app_layer.js packed
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $manifest = Get-Content packed/app-layer-files.json -Raw | ConvertFrom-Json
           foreach ($entry in $manifest.files) {
             $f = $entry.name
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent "obfuscated/$f") | Out-Null
-            $obArgs = @("app/$f", "--output", "obfuscated/$f",
+            $obArgs = @("packed/app/$f", "--output", "obfuscated/$f",
               "--compact", "true",
               "--identifier-names-generator", "mangled",
               "--string-array-rotate", "true",
